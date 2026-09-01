@@ -1,0 +1,29 @@
+.page {
+  display: grid;
+  min-height: 100vh;
+  padding: 24px;
+  place-items: center;
+}
+.card {
+  width: min(100%, 560px);
+  padding: 40px;
+  border: 1px solid #d9e3dd;
+  border-radius: 16px;
+  background: #fff;
+  box-shadow: 0 16px 40px rgb(28 65 51 / 8%);
+}
+.card h1 {
+  margin: 8px 0 12px;
+  font-size: clamp(2rem, 6vw, 3.5rem);
+}
+.card p {
+  line-height: 1.6;
+}
+.eyebrow {
+  margin: 20px 0 0;
+  color: #39745e;
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
