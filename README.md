@@ -1,10 +1,11 @@
 # GanadoIA
 
-Plataforma full-stack para la gestión de ganado bovino, ranchos, colaboradores y actividad veterinaria. Esta primera versión establece una base técnica limpia; no incluye todavía lógica de negocio completa, pagos, almacenamiento cloud, modo offline ni inteligencia artificial.
+Plataforma web y móvil para la gestión de ganado bovino, ranchos, colaboradores y actividad veterinaria. Esta primera versión establece una base técnica limpia; no incluye todavía lógica de negocio completa, pagos, almacenamiento cloud, modo offline ni inteligencia artificial.
 
 ## Tecnologías
 
 - Frontend: React, TypeScript, Vite, React Router, Axios y Lucide React.
+- Aplicación Android: React Native, Expo y TypeScript.
 - Backend: Node.js, Express, TypeScript, MySQL2, Zod, JWT y bcrypt.
 - Calidad: ESLint, Prettier y TypeScript en modo estricto.
 - Organización: monorepo con npm workspaces.
@@ -14,6 +15,7 @@ Plataforma full-stack para la gestión de ganado bovino, ranchos, colaboradores 
 ```text
 GanadoIA/
 ├── frontend/          Aplicación web React
+├── mobile/            Aplicación Android React Native + Expo
 ├── backend/           API REST modular
 ├── database/          Migraciones, seeds y scripts SQL
 ├── docs/              Decisiones de arquitectura y colaboración
@@ -34,6 +36,7 @@ Consulta [docs/architecture.md](docs/architecture.md) para más detalles.
 
 - Node.js 22 LTS o superior
 - npm 10 o superior
+- Expo Go en un dispositivo Android o un emulador Android configurado
 - MySQL 8 (solo será necesario al implementar operaciones persistentes)
 
 ## Instalación
@@ -44,16 +47,21 @@ npm install
 npm run dev
 ```
 
-`npm run dev` inicia frontend y backend en paralelo. También pueden ejecutarse por separado:
+`npm run dev` inicia la web y el backend en paralelo. La aplicación móvil se inicia en otra terminal para poder controlar Expo y elegir el dispositivo:
 
 ```bash
 npm run dev:frontend
 npm run dev:backend
+npm run dev:mobile
+# o abre Android directamente
+npm run android
 ```
 
 - Frontend: `http://localhost:5173`
 - API: `http://localhost:3000`
 - Salud de la API: `http://localhost:3000/api/health`
+
+En un teléfono físico, cambia `EXPO_PUBLIC_API_URL` por la IP local de la computadora; `localhost` dentro de Android no representa la computadora donde corre el backend.
 
 ## Variables de entorno
 
@@ -63,6 +71,8 @@ Copia `.env.example` como `.env` y modifica los valores locales. Nunca subas `.e
 
 ```bash
 npm run dev       # frontend y backend
+npm run dev:mobile # servidor de desarrollo Expo
+npm run android   # abre la aplicación en Android
 npm run build     # compila ambos workspaces
 npm run lint      # analiza ambos workspaces
 npm run format    # aplica Prettier
