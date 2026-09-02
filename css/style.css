@@ -1,0 +1,938 @@
+/* ==========================================================================
+   SISTEMA DE REGISTRO DE GANADO - LOGIN STYLESHEET
+   Design System & Modern Agricultural Responsive Layout
+   ========================================================================== */
+
+/* 1. CSS Custom Properties / Color Tokens */
+:root {
+  /* Brand Green Palette */
+  --color-primary: #1B4332;
+  --color-secondary: #2D6A4F;
+  --color-accent: #40916C;
+  --color-light-green: #52B788;
+  --color-mint-subtle: #E8F5EE;
+  --color-sage-soft: #F0F6F2;
+  --color-form-bg: #F4F9F5;
+
+  /* Neutral & Base Colors */
+  --color-bg: #EAF2EC;
+  --color-surface: #FFFFFF;
+  --color-border: #D1E4D6;
+  --color-border-hover: #95C7A1;
+  --color-border-focus: #2D6A4F;
+
+  /* Typography */
+  --color-text-main: #1C3322;
+  --color-text-muted: #3D5A45;
+  --color-text-light: #6A8E72;
+  --color-text-inverse: #FFFFFF;
+
+  /* Feedback & Validation */
+  --color-error: #D9383A;
+  --color-error-bg: #FDF2F2;
+  --color-error-border: #F8B4B4;
+  --color-success: #1B4332;
+  --color-success-bg: #E8F5EE;
+  --color-success-border: #A3D9B8;
+
+  /* Shadows & Radius */
+  --shadow-sm: 0 2px 6px rgba(27, 67, 50, 0.06);
+  --shadow-md: 0 8px 24px -4px rgba(27, 67, 50, 0.12), 0 2px 8px -2px rgba(27, 67, 50, 0.06);
+  --shadow-lg: 0 16px 36px -6px rgba(27, 67, 50, 0.18);
+  --radius-sm: 8px;
+  --radius-md: 12px;
+  --radius-lg: 18px;
+  --radius-full: 9999px;
+
+  /* Transitions */
+  --transition-fast: 150ms cubic-bezier(0.4, 0, 0.2, 1);
+  --transition-normal: 250ms cubic-bezier(0.4, 0, 0.2, 1);
+  --font-family: 'Plus Jakarta Sans', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+}
+
+/* 2. Global Reset & Base Setup */
+*, *::before, *::after {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+html, body {
+  min-height: 100%;
+  font-family: var(--font-family);
+  background-color: var(--color-bg);
+  color: var(--color-text-main);
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+button, input, textarea, select {
+  font: inherit;
+  color: inherit;
+}
+
+a {
+  color: var(--color-secondary);
+  text-decoration: none;
+  transition: color var(--transition-fast);
+}
+
+a:hover {
+  color: var(--color-primary);
+  text-decoration: underline;
+}
+
+a:focus-visible,
+button:focus-visible,
+input:focus-visible {
+  outline: 2px solid var(--color-light-green);
+  outline-offset: 2px;
+}
+
+/* Ensure hidden elements are strictly hidden */
+[hidden] {
+  display: none !important;
+}
+
+/* 3. Main Login Layout Wrapper (Split Screen Desktop) */
+.login-wrapper {
+  display: flex;
+  min-height: 100vh;
+  width: 100%;
+  background-color: var(--color-bg);
+  position: relative;
+}
+
+/* ==========================================================================
+   4. LEFT COLUMN: Brand & Cattle Visual Identity Panel (Full Photo)
+   ========================================================================== */
+.brand-panel {
+  flex: 1 1 52%;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  padding: 4rem 3.5rem;
+  background-color: var(--color-primary);
+  color: var(--color-text-inverse);
+  overflow: hidden;
+  z-index: 1;
+}
+
+/* Real High-Resolution Cattle Photo with bottom gradient overlay */
+.brand-panel__bg {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background-image: 
+    linear-gradient(180deg, rgba(27, 67, 50, 0.15) 0%, rgba(27, 67, 50, 0.45) 50%, rgba(15, 41, 30, 0.94) 100%),
+    url('../assets/images/cattle-hero.jpg');
+  background-size: cover;
+  background-position: center center;
+  z-index: -1;
+}
+
+.brand-panel__content {
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  max-width: 580px;
+  position: relative;
+  z-index: 2;
+}
+
+/* Brand Header / Logo Badge */
+.brand-header {
+  margin-bottom: 1.25rem;
+}
+
+.brand-logo-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.5rem 1.1rem 0.5rem 0.65rem;
+  background: rgba(255, 255, 255, 0.95);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border: 1px solid rgba(255, 255, 255, 0.95);
+  border-radius: var(--radius-full);
+  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.25);
+}
+
+.brand-icon {
+  flex-shrink: 0;
+  width: 30px;
+  height: 30px;
+  border-radius: 8px;
+}
+
+.brand-name {
+  font-size: 0.95rem;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  color: var(--color-primary);
+}
+
+/* Hero Content Area */
+.brand-hero {
+  margin: 0;
+  padding: 0;
+}
+
+.brand-hero__title {
+  font-size: 2.75rem;
+  font-weight: 800;
+  line-height: 1.15;
+  letter-spacing: -0.03em;
+  color: #FFFFFF;
+  margin-bottom: 0.75rem;
+  text-shadow: 0 2px 12px rgba(0, 0, 0, 0.4);
+}
+
+.brand-hero__subtitle {
+  font-size: 1.2rem;
+  line-height: 1.5;
+  color: rgba(255, 255, 255, 0.95);
+  font-weight: 500;
+  text-shadow: 0 1px 8px rgba(0, 0, 0, 0.45);
+}
+
+.brand-highlights {
+  display: none;
+}
+
+.brand-footer {
+  display: none;
+}
+
+/* ==========================================================================
+   5. RIGHT COLUMN: Form Panel & Lush Agricultural Green Theme
+   ========================================================================== */
+.form-panel {
+  flex: 1 1 48%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 3rem 2.5rem;
+  background: linear-gradient(135deg, #F0F7F2 0%, #E6EFE8 100%);
+  position: relative;
+}
+
+.form-container {
+  width: 100%;
+  max-width: 440px;
+  background-color: #FFFFFF;
+  border-radius: var(--radius-lg);
+  padding: 2.75rem 2.5rem;
+  border: 1.5px solid var(--color-border);
+  box-shadow: var(--shadow-md);
+  position: relative;
+}
+
+.mobile-brand-header {
+  display: none;
+}
+
+/* Form Header */
+.form-header {
+  margin-bottom: 2rem;
+}
+
+.form-title {
+  font-size: 2rem;
+  font-weight: 800;
+  color: var(--color-primary);
+  letter-spacing: -0.025em;
+  margin-bottom: 0.4rem;
+}
+
+.form-subtitle {
+  font-size: 0.95rem;
+  color: var(--color-text-muted);
+  line-height: 1.4;
+  font-weight: 500;
+}
+
+/* ==========================================================================
+   6. ALERTS & NOTIFICATIONS (Credential Error & Success)
+   ========================================================================== */
+.alert-banner {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.75rem;
+  padding: 0.875rem 1rem;
+  border-radius: var(--radius-md);
+  margin-bottom: 1.5rem;
+  font-size: 0.9rem;
+  line-height: 1.4;
+  animation: fadeInDown 250ms ease-out forwards;
+}
+
+.alert-banner--error {
+  background-color: var(--color-error-bg);
+  border: 1px solid var(--color-error-border);
+  color: var(--color-error);
+}
+
+.alert-banner--success {
+  background-color: var(--color-success-bg);
+  border: 1px solid var(--color-success-border);
+  color: var(--color-success);
+}
+
+.alert-icon {
+  flex-shrink: 0;
+  margin-top: 1px;
+}
+
+.alert-message {
+  font-weight: 500;
+}
+
+@keyframes fadeInDown {
+  from {
+    opacity: 0;
+    transform: translateY(-8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+/* ==========================================================================
+   7. FORM CONTROLS & ACCESSIBILITY (Warm Green Tones)
+   ========================================================================== */
+.login-form {
+  display: flex;
+  flex-direction: column;
+  gap: 1.35rem;
+}
+
+.form-group {
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+  position: relative;
+}
+
+.form-label {
+  font-size: 0.9rem;
+  font-weight: 700;
+  color: var(--color-primary);
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.input-wrapper {
+  position: relative;
+  display: flex;
+  align-items: center;
+  width: 100%;
+}
+
+.input-prefix-icon {
+  position: absolute;
+  left: 1rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--color-accent);
+  pointer-events: none;
+  transition: color var(--transition-fast);
+  z-index: 2;
+}
+
+.form-input {
+  width: 100%;
+  height: 52px;
+  padding: 0.75rem 1rem 0.75rem 2.85rem;
+  font-size: 0.95rem;
+  font-weight: 500;
+  color: var(--color-text-main);
+  background-color: #F5FAF6; /* Subtle organic green-tinted background */
+  border: 1.5px solid var(--color-border);
+  border-radius: var(--radius-md);
+  transition: border-color var(--transition-fast), box-shadow var(--transition-fast), background-color var(--transition-fast);
+}
+
+.form-input.has-suffix {
+  padding-right: 3.25rem;
+}
+
+.form-input::placeholder {
+  color: var(--color-text-light);
+  font-weight: 400;
+}
+
+.form-input:hover:not(:disabled) {
+  border-color: var(--color-border-hover);
+  background-color: #F8FCF9;
+}
+
+.form-input:focus {
+  outline: none;
+  border-color: var(--color-secondary);
+  box-shadow: 0 0 0 3.5px rgba(82, 183, 136, 0.25);
+  background-color: #FFFFFF;
+}
+
+.input-wrapper:focus-within .input-prefix-icon {
+  color: var(--color-secondary);
+}
+
+/* Toggle Password Visibility Button */
+.btn-toggle-password {
+  position: absolute;
+  right: 0.75rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 38px;
+  height: 38px;
+  padding: 0;
+  background: transparent;
+  border: none;
+  border-radius: var(--radius-sm);
+  color: var(--color-text-light);
+  cursor: pointer;
+  transition: color var(--transition-fast), background-color var(--transition-fast);
+}
+
+.btn-toggle-password:hover {
+  color: var(--color-primary);
+  background-color: var(--color-mint-subtle);
+}
+
+.btn-toggle-password .icon-eye-off {
+  display: none;
+}
+
+.btn-toggle-password.is-showing .icon-eye {
+  display: none;
+}
+
+.btn-toggle-password.is-showing .icon-eye-off {
+  display: block;
+}
+
+/* Form Error Validation States */
+.form-group.has-error .form-input {
+  border-color: var(--color-error);
+  background-color: var(--color-error-bg);
+}
+
+.form-group.has-error .form-input:focus {
+  box-shadow: 0 0 0 3px rgba(217, 56, 58, 0.18);
+}
+
+.form-group.has-error .input-prefix-icon {
+  color: var(--color-error);
+}
+
+.form-error-message {
+  display: none;
+  font-size: 0.825rem;
+  font-weight: 600;
+  color: var(--color-error);
+  line-height: 1.3;
+  padding-left: 0.25rem;
+}
+
+.form-group.has-error .form-error-message {
+  display: block;
+  animation: fadeInDown 150ms ease-out;
+}
+
+/* ==========================================================================
+   8. FORM OPTIONS ROW (Remember Me & Forgot Password)
+   ========================================================================== */
+.form-options-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-top: 0.25rem;
+}
+
+/* Custom Accessible Checkbox */
+.custom-checkbox-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.625rem;
+  cursor: pointer;
+  user-select: none;
+}
+
+.custom-checkbox-input {
+  position: absolute;
+  opacity: 0;
+  width: 0;
+  height: 0;
+}
+
+.custom-checkbox-box {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  background-color: #F5FAF6;
+  border: 1.5px solid var(--color-border);
+  border-radius: 6px;
+  transition: background-color var(--transition-fast), border-color var(--transition-fast), box-shadow var(--transition-fast);
+  color: transparent;
+}
+
+.custom-checkbox-label:hover .custom-checkbox-box {
+  border-color: var(--color-secondary);
+}
+
+.custom-checkbox-input:focus-visible + .custom-checkbox-box {
+  outline: 2px solid var(--color-light-green);
+  outline-offset: 2px;
+}
+
+.custom-checkbox-input:checked + .custom-checkbox-box {
+  background-color: var(--color-primary);
+  border-color: var(--color-primary);
+  color: #FFFFFF;
+}
+
+.custom-checkbox-text {
+  font-size: 0.9rem;
+  color: var(--color-text-main);
+  font-weight: 600;
+}
+
+/* Forgot Password Link */
+.link-forgot-password {
+  font-size: 0.9rem;
+  font-weight: 700;
+  color: var(--color-secondary);
+}
+
+.link-forgot-password:hover {
+  color: var(--color-primary);
+}
+
+/* Registration specific elements */
+.form-container--register {
+  max-width: 480px;
+  padding: 2.25rem 2.5rem;
+}
+
+.terms-checkbox-label {
+  align-items: flex-start;
+  gap: 0.75rem;
+}
+
+.terms-checkbox-label .custom-checkbox-box {
+  margin-top: 2px;
+  flex-shrink: 0;
+}
+
+.terms-text {
+  font-size: 0.85rem;
+  font-weight: 500;
+  line-height: 1.45;
+  color: var(--color-text-muted);
+}
+
+.link-terms {
+  color: var(--color-secondary);
+  font-weight: 700;
+  text-decoration: underline;
+}
+
+.link-terms:hover {
+  color: var(--color-primary);
+}
+
+/* ==========================================================================
+   9. SUBMIT BUTTON & LOADING STATE
+   ========================================================================== */
+.btn-primary {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.625rem;
+  width: 100%;
+  height: 52px;
+  padding: 0 1.5rem;
+  font-size: 1rem;
+  font-weight: 700;
+  color: var(--color-text-inverse);
+  background-color: var(--color-primary);
+  border: none;
+  border-radius: var(--radius-md);
+  cursor: pointer;
+  box-shadow: 0 4px 14px rgba(27, 67, 50, 0.28);
+  transition: background-color var(--transition-fast), transform var(--transition-fast), box-shadow var(--transition-fast);
+  margin-top: 0.5rem;
+  position: relative;
+}
+
+.btn-primary:hover:not(:disabled) {
+  background-color: var(--color-secondary);
+  box-shadow: 0 6px 18px rgba(27, 67, 50, 0.35);
+  transform: translateY(-1px);
+}
+
+.btn-primary:active:not(:disabled) {
+  transform: translateY(0);
+  background-color: #11281E;
+}
+
+.btn-primary:disabled {
+  opacity: 0.75;
+  cursor: not-allowed;
+  transform: none;
+}
+
+/* Spinner element inside button */
+.btn-spinner {
+  display: none;
+  width: 18px;
+  height: 18px;
+  border: 2.5px solid rgba(255, 255, 255, 0.35);
+  border-top-color: #FFFFFF;
+  border-radius: 50%;
+  animation: spin 0.75s linear infinite;
+}
+
+@keyframes spin {
+  to { transform: rotate(360deg); }
+}
+
+.btn-primary.is-loading .btn-spinner {
+  display: block;
+}
+
+/* Form footer: Create account */
+.form-footer {
+  margin-top: 2rem;
+  padding-top: 1.5rem;
+  border-top: 1.5px solid var(--color-border);
+  text-align: center;
+}
+
+.form-footer-text {
+  font-size: 0.925rem;
+  color: var(--color-text-muted);
+  font-weight: 500;
+}
+
+.link-create-account {
+  font-weight: 700;
+  color: var(--color-primary);
+  margin-left: 0.25rem;
+}
+
+.link-create-account:hover {
+  color: var(--color-accent);
+}
+
+/* ==========================================================================
+   10. DISCREET HELP BUTTON (?) & POPOVER
+   ========================================================================== */
+.help-section {
+  position: fixed;
+  bottom: 1.5rem;
+  right: 1.5rem;
+  z-index: 100;
+}
+
+.btn-help {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 42px;
+  height: 42px;
+  background-color: #FFFFFF;
+  color: var(--color-primary);
+  border: 1.5px solid var(--color-border);
+  border-radius: 50%;
+  font-size: 1.15rem;
+  font-weight: 800;
+  box-shadow: var(--shadow-sm);
+  cursor: pointer;
+  transition: all var(--transition-fast);
+}
+
+.btn-help:hover {
+  background-color: var(--color-primary);
+  color: #FFFFFF;
+  border-color: var(--color-primary);
+  box-shadow: var(--shadow-md);
+  transform: scale(1.06);
+}
+
+.help-popover {
+  position: absolute;
+  bottom: 3.5rem;
+  right: 0;
+  width: 300px;
+  background-color: #FFFFFF;
+  border: 1.5px solid var(--color-border);
+  border-radius: var(--radius-md);
+  padding: 1.25rem;
+  box-shadow: var(--shadow-lg);
+  font-size: 0.875rem;
+  color: var(--color-text-main);
+  animation: fadeInDown 200ms ease-out;
+}
+
+.help-popover__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 0.75rem;
+}
+
+.help-popover__title {
+  font-size: 0.95rem;
+  font-weight: 700;
+  color: var(--color-primary);
+}
+
+.btn-close-help {
+  background: transparent;
+  border: none;
+  font-size: 1.25rem;
+  line-height: 1;
+  color: var(--color-text-muted);
+  cursor: pointer;
+}
+
+.help-list {
+  list-style: none;
+  margin: 0.75rem 0;
+  padding-left: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+
+.help-hint {
+  margin-top: 0.75rem;
+  padding: 0.625rem;
+  background-color: var(--color-mint-subtle);
+  border-radius: var(--radius-sm);
+  border-left: 3px solid var(--color-secondary);
+}
+
+.help-hint code {
+  background: rgba(45, 106, 79, 0.15);
+  padding: 2px 5px;
+  border-radius: 4px;
+  font-family: monospace;
+  font-size: 0.85rem;
+  color: var(--color-primary);
+}
+
+/* ==========================================================================
+   11. ACTION MODAL (FORGOT PASSWORD / REGISTRATION SIMULATION)
+   ========================================================================== */
+.modal-backdrop {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background-color: rgba(27, 67, 50, 0.55);
+  backdrop-filter: blur(4px);
+  -webkit-backdrop-filter: blur(4px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1.5rem;
+  z-index: 1000;
+}
+
+.modal-backdrop[hidden] {
+  display: none !important;
+}
+
+.modal-card {
+  width: 100%;
+  max-width: 420px;
+  background-color: #FFFFFF;
+  border-radius: var(--radius-lg);
+  padding: 2rem;
+  box-shadow: var(--shadow-lg);
+  border: 1.5px solid var(--color-border);
+  animation: fadeInDown 250ms ease-out;
+}
+
+.modal-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 1rem;
+}
+
+.modal-title {
+  font-size: 1.25rem;
+  font-weight: 700;
+  color: var(--color-primary);
+}
+
+.modal-close {
+  background: transparent;
+  border: none;
+  font-size: 1.5rem;
+  color: var(--color-text-muted);
+  cursor: pointer;
+}
+
+.modal-body {
+  font-size: 0.95rem;
+  color: var(--color-text-muted);
+  line-height: 1.5;
+  margin-bottom: 1.5rem;
+}
+
+.modal-btn {
+  width: 100%;
+}
+
+/* ==========================================================================
+   12. RESPONSIVE DESIGN (Desktop, Tablet, Mobile)
+   ========================================================================== */
+
+/* Tablet (768px - 1024px) */
+@media (max-width: 1024px) {
+  .brand-panel {
+    padding: 3rem 2rem;
+  }
+  
+  .brand-hero__title {
+    font-size: 2.2rem;
+  }
+
+  .form-panel {
+    padding: 2rem 1.5rem;
+  }
+
+  .form-container {
+    padding: 2.25rem 2rem;
+  }
+}
+
+/* Mobile & Small Screens (< 768px) - Full Photo Header Banner + Form Card */
+@media (max-width: 768px) {
+  .login-wrapper {
+    flex-direction: column;
+    min-height: 100vh;
+    background-color: var(--color-bg);
+  }
+
+  /* Show Cattle Hero Photo Banner on Mobile */
+  .brand-panel {
+    display: flex !important;
+    flex: 0 0 auto;
+    min-height: 240px;
+    padding: 2rem 1.25rem 3rem 1.25rem;
+    justify-content: flex-end;
+  }
+
+  .brand-panel__bg {
+    background-image: 
+      linear-gradient(180deg, rgba(27, 67, 50, 0.1) 0%, rgba(27, 67, 50, 0.45) 60%, rgba(15, 41, 30, 0.95) 100%),
+      url('../assets/images/cattle-hero.jpg');
+    background-position: center 30%;
+  }
+
+  .brand-header {
+    margin-bottom: 0.75rem;
+  }
+
+  .brand-logo-badge {
+    padding: 0.4rem 0.9rem 0.4rem 0.5rem;
+  }
+
+  .brand-icon {
+    width: 24px;
+    height: 24px;
+  }
+
+  .brand-name {
+    font-size: 0.85rem;
+  }
+
+  .brand-hero__title {
+    font-size: 1.75rem;
+    margin-bottom: 0.25rem;
+  }
+
+  .brand-hero__subtitle {
+    font-size: 0.95rem;
+    line-height: 1.4;
+  }
+
+  /* Form Container overlapping seamlessly on mobile */
+  .form-panel {
+    flex: 1 1 auto;
+    padding: 0 1rem 2rem 1rem;
+    margin-top: -1.5rem;
+    background: transparent;
+    z-index: 10;
+  }
+
+  .form-container {
+    max-width: 100%;
+    padding: 2rem 1.5rem;
+    border-radius: 20px;
+    box-shadow: 0 10px 30px rgba(27, 67, 50, 0.15);
+  }
+
+  .form-title {
+    font-size: 1.65rem;
+  }
+
+  .form-options-row {
+    flex-direction: row;
+    flex-wrap: wrap;
+  }
+
+  .help-section {
+    bottom: 1rem;
+    right: 1rem;
+  }
+
+  .help-popover {
+    width: 280px;
+    right: 0;
+  }
+}
+
+/* Extra Small Mobile (320px - 380px) */
+@media (max-width: 380px) {
+  .brand-panel {
+    min-height: 200px;
+    padding: 1.5rem 1rem 2.5rem 1rem;
+  }
+
+  .brand-hero__title {
+    font-size: 1.5rem;
+  }
+
+  .form-container {
+    padding: 1.5rem 1rem;
+  }
+
+  .form-title {
+    font-size: 1.4rem;
+  }
+
+  .form-options-row {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0.75rem;
+  }
+}

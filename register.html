@@ -1,0 +1,298 @@
+<!DOCTYPE html>
+<html lang="es">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Crear una Cuenta | Sistema de Registro de Ganado</title>
+  <meta name="description" content="Regístrese en el Sistema de Registro de Ganado para gestionar hatos, control sanitario y producción agropecuaria.">
+
+  <!-- Google Fonts: Plus Jakarta Sans for ultra-clean readability -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+
+  <link rel="stylesheet" href="css/style.css">
+</head>
+
+<body>
+
+  <main class="login-wrapper">
+    <!-- COLUMNA IZQUIERDA: Identidad visual del campo / Ganadería -->
+    <section class="brand-panel" aria-label="Identidad Sistema de Registro de Ganado">
+      <div class="brand-panel__bg" aria-hidden="true"></div>
+
+      <div class="brand-panel__content">
+        <!-- Logo y Nombre del Sistema -->
+        <header class="brand-header">
+          <div class="brand-logo-badge">
+            <svg class="brand-icon" viewBox="0 0 48 48" width="36" height="36" fill="none" aria-hidden="true">
+              <rect width="48" height="48" rx="12" fill="#1B4332" />
+              <path d="M12 18C12 14.5 14.5 12 17.5 12C19.5 12 21 13 22 14.5C23 13 24.5 12 26.5 12C29.5 12 32 14.5 32 18"
+                stroke="#52B788" stroke-width="2.5" stroke-linecap="round" />
+              <path d="M15 17L12 13C10.5 11 8.5 12 9 14.5L11.5 20.5" stroke="#52B788" stroke-width="2"
+                stroke-linecap="round" stroke-linejoin="round" />
+              <path d="M29 17L32 13C33.5 11 35.5 12 35 14.5L32.5 20.5" stroke="#52B788" stroke-width="2"
+                stroke-linecap="round" stroke-linejoin="round" />
+              <path
+                d="M13 21C13 28 17 33 22 34.5V36C22 37.1 22.9 38 24 38C25.1 38 26 37.1 26 36V34.5C31 33 35 28 35 21C35 20 34 19 33 19H15C14 19 13 20 13 21Z"
+                fill="#2D6A4F" stroke="#F4F7F4" stroke-width="2" stroke-linejoin="round" />
+              <ellipse cx="20" cy="25" rx="1.5" ry="2" fill="#F4F7F4" />
+              <ellipse cx="28" cy="25" rx="1.5" ry="2" fill="#F4F7F4" />
+              <path
+                d="M18 31C18 30 20.5 29.5 24 29.5C27.5 29.5 30 30 30 31C30 33.5 27.5 34.5 24 34.5C20.5 34.5 18 33.5 18 31Z"
+                fill="#1B4332" />
+              <circle cx="21.5" cy="32" r="0.9" fill="#52B788" />
+              <circle cx="26.5" cy="32" r="0.9" fill="#52B788" />
+            </svg>
+            <span class="brand-name">Sistema de Registro de Ganado</span>
+          </div>
+        </header>
+
+        <!-- Mensaje Principal Hero -->
+        <div class="brand-hero">
+          <h1 class="brand-hero__title">Únase a la red ganadera</h1>
+          <p class="brand-hero__subtitle">
+            Cree su cuenta y comience a registrar trazabilidad, pesajes y sanidad de su ganado en minutos.
+          </p>
+        </div>
+      </div>
+    </section>
+
+    <!-- COLUMNA DERECHA: Formulario de Registro de Usuario -->
+    <section class="form-panel" aria-label="Formulario de Registro de Usuario">
+      <div class="form-container form-container--register">
+
+        <div class="form-header">
+          <h2 class="form-title">Crear una cuenta</h2>
+          <p class="form-subtitle">Registra tus datos para acceder al sistema ganadero</p>
+        </div>
+
+        <!-- Banner de Error General -->
+        <div id="register-alert-error" class="alert-banner alert-banner--error" role="alert" aria-live="assertive" hidden>
+          <div class="alert-icon">
+            <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2"
+              stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="12" cy="12" r="10" />
+              <line x1="12" y1="8" x2="12" y2="12" />
+              <line x1="12" y1="16" x2="12.01" y2="16" />
+            </svg>
+          </div>
+          <p class="alert-message" id="register-alert-error-text">Por favor complete todos los campos correctamente.</p>
+        </div>
+
+        <!-- Banner de Éxito: Cuenta creada -->
+        <div id="register-alert-success" class="alert-banner alert-banner--success" role="status" aria-live="polite" hidden>
+          <div class="alert-icon">
+            <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2"
+              stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="12" cy="12" r="10" />
+              <polyline points="9 12 11 14 15 10" />
+            </svg>
+          </div>
+          <p class="alert-message">¡Cuenta creada con éxito! Redirigiendo al inicio de sesión...</p>
+        </div>
+
+        <!-- Formulario de Registro -->
+        <form id="register-form" class="login-form" novalidate>
+
+          <!-- Campo: Nombre Completo -->
+          <div class="form-group" id="group-fullname">
+            <label for="fullname" class="form-label">Nombre completo</label>
+            <div class="input-wrapper">
+              <span class="input-prefix-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"
+                  stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2" />
+                  <circle cx="12" cy="7" r="4" />
+                </svg>
+              </span>
+              <input type="text" id="fullname" name="fullname" class="form-input" placeholder="Ej. Carlos Suárez Ramos"
+                autocomplete="name" aria-required="true" aria-describedby="fullname-error">
+            </div>
+            <p id="fullname-error" class="form-error-message" role="alert" aria-live="polite"></p>
+          </div>
+
+          <!-- Campo: Correo Electrónico -->
+          <div class="form-group" id="group-email">
+            <label for="email" class="form-label">Correo electrónico</label>
+            <div class="input-wrapper">
+              <span class="input-prefix-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"
+                  stroke-linecap="round" stroke-linejoin="round">
+                  <rect width="20" height="16" x="2" y="4" rx="2" />
+                  <path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7" />
+                </svg>
+              </span>
+              <input type="email" id="email" name="email" class="form-input" placeholder="carlos@rancho.com"
+                autocomplete="email" aria-required="true" aria-describedby="email-error">
+            </div>
+            <p id="email-error" class="form-error-message" role="alert" aria-live="polite"></p>
+          </div>
+
+          <!-- Campo: Teléfono -->
+          <div class="form-group" id="group-phone">
+            <label for="phone" class="form-label">Teléfono</label>
+            <div class="input-wrapper">
+              <span class="input-prefix-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"
+                  stroke-linecap="round" stroke-linejoin="round">
+                  <path
+                    d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z" />
+                </svg>
+              </span>
+              <input type="tel" id="phone" name="phone" class="form-input" placeholder="Ej. +591 70012345"
+                autocomplete="tel" aria-required="true" aria-describedby="phone-error">
+            </div>
+            <p id="phone-error" class="form-error-message" role="alert" aria-live="polite"></p>
+          </div>
+
+          <!-- Campo: Contraseña -->
+          <div class="form-group" id="group-password">
+            <label for="password" class="form-label">Contraseña</label>
+            <div class="input-wrapper">
+              <span class="input-prefix-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"
+                  stroke-linecap="round" stroke-linejoin="round">
+                  <rect width="18" height="11" x="3" y="11" rx="2" ry="2" />
+                  <path d="M7 11V7a5 5 0 0 1 10 0v4" />
+                </svg>
+              </span>
+              <input type="password" id="password" name="password" class="form-input has-suffix" placeholder="Mínimo 6 caracteres"
+                autocomplete="new-password" aria-required="true" aria-describedby="password-error">
+              <!-- Botón Mostrar/Ocultar Contraseña -->
+              <button type="button" id="toggle-password" class="btn-toggle-password" aria-label="Mostrar contraseña"
+                title="Mostrar contraseña">
+                <svg class="icon-eye" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor"
+                  stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z" />
+                  <circle cx="12" cy="12" r="3" />
+                </svg>
+                <svg class="icon-eye-off" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor"
+                  stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M9.88 9.88a3 3 0 1 0 4.24 4.24" />
+                  <path d="M10.73 5.08A10.43 10.43 0 0 1 12 5c7 0 10 7 10 7a13.16 13.16 0 0 1-1.67 2.68" />
+                  <path d="M6.61 6.61A13.526 13.526 0 0 0 2 12s3 7 10 7a9.74 9.74 0 0 0 5.39-1.61" />
+                  <line x1="2" y1="2" x2="22" y2="22" />
+                </svg>
+              </button>
+            </div>
+            <p id="password-error" class="form-error-message" role="alert" aria-live="polite"></p>
+          </div>
+
+          <!-- Campo: Confirmar Contraseña -->
+          <div class="form-group" id="group-confirm-password">
+            <label for="confirm-password" class="form-label">Confirmar contraseña</label>
+            <div class="input-wrapper">
+              <span class="input-prefix-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"
+                  stroke-linecap="round" stroke-linejoin="round">
+                  <rect width="18" height="11" x="3" y="11" rx="2" ry="2" />
+                  <path d="M7 11V7a5 5 0 0 1 10 0v4" />
+                </svg>
+              </span>
+              <input type="password" id="confirm-password" name="confirm_password" class="form-input has-suffix"
+                placeholder="Repita su contraseña" autocomplete="new-password" aria-required="true"
+                aria-describedby="confirm-password-error">
+              <!-- Botón Mostrar/Ocultar Confirmar Contraseña -->
+              <button type="button" id="toggle-confirm-password" class="btn-toggle-password"
+                aria-label="Mostrar confirmar contraseña" title="Mostrar contraseña">
+                <svg class="icon-eye" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor"
+                  stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z" />
+                  <circle cx="12" cy="12" r="3" />
+                </svg>
+                <svg class="icon-eye-off" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor"
+                  stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M9.88 9.88a3 3 0 1 0 4.24 4.24" />
+                  <path d="M10.73 5.08A10.43 10.43 0 0 1 12 5c7 0 10 7 10 7a13.16 13.16 0 0 1-1.67 2.68" />
+                  <path d="M6.61 6.61A13.526 13.526 0 0 0 2 12s3 7 10 7a9.74 9.74 0 0 0 5.39-1.61" />
+                  <line x1="2" y1="2" x2="22" y2="22" />
+                </svg>
+              </button>
+            </div>
+            <p id="confirm-password-error" class="form-error-message" role="alert" aria-live="polite"></p>
+          </div>
+
+          <!-- Términos y Condiciones -->
+          <div class="form-group terms-group" id="group-terms">
+            <label class="custom-checkbox-label terms-checkbox-label">
+              <input type="checkbox" id="terms" name="terms" class="custom-checkbox-input" aria-required="true"
+                aria-describedby="terms-error">
+              <span class="custom-checkbox-box" aria-hidden="true">
+                <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="3"
+                  stroke-linecap="round" stroke-linejoin="round">
+                  <polyline points="20 6 9 17 4 12" />
+                </svg>
+              </span>
+              <span class="custom-checkbox-text terms-text">
+                Acepto los <a href="#terminos" id="link-terms" class="link-terms">Términos y Condiciones</a> y la
+                <a href="#privacidad" id="link-privacy" class="link-terms">Política de Privacidad</a>
+              </span>
+            </label>
+            <p id="terms-error" class="form-error-message" role="alert" aria-live="polite"></p>
+          </div>
+
+          <!-- Botón Principal: Crear cuenta -->
+          <button type="submit" id="btn-submit" class="btn-primary">
+            <span class="btn-spinner" aria-hidden="true"></span>
+            <span class="btn-text">Crear cuenta</span>
+          </button>
+        </form>
+
+        <!-- Parte Inferior: Volver al Login -->
+        <footer class="form-footer">
+          <p class="form-footer-text">
+            ¿Ya tiene una cuenta? <a href="index.html" class="link-create-account">Iniciar sesión</a>
+          </p>
+        </footer>
+
+      </div>
+    </section>
+  </main>
+
+  <!-- Botón de Ayuda Discreto (?) -->
+  <aside class="help-section">
+    <button type="button" id="btn-help" class="btn-help" aria-label="Centro de Ayuda y Soporte" title="Ayuda y Soporte">
+      <span aria-hidden="true">?</span>
+    </button>
+    <div id="help-popover" class="help-popover" role="dialog" aria-labelledby="help-title" hidden>
+      <div class="help-popover__header">
+        <h3 id="help-title" class="help-popover__title">Ayuda con el Registro</h3>
+        <button type="button" id="btn-close-help" class="btn-close-help" aria-label="Cerrar ayuda">×</button>
+      </div>
+      <div class="help-popover__body">
+        <p>Complete sus datos personales para dar de alta su cuenta como propietario u operario de rancho.</p>
+        <ul class="help-list">
+          <li><strong>Soporte Técnico:</strong> soporte@sistemaganadero.com</li>
+          <li><strong>Línea de Asistencia:</strong> +591 700-12345</li>
+        </ul>
+        <div class="help-hint">
+          <small><strong>Nota de Seguridad:</strong><br>La contraseña debe contener al menos 6 caracteres.</small>
+        </div>
+      </div>
+    </div>
+  </aside>
+
+  <!-- Modal para Términos y Condiciones -->
+  <div id="action-modal" class="modal-backdrop" hidden>
+    <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+      <div class="modal-header">
+        <h3 id="modal-title" class="modal-title">Términos y Condiciones</h3>
+        <button type="button" id="modal-close" class="modal-close" aria-label="Cerrar ventana">×</button>
+      </div>
+      <div class="modal-body" id="modal-body">
+        <p>Al registrarse en el <strong>Sistema de Registro de Ganado</strong>, usted acepta el manejo confidencial y seguro de la información zootécnica, sanitaria y productiva de sus hatos.</p>
+        <br>
+        <p>Sus datos personales y registros de campo están protegidos bajo estándares de encriptación y trazabilidad para el sector agropecuario.</p>
+      </div>
+      <div class="modal-footer">
+        <button type="button" id="modal-action-btn" class="btn-primary modal-btn">Aceptar y Cerrar</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="js/register.js"></script>
+</body>
+
+</html>
