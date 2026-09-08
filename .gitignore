@@ -5,6 +5,7 @@ coverage/
 .env.*
 !.env.example
 *.log
+*.pem
 npm-debug.log*
 pnpm-debug.log*
 .DS_Store

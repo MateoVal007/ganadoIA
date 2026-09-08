@@ -1,11 +1,16 @@
 import mysql from 'mysql2/promise';
 import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { env } from './env.js';
 
+const projectRoot = fileURLToPath(new URL('../../../', import.meta.url));
 const ssl = env.DB_SSL
   ? {
       rejectUnauthorized: env.DB_SSL_REJECT_UNAUTHORIZED,
-      ca: env.DB_SSL_CA_PATH ? readFileSync(env.DB_SSL_CA_PATH, 'utf8') : undefined,
+      ca: env.DB_SSL_CA_PATH
+        ? readFileSync(resolve(projectRoot, env.DB_SSL_CA_PATH), 'utf8')
+        : undefined,
     }
   : undefined;
 
