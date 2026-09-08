@@ -85,6 +85,11 @@
   color: #a52a2a;
   line-height: 1.4;
 }
+.help {
+  margin-top: -12px;
+  color: #66746e;
+  line-height: 1.4;
+}
 .hero {
   display: grid;
   place-items: center;

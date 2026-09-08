@@ -18,6 +18,12 @@ export function RegisterPage() {
     setError('');
     const data = new FormData(event.currentTarget);
     const targetEmail = String(data.get('email'));
+    const password = String(data.get('password'));
+    const confirmation = String(data.get('confirmation'));
+    if (password !== confirmation) {
+      setError('Las contraseñas no coinciden.');
+      return;
+    }
     try {
       const result = await authApi.register({
         firstName: String(data.get('firstName')),
@@ -25,7 +31,7 @@ export function RegisterPage() {
         email: targetEmail,
         phone: String(data.get('phone') ?? ''),
         country: String(data.get('country') ?? ''),
-        password: String(data.get('password')),
+        password,
       });
       setEmail(targetEmail);
       setDebugCode(result.debugCode ?? '');
@@ -89,7 +95,20 @@ export function RegisterPage() {
           </div>
           <label className={styles.field}>
             Contraseña
-            <input name="password" type="password" minLength={8} required />
+            <input
+              name="password"
+              type="password"
+              minLength={8}
+              aria-describedby="password-help"
+              required
+            />
+          </label>
+          <small id="password-help" className={styles.help}>
+            Mínimo 8 caracteres, con mayúscula, minúscula y número.
+          </small>
+          <label className={styles.field}>
+            Confirmar contraseña
+            <input name="confirmation" type="password" minLength={8} required />
           </label>
           <button className={styles.button}>Crear cuenta</button>
         </form>

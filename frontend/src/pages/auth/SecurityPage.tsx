@@ -13,17 +13,22 @@ export function SecurityPage() {
   async function changePassword(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setError('');
-    const data = new FormData(event.currentTarget);
+    setMessage('');
+    const form = event.currentTarget;
+    const data = new FormData(form);
+    const newPassword = String(data.get('newPassword'));
+    const confirmation = String(data.get('confirmation'));
+    if (newPassword !== confirmation) {
+      setError('Las contraseñas no coinciden.');
+      return;
+    }
     try {
       setMessage(
         (
-          await authApi.changePassword(
-            String(data.get('currentPassword')),
-            String(data.get('newPassword')),
-          )
+          await authApi.changePassword(String(data.get('currentPassword')), newPassword)
         ).message,
       );
-      event.currentTarget.reset();
+      form.reset();
     } catch (caught) {
       setError(getFormError(caught));
     }
@@ -31,10 +36,15 @@ export function SecurityPage() {
 
   async function requestCode() {
     setError('');
+    setMessage('');
     try {
       const result = await authApi.requestIdentityCode();
-      setMessage(result.message);
-      setDebugCode(result.debugCode ?? '');
+      setMessage(
+        result.debugCode
+          ? `${result.message} Código de desarrollo: ${result.debugCode}`
+          : `${result.message} Revisa tu correo electrónico.`,
+      );
+      setDebugCode('');
     } catch (caught) {
       setError(getFormError(caught));
     }
@@ -70,7 +80,20 @@ export function SecurityPage() {
         </label>
         <label className={styles.field}>
           Contraseña nueva
-          <input name="newPassword" type="password" minLength={8} required />
+          <input
+            name="newPassword"
+            type="password"
+            minLength={8}
+            aria-describedby="change-password-help"
+            required
+          />
+        </label>
+        <small id="change-password-help" className={styles.help}>
+          Mínimo 8 caracteres, con mayúscula, minúscula y número.
+        </small>
+        <label className={styles.field}>
+          Confirmar contraseña nueva
+          <input name="confirmation" type="password" minLength={8} required />
         </label>
         <button className={styles.button}>Actualizar contraseña</button>
       </form>

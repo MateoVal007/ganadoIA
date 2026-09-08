@@ -3,20 +3,20 @@ import { z } from 'zod';
 const email = z
   .string()
   .trim()
-  .email()
+  .email('Ingresa un correo electrónico válido.')
   .transform((value) => value.toLowerCase());
 const password = z
   .string()
-  .min(8)
-  .max(72)
+  .min(8, 'La contraseña debe tener al menos 8 caracteres.')
+  .max(72, 'La contraseña no puede superar 72 caracteres.')
   .regex(/[a-z]/, 'Debe contener una minúscula.')
   .regex(/[A-Z]/, 'Debe contener una mayúscula.')
   .regex(/\d/, 'Debe contener un número.');
-const code = z.string().regex(/^\d{6}$/);
+const code = z.string().regex(/^\d{6}$/, 'El código debe contener exactamente 6 números.');
 
 export const registerSchema = z.object({
-  firstName: z.string().trim().min(2).max(100),
-  lastName: z.string().trim().min(2).max(100),
+  firstName: z.string().trim().min(2, 'El nombre debe tener al menos 2 caracteres.').max(100),
+  lastName: z.string().trim().min(2, 'El apellido debe tener al menos 2 caracteres.').max(100),
   email,
   phone: z.string().trim().max(30).optional(),
   country: z.string().trim().max(100).optional(),
