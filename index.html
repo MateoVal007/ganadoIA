@@ -67,7 +67,18 @@
 
         <div class="form-header">
           <h2 class="form-title">Iniciar sesión</h2>
-          <p class="form-subtitle">Accede a tu sistema de gestión ganadera</p>
+        </div>
+
+        <!-- Toast de Notificación Flash (Cierre de sesión o Verificación) -->
+        <div id="flash-toast" class="toast-banner toast-banner--success" role="status" hidden>
+          <div class="toast-banner__icon">
+            <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="12" cy="12" r="10" />
+              <polyline points="9 12 11 14 15 10" />
+            </svg>
+          </div>
+          <span class="toast-banner__text" id="flash-toast-text">Has cerrado sesión de forma segura.</span>
+          <button type="button" class="toast-banner__close" id="btn-close-toast" aria-label="Cerrar aviso">×</button>
         </div>
 
         <!-- Banner de Alerta: Error de credenciales -->
@@ -84,6 +95,18 @@
           </p>
         </div>
 
+        <!-- Banner de Advertencia: Correo no verificado -->
+        <div id="unverified-alert" class="alert-banner alert-banner--warning" role="alert" hidden style="background-color: #FEF3C7; border-color: #FCD34D; color: #92400E;">
+          <div class="alert-icon" style="color: #D97706;">
+            <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="12" cy="12" r="10" />
+              <line x1="12" y1="8" x2="12" y2="12" />
+              <line x1="12" y1="16" x2="12.01" y2="16" />
+            </svg>
+          </div>
+          <p class="alert-message">Tu correo no ha sido verificado. <button type="button" id="btn-quick-verify-login" class="link-terms" style="font-weight: 700; text-decoration: underline; color: #92400E; background:none; border:none; cursor:pointer;">Verificar y continuar</button></p>
+        </div>
+
         <!-- Banner de Éxito / Feedback de Simulación -->
         <div id="success-alert" class="alert-banner alert-banner--success" role="status" aria-live="polite" hidden>
           <div class="alert-icon">
@@ -93,24 +116,17 @@
               <polyline points="9 12 11 14 15 10" />
             </svg>
           </div>
-          <p class="alert-message">¡Bienvenido! Credenciales válidas. Acceso concedido.</p>
+          <p class="alert-message">¡Bienvenido! Credenciales válidas. Redirigiendo a GanadoIA...</p>
         </div>
 
-        <!-- Formulario -->
+        <!-- Formulario de Login -->
         <form id="login-form" class="login-form" novalidate>
 
           <!-- Campo: Correo Electrónico -->
           <div class="form-group" id="group-email">
             <label for="email" class="form-label">Correo electrónico</label>
             <div class="input-wrapper">
-              <span class="input-prefix-icon" aria-hidden="true">
-                <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"
-                  stroke-linecap="round" stroke-linejoin="round">
-                  <rect width="20" height="16" x="2" y="4" rx="2" />
-                  <path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7" />
-                </svg>
-              </span>
-              <input type="email" id="email" name="email" class="form-input" placeholder="ejemplo@rancho.com"
+              <input type="email" id="email" name="email" class="form-input" placeholder="correo@ejemplo.com"
                 autocomplete="email" aria-required="true" aria-describedby="email-error">
             </div>
             <p id="email-error" class="form-error-message" role="alert" aria-live="polite"></p>
@@ -120,13 +136,6 @@
           <div class="form-group" id="group-password">
             <label for="password" class="form-label">Contraseña</label>
             <div class="input-wrapper">
-              <span class="input-prefix-icon" aria-hidden="true">
-                <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"
-                  stroke-linecap="round" stroke-linejoin="round">
-                  <rect width="18" height="11" x="3" y="11" rx="2" ry="2" />
-                  <path d="M7 11V7a5 5 0 0 1 10 0v4" />
-                </svg>
-              </span>
               <input type="password" id="password" name="password" class="form-input has-suffix" placeholder="••••••••"
                 autocomplete="current-password" aria-required="true" aria-describedby="password-error">
               <!-- Botón Mostrar/Ocultar Contraseña -->
@@ -151,7 +160,7 @@
             <p id="password-error" class="form-error-message" role="alert" aria-live="polite"></p>
           </div>
 
-          <!-- Fila de Opciones: Recordarme & Olvidó Contraseña -->
+          <!-- Fila de Opciones: Mantener sesión & Olvidaste tu contraseña -->
           <div class="form-options-row">
             <label class="custom-checkbox-label">
               <input type="checkbox" id="remember-me" name="remember" class="custom-checkbox-input">
@@ -161,11 +170,11 @@
                   <polyline points="20 6 9 17 4 12" />
                 </svg>
               </span>
-              <span class="custom-checkbox-text">Recordarme</span>
+              <span class="custom-checkbox-text">Mantener sesión</span>
             </label>
 
             <a href="#recuperar" id="btn-forgot-password" class="link-forgot-password">
-              ¿Olvidó su contraseña?
+              ¿Olvidaste tu contraseña?
             </a>
           </div>
 
@@ -176,10 +185,10 @@
           </button>
         </form>
 
-        <!-- Parte Inferior: Crear Cuenta (Navegación directa a register.html) -->
+        <!-- Parte Inferior: Enlace a Registro -->
         <footer class="form-footer">
           <p class="form-footer-text">
-            ¿No tiene cuenta? <a href="register.html" id="link-to-register" class="link-create-account">Crear una cuenta</a>
+            ¿No tienes cuenta? <a href="register.html" id="link-to-register" class="link-create-account">Regístrate gratis</a>
           </p>
         </footer>
 
@@ -198,30 +207,199 @@
         <button type="button" id="btn-close-help" class="btn-close-help" aria-label="Cerrar ayuda">×</button>
       </div>
       <div class="help-popover__body">
-        <p>¿Tiene problemas para acceder a su cuenta o necesita registrar su rancho?</p>
+        <p>¿Tiene problemas para acceder a su cuenta o desea consultar con soporte?</p>
         <ul class="help-list">
           <li><strong>Soporte Técnico:</strong> soporte@sistemaganadero.com</li>
-          <li><strong>Línea de Asistencia:</strong> +591 700-12345</li>
+          <li><strong>Línea de Asistencia:</strong> +52 33 1234 5678</li>
         </ul>
         <div class="help-hint">
-          <small><strong>Credenciales de Prueba:</strong><br> Correo: <code>admin@ganado.com</code><br> Contraseña:
-            <code>ganado123</code></small>
+          <small><strong>Credenciales de Prueba por Rol:</strong><br>
+            • Admin: <code>admin@ganado.com</code> (<code>ganado123</code>)<br>
+            • Veterinario: <code>vet@ganado.com</code> (<code>ganado123</code>)<br>
+            • Operador: <code>demo@rancho.bo</code> (<code>123456</code>)<br>
+            • Ganadero: <code>correo@ejemplo.com</code> (<code>ganado123</code>)
+          </small>
         </div>
       </div>
     </div>
   </aside>
 
-  <!-- Modal Discreto para Acciones Secundarias (Simulación Olvidó Contraseña / Registro) -->
-  <div id="action-modal" class="modal-backdrop" hidden>
-    <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="modal-title">
-      <div class="modal-header">
-        <h3 id="modal-title" class="modal-title"></h3>
+  <!-- Modal Multi-Paso para Recuperación de Contraseña -->
+  <div id="action-modal" class="modal-backdrop recovery-modal-backdrop" hidden>
+    <div class="modal-card recovery-modal-card" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+      
+      <!-- Cabecera del Modal con Indicador de Pasos -->
+      <div class="modal-header recovery-modal-header">
+        <div class="recovery-steps-indicator" aria-label="Indicador de pasos">
+          <span class="step-dot is-active" id="dot-step-1" title="Paso 1: Identificación"></span>
+          <span class="step-dot" id="dot-step-2" title="Paso 2: Código OTP"></span>
+          <span class="step-dot" id="dot-step-3" title="Paso 3: Nueva contraseña"></span>
+        </div>
         <button type="button" id="modal-close" class="modal-close" aria-label="Cerrar ventana">×</button>
       </div>
-      <div class="modal-body" id="modal-body"></div>
-      <div class="modal-footer">
-        <button type="button" id="modal-action-btn" class="btn-primary modal-btn">Entendido</button>
+
+      <!-- Alerta de Error dentro del Modal -->
+      <div id="recovery-alert-error" class="alert-banner alert-banner--error" role="alert" hidden>
+        <div class="alert-icon">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"
+            stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="12" r="10" />
+            <line x1="12" y1="8" x2="12" />
+            <line x1="12" y1="16" x2="12.01" y2="16" />
+          </svg>
+        </div>
+        <p class="alert-message" id="recovery-alert-error-text">Por favor complete todos los datos requeridos.</p>
       </div>
+
+      <!-- PASO 1: Identificación (Teléfono y Correo) -->
+      <div class="recovery-step" id="recovery-step-1">
+        <div class="recovery-step-header">
+          <h3 id="modal-title" class="modal-title">Recuperar contraseña</h3>
+          <p class="modal-subtitle">Ingrese su número de teléfono y su correo registrado para verificar su cuenta.</p>
+        </div>
+
+        <form id="form-recovery-step-1" class="login-form" novalidate>
+          <!-- Campo Teléfono -->
+          <div class="form-group" id="group-recovery-phone">
+            <label for="recovery-phone" class="form-label">Teléfono <span class="required-mark">*</span></label>
+            <div class="input-wrapper">
+              <input type="tel" id="recovery-phone" name="recovery_phone" class="form-input" placeholder="+52 33 1234 5678"
+                autocomplete="tel" aria-required="true" aria-describedby="recovery-phone-error">
+            </div>
+            <p id="recovery-phone-error" class="form-error-message" role="alert"></p>
+          </div>
+
+          <!-- Campo Correo -->
+          <div class="form-group" id="group-recovery-email">
+            <label for="recovery-email" class="form-label">Correo electrónico <span class="required-mark">*</span></label>
+            <div class="input-wrapper">
+              <input type="email" id="recovery-email" name="recovery_email" class="form-input" placeholder="correo@ejemplo.com"
+                autocomplete="email" aria-required="true" aria-describedby="recovery-email-error">
+            </div>
+            <p id="recovery-email-error" class="form-error-message" role="alert"></p>
+          </div>
+
+          <button type="submit" id="btn-recovery-next-1" class="btn-primary modal-btn">
+            <span>Siguiente</span>
+            <span aria-hidden="true">→</span>
+          </button>
+        </form>
+      </div>
+
+      <!-- PASO 2: Verificación Código OTP (4 dígitos) -->
+      <div class="recovery-step" id="recovery-step-2" hidden>
+        <div class="recovery-step-header">
+          <h3 class="modal-title">Verificación de Código OTP</h3>
+          <p class="modal-subtitle">Hemos enviado un código OTP de 4 dígitos a su correo. Ingréselo a continuación.</p>
+        </div>
+
+        <form id="form-recovery-step-2" class="login-form" novalidate>
+          <div class="form-group" id="group-recovery-otp">
+            <div class="otp-inputs-wrapper" aria-label="Código de 4 dígitos">
+              <input type="text" id="otp-1" class="otp-digit-input" maxlength="1" inputmode="numeric" autocomplete="one-time-code" aria-label="Dígito 1">
+              <input type="text" id="otp-2" class="otp-digit-input" maxlength="1" inputmode="numeric" aria-label="Dígito 2">
+              <input type="text" id="otp-3" class="otp-digit-input" maxlength="1" inputmode="numeric" aria-label="Dígito 3">
+              <input type="text" id="otp-4" class="otp-digit-input" maxlength="1" inputmode="numeric" aria-label="Dígito 4">
+            </div>
+            <p id="recovery-otp-error" class="form-error-message" role="alert" style="text-align: center;"></p>
+          </div>
+
+          <div class="recovery-btn-row">
+            <button type="button" id="btn-recovery-back-1" class="recovery-btn-back">
+              ← Atrás
+            </button>
+            <button type="submit" id="btn-recovery-next-2" class="btn-primary modal-btn">
+              <span>Siguiente</span>
+              <span aria-hidden="true">→</span>
+            </button>
+          </div>
+
+          <div class="recovery-resend-box">
+            <p class="recovery-resend-text">¿No recibiste el código? <button type="button" id="btn-resend-otp" class="link-terms">Reenviar código</button></p>
+          </div>
+        </form>
+      </div>
+
+      <!-- PASO 3: Nueva Contraseña -->
+      <div class="recovery-step" id="recovery-step-3" hidden>
+        <div class="recovery-step-header">
+          <h3 class="modal-title">Nueva contraseña</h3>
+          <p class="modal-subtitle">Cree una nueva contraseña segura para su cuenta.</p>
+        </div>
+
+        <form id="form-recovery-step-3" class="login-form" novalidate>
+          <!-- Campo Nueva Contraseña -->
+          <div class="form-group" id="group-recovery-pass">
+            <label for="recovery-new-password" class="form-label">Nueva contraseña <span class="required-mark">*</span></label>
+            <div class="input-wrapper">
+              <input type="password" id="recovery-new-password" name="recovery_new_password" class="form-input has-suffix"
+                placeholder="Mínimo 8 caracteres" autocomplete="new-password" aria-required="true" aria-describedby="recovery-new-pass-error">
+              <button type="button" id="toggle-recovery-password" class="btn-toggle-password" aria-label="Mostrar contraseña">
+                <svg class="icon-eye" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z" />
+                  <circle cx="12" cy="12" r="3" />
+                </svg>
+                <svg class="icon-eye-off" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M9.88 9.88a3 3 0 1 0 4.24 4.24" />
+                  <path d="M10.73 5.08A10.43 10.43 0 0 1 12 5c7 0 10 7 10 7a13.16 13.16 0 0 1-1.67 2.68" />
+                  <path d="M6.61 6.61A13.526 13.526 0 0 0 2 12s3 7 10 7a9.74 9.74 0 0 0 5.39-1.61" />
+                  <line x1="2" y1="2" x2="22" y2="22" />
+                </svg>
+              </button>
+            </div>
+            <p id="recovery-new-pass-error" class="form-error-message" role="alert"></p>
+          </div>
+
+          <!-- Campo Confirmar Nueva Contraseña -->
+          <div class="form-group" id="group-recovery-confirm">
+            <label for="recovery-confirm-password" class="form-label">Confirmar nueva contraseña <span class="required-mark">*</span></label>
+            <div class="input-wrapper">
+              <input type="password" id="recovery-confirm-password" name="recovery_confirm_password" class="form-input has-suffix"
+                placeholder="Repite tu nueva contraseña" autocomplete="new-password" aria-required="true" aria-describedby="recovery-confirm-error">
+              <button type="button" id="toggle-recovery-confirm" class="btn-toggle-password" aria-label="Mostrar contraseña">
+                <svg class="icon-eye" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z" />
+                  <circle cx="12" cy="12" r="3" />
+                </svg>
+                <svg class="icon-eye-off" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M9.88 9.88a3 3 0 1 0 4.24 4.24" />
+                  <path d="M10.73 5.08A10.43 10.43 0 0 1 12 5c7 0 10 7 10 7a13.16 13.16 0 0 1-1.67 2.68" />
+                  <path d="M6.61 6.61A13.526 13.526 0 0 0 2 12s3 7 10 7a9.74 9.74 0 0 0 5.39-1.61" />
+                  <line x1="2" y1="2" x2="22" y2="22" />
+                </svg>
+              </button>
+            </div>
+            <p id="recovery-confirm-error" class="form-error-message" role="alert"></p>
+          </div>
+
+          <div class="recovery-btn-row">
+            <button type="button" id="btn-recovery-back-2" class="recovery-btn-back">
+              ← Atrás
+            </button>
+            <button type="submit" id="btn-recovery-save" class="btn-primary modal-btn">
+              <span>Guardar</span>
+            </button>
+          </div>
+        </form>
+      </div>
+
+      <!-- PASO 4: Confirmación de Éxito -->
+      <div class="recovery-step" id="recovery-step-success" hidden>
+        <div class="recovery-success-box">
+          <div class="recovery-success-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="32" height="32" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="12" cy="12" r="10" />
+              <polyline points="9 12 11 14 15 10" />
+            </svg>
+          </div>
+          <h3 class="modal-title">¡Contraseña restablecida!</h3>
+          <p class="modal-subtitle">Su contraseña ha sido actualizada con éxito. Ahora puede iniciar sesión con sus nuevas credenciales.</p>
+          <button type="button" id="btn-recovery-finish" class="btn-primary modal-btn" style="margin-top: 1.5rem;">
+            Iniciar sesión ahora
+          </button>
+        </div>
+      </div>
+
     </div>
   </div>
 

@@ -4,13 +4,15 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Crear una Cuenta | Sistema de Registro de Ganado</title>
-  <meta name="description" content="Regístrese en el Sistema de Registro de Ganado para gestionar hatos, control sanitario y producción agropecuaria.">
+  <title>Crear Cuenta | Sistema de Registro de Ganado</title>
+  <meta name="description"
+    content="Cree su cuenta en el Sistema de Registro de Ganado y active automáticamente su prueba gratuita de 10 días con acceso completo.">
 
   <!-- Google Fonts: Plus Jakarta Sans for ultra-clean readability -->
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap"
+    rel="stylesheet">
 
   <link rel="stylesheet" href="css/style.css">
 </head>
@@ -62,190 +64,360 @@
     <!-- COLUMNA DERECHA: Formulario de Registro de Usuario -->
     <section class="form-panel" aria-label="Formulario de Registro de Usuario">
       <div class="form-container form-container--register">
+        <!-- VISTA 1: Formulario de Registro de Usuario -->
+        <div id="register-view-form">
+          <div class="form-header">
+            <h2 class="form-title">Crear cuenta</h2>
+          </div>
 
-        <div class="form-header">
-          <h2 class="form-title">Crear una cuenta</h2>
-          <p class="form-subtitle">Registra tus datos para acceder al sistema ganadero</p>
+          <!-- Banner Informativo de Prueba Gratuita de 10 días -->
+          <div class="info-banner" role="note" aria-label="Información de prueba">
+            <div class="info-banner__icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor">
+                <path
+                  d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm1 15h-2v-6h2v6zm0-8h-2V7h2v2z" />
+              </svg>
+            </div>
+            <p class="info-banner__text">
+              Al registrarte, activarás automáticamente una <strong>prueba gratuita de 10 días</strong> con acceso completo.
+            </p>
+          </div>
+
+          <!-- Banner de Error General -->
+          <div id="register-alert-error" class="alert-banner alert-banner--error" role="alert" aria-live="assertive" hidden>
+            <div class="alert-icon">
+              <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2"
+                stroke-linecap="round" stroke-linejoin="round">
+                <circle cx="12" cy="12" r="10" />
+                <line x1="12" y1="8" x2="12" y2="12" />
+                <line x1="12" y1="16" x2="12.01" y2="16" />
+              </svg>
+            </div>
+            <p class="alert-message" id="register-alert-error-text">Por favor complete todos los campos obligatorios.</p>
+          </div>
+
+          <!-- Banner de Éxito General (opcional/fallback) -->
+          <div id="register-alert-success" class="alert-banner alert-banner--success" role="status" aria-live="polite" hidden>
+            <div class="alert-icon">
+              <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2"
+                stroke-linecap="round" stroke-linejoin="round">
+                <circle cx="12" cy="12" r="10" />
+                <polyline points="9 12 11 14 15 10" />
+              </svg>
+            </div>
+            <p class="alert-message" id="register-alert-success-text">¡Cuenta creada con éxito!</p>
+          </div>
+
+          <!-- Formulario de Registro -->
+          <form id="register-form" class="login-form" novalidate>
+
+            <!-- Fila: Nombre y Apellidos (2 columnas) -->
+            <div class="form-row form-row--2cols">
+              <!-- Campo: Nombre -->
+              <div class="form-group" id="group-firstname">
+                <label for="firstname" class="form-label">
+                  Nombre <span class="required-mark" aria-hidden="true">*</span>
+                </label>
+                <div class="input-wrapper">
+                  <input type="text" id="firstname" name="firstname" class="form-input" placeholder="Jorge"
+                    autocomplete="given-name" aria-required="true" aria-describedby="firstname-error">
+                </div>
+                <p id="firstname-error" class="form-error-message" role="alert" aria-live="polite"></p>
+              </div>
+
+              <!-- Campo: Apellidos -->
+              <div class="form-group" id="group-lastname">
+                <label for="lastname" class="form-label">
+                  Apellidos <span class="required-mark" aria-hidden="true">*</span>
+                </label>
+                <div class="input-wrapper">
+                  <input type="text" id="lastname" name="lastname" class="form-input" placeholder="Morales"
+                    autocomplete="family-name" aria-required="true" aria-describedby="lastname-error">
+                </div>
+                <p id="lastname-error" class="form-error-message" role="alert" aria-live="polite"></p>
+              </div>
+            </div>
+
+            <!-- Campo: Correo Electrónico -->
+            <div class="form-group" id="group-email">
+              <label for="email" class="form-label">
+                Correo electrónico <span class="required-mark" aria-hidden="true">*</span>
+              </label>
+              <div class="input-wrapper">
+                <input type="email" id="email" name="email" class="form-input" placeholder="correo@empresa.com"
+                  autocomplete="email" aria-required="true" aria-describedby="email-error">
+              </div>
+              <p id="email-error" class="form-error-message" role="alert" aria-live="polite"></p>
+            </div>
+
+            <!-- Campo: Teléfono -->
+            <div class="form-group" id="group-phone">
+              <label for="phone" class="form-label">Teléfono</label>
+              <div class="input-wrapper">
+                <input type="tel" id="phone" name="phone" class="form-input" placeholder="+52 33 1234 5678"
+                  autocomplete="tel" aria-describedby="phone-error">
+              </div>
+              <p id="phone-error" class="form-error-message" role="alert" aria-live="polite"></p>
+            </div>
+
+            <!-- Campo: País -->
+            <div class="form-group" id="group-country">
+              <label for="country" class="form-label">
+                País <span class="required-mark" aria-hidden="true">*</span>
+              </label>
+              <div class="input-wrapper form-select-wrapper">
+                <select id="country" name="country" class="form-input form-select" aria-required="true" aria-describedby="country-error">
+                  <option value="México" selected>México</option>
+                  <option value="Bolivia">Bolivia</option>
+                  <option value="Colombia">Colombia</option>
+                  <option value="Argentina">Argentina</option>
+                  <option value="Perú">Perú</option>
+                  <option value="Chile">Chile</option>
+                  <option value="Ecuador">Ecuador</option>
+                  <option value="Paraguay">Paraguay</option>
+                  <option value="Uruguay">Uruguay</option>
+                  <option value="Brasil">Brasil</option>
+                  <option value="España">España</option>
+                  <option value="Estados Unidos">Estados Unidos</option>
+                  <option value="Otro">Otro país</option>
+                </select>
+                <span class="select-chevron-icon" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"
+                    stroke-linecap="round" stroke-linejoin="round">
+                    <polyline points="6 9 12 15 18 9" />
+                  </svg>
+                </span>
+              </div>
+              <p id="country-error" class="form-error-message" role="alert" aria-live="polite"></p>
+            </div>
+
+            <!-- Campo: Rol en el Sistema (E1 T1 & E1 T2) -->
+            <div class="form-group" id="group-role">
+              <label for="role" class="form-label">
+                Rol en el sistema <span class="required-mark" aria-hidden="true">*</span>
+              </label>
+              <div class="input-wrapper form-select-wrapper">
+                <select id="role" name="role" class="form-input form-select" aria-required="true" aria-describedby="role-error">
+                  <option value="Administrador / Dueño de Rancho" selected>Administrador / Dueño de Rancho</option>
+                  <option value="Médico Veterinario">Médico Veterinario</option>
+                  <option value="Capataz / Operador de Campo">Capataz / Operador de Campo</option>
+                  <option value="Ganadero Productor">Ganadero Productor</option>
+                </select>
+                <span class="select-chevron-icon" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"
+                    stroke-linecap="round" stroke-linejoin="round">
+                    <polyline points="6 9 12 15 18 9" />
+                  </svg>
+                </span>
+              </div>
+              <p id="role-error" class="form-error-message" role="alert" aria-live="polite"></p>
+            </div>
+
+            <!-- Campo: Contraseña -->
+            <div class="form-group" id="group-password">
+              <label for="password" class="form-label">
+                Contraseña <span class="required-mark" aria-hidden="true">*</span>
+              </label>
+              <div class="input-wrapper">
+                <input type="password" id="password" name="password" class="form-input has-suffix"
+                  placeholder="Mínimo 8 caracteres" autocomplete="new-password" aria-required="true"
+                  aria-describedby="password-error">
+                <!-- Botón Mostrar/Ocultar Contraseña -->
+                <button type="button" id="toggle-password" class="btn-toggle-password" aria-label="Mostrar contraseña"
+                  title="Mostrar contraseña">
+                  <svg class="icon-eye" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor"
+                    stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z" />
+                    <circle cx="12" cy="12" r="3" />
+                  </svg>
+                  <svg class="icon-eye-off" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor"
+                    stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M9.88 9.88a3 3 0 1 0 4.24 4.24" />
+                    <path d="M10.73 5.08A10.43 10.43 0 0 1 12 5c7 0 10 7 10 7a13.16 13.16 0 0 1-1.67 2.68" />
+                    <path d="M6.61 6.61A13.526 13.526 0 0 0 2 12s3 7 10 7a9.74 9.74 0 0 0 5.39-1.61" />
+                    <line x1="2" y1="2" x2="22" y2="22" />
+                  </svg>
+                </button>
+              </div>
+              <p id="password-error" class="form-error-message" role="alert" aria-live="polite"></p>
+            </div>
+
+            <!-- Campo: Confirmar Contraseña -->
+            <div class="form-group" id="group-confirm-password">
+              <label for="confirm-password" class="form-label">
+                Confirmar contraseña <span class="required-mark" aria-hidden="true">*</span>
+              </label>
+              <div class="input-wrapper">
+                <input type="password" id="confirm-password" name="confirm_password" class="form-input has-suffix"
+                  placeholder="Repite tu contraseña" autocomplete="new-password" aria-required="true"
+                  aria-describedby="confirm-password-error">
+                <!-- Botón Mostrar/Ocultar Confirmar Contraseña -->
+                <button type="button" id="toggle-confirm-password" class="btn-toggle-password"
+                  aria-label="Mostrar confirmar contraseña" title="Mostrar contraseña">
+                  <svg class="icon-eye" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor"
+                    stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z" />
+                    <circle cx="12" cy="12" r="3" />
+                  </svg>
+                  <svg class="icon-eye-off" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor"
+                    stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M9.88 9.88a3 3 0 1 0 4.24 4.24" />
+                    <path d="M10.73 5.08A10.43 10.43 0 0 1 12 5c7 0 10 7 10 7a13.16 13.16 0 0 1-1.67 2.68" />
+                    <path d="M6.61 6.61A13.526 13.526 0 0 0 2 12s3 7 10 7a9.74 9.74 0 0 0 5.39-1.61" />
+                    <line x1="2" y1="2" x2="22" y2="22" />
+                  </svg>
+                </button>
+              </div>
+              <p id="confirm-password-error" class="form-error-message" role="alert" aria-live="polite"></p>
+            </div>
+
+            <!-- Términos y Condiciones -->
+            <div class="form-group terms-group" id="group-terms">
+              <label class="custom-checkbox-label terms-checkbox-label">
+                <input type="checkbox" id="terms" name="terms" class="custom-checkbox-input" aria-required="true"
+                  aria-describedby="terms-error">
+                <span class="custom-checkbox-box" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="3"
+                    stroke-linecap="round" stroke-linejoin="round">
+                    <polyline points="20 6 9 17 4 12" />
+                  </svg>
+                </span>
+                <span class="custom-checkbox-text terms-text">
+                  Acepto los <a href="#terminos" id="link-terms" class="link-terms">términos y condiciones</a> y la
+                  <a href="#privacidad" id="link-privacy" class="link-terms">política de privacidad</a>
+                </span>
+              </label>
+              <p id="terms-error" class="form-error-message" role="alert" aria-live="polite"></p>
+            </div>
+
+            <!-- Botón Principal: Crear cuenta y comenzar prueba -->
+            <button type="submit" id="btn-submit" class="btn-primary">
+              <span class="btn-spinner" aria-hidden="true"></span>
+              <span class="btn-text">Crear cuenta y comenzar prueba</span>
+            </button>
+          </form>
+
+          <!-- Parte Inferior: Volver al Login -->
+          <footer class="form-footer">
+            <p class="form-footer-text">
+              ¿Ya tienes cuenta? <a href="index.html" class="link-create-account">Iniciar sesión</a>
+            </p>
+          </footer>
         </div>
 
-        <!-- Banner de Error General -->
-        <div id="register-alert-error" class="alert-banner alert-banner--error" role="alert" aria-live="assertive" hidden>
-          <div class="alert-icon">
-            <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2"
-              stroke-linecap="round" stroke-linejoin="round">
-              <circle cx="12" cy="12" r="10" />
-              <line x1="12" y1="8" x2="12" y2="12" />
-              <line x1="12" y1="16" x2="12.01" y2="16" />
-            </svg>
+        <!-- VISTA 2: Confirmación de Correo y Activación de Prueba (E1 T4) -->
+        <div id="register-view-success" class="register-success-view" hidden>
+          <div class="form-header">
+            <h2 class="form-title">Verificación de Correo</h2>
           </div>
-          <p class="alert-message" id="register-alert-error-text">Por favor complete todos los campos correctamente.</p>
+
+          <!-- Alerta de Error en OTP -->
+          <div id="verification-alert-error" class="alert-banner alert-banner--error" role="alert" hidden>
+            <div class="alert-icon">
+              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2">
+                <circle cx="12" cy="12" r="10" />
+                <line x1="12" y1="8" x2="12" y2="12" />
+                <line x1="12" y1="16" x2="12.01" y2="16" />
+              </svg>
+            </div>
+            <p class="alert-message" id="verification-alert-error-text">El código de verificación es incorrecto.</p>
+          </div>
+
+          <!-- Contenido de Verificación Inicial -->
+          <div id="otp-entry-section" class="confirmation-card-content">
+            <!-- Icono de Sobre con @ -->
+            <div class="confirmation-mail-icon-wrap" aria-hidden="true">
+              <svg class="confirmation-mail-svg" viewBox="0 0 84 64" width="84" height="64" fill="none">
+                <rect x="3" y="3" width="78" height="58" rx="6" fill="#FFFFFF" stroke="#1A1A1A" stroke-width="2.5" />
+                <path d="M4 4L42 34L80 4" stroke="#1A1A1A" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+                <path d="M4 60L28 32" stroke="#1A1A1A" stroke-width="2" stroke-linecap="round"/>
+                <path d="M80 60L56 32" stroke="#1A1A1A" stroke-width="2" stroke-linecap="round"/>
+                <circle cx="42" cy="34" r="11" fill="#FFF5F5" stroke="#E63946" stroke-width="1.8" />
+                <text x="42" y="38.5" font-family="'Plus Jakarta Sans', system-ui, sans-serif" font-size="12" font-weight="800" fill="#E63946" text-anchor="middle">@</text>
+              </svg>
+            </div>
+
+            <!-- Título y mensaje -->
+            <h3 class="confirmation-heading">Confirma tu correo</h3>
+            <p class="confirmation-desc">
+              Hemos enviado un código de 6 dígitos a <strong id="confirmed-email-display">tu correo</strong>. Ingrésalo para verificar tu cuenta.
+            </p>
+
+            <!-- Simulación de Correo Recibido (Para pruebas locales inmediatas) -->
+            <div class="simulated-email-notice" role="region" aria-label="Bandeja de simulación">
+              <div class="simulated-email-notice__header">
+                <span class="simulated-email-notice__tag">📧 Simulación de Correo</span>
+                <button type="button" id="btn-quick-verify" class="btn-quick-verify" title="Verificar automáticamente">
+                  ⚡ Auto-completar
+                </button>
+              </div>
+              <p style="font-size: 0.82rem; color: var(--color-text-muted); margin-bottom: 0.35rem;">Código generado enviado a tu bandeja:</p>
+              <span id="simulated-code-display" class="simulated-code-value">482915</span>
+            </div>
+
+            <!-- Formulario de 6 Dígitos OTP -->
+            <form id="form-verify-email" style="width: 100%;" novalidate>
+              <div class="email-otp-inputs" aria-label="Código de 6 dígitos">
+                <input type="text" id="email-otp-1" class="email-otp-input" maxlength="1" inputmode="numeric" autocomplete="one-time-code" aria-label="Dígito 1">
+                <input type="text" id="email-otp-2" class="email-otp-input" maxlength="1" inputmode="numeric" aria-label="Dígito 2">
+                <input type="text" id="email-otp-3" class="email-otp-input" maxlength="1" inputmode="numeric" aria-label="Dígito 3">
+                <input type="text" id="email-otp-4" class="email-otp-input" maxlength="1" inputmode="numeric" aria-label="Dígito 4">
+                <input type="text" id="email-otp-5" class="email-otp-input" maxlength="1" inputmode="numeric" aria-label="Dígito 5">
+                <input type="text" id="email-otp-6" class="email-otp-input" maxlength="1" inputmode="numeric" aria-label="Dígito 6">
+              </div>
+
+              <!-- Banner verde de Prueba Gratuita Activada -->
+              <div class="confirmation-trial-alert" role="status">
+                <div class="confirmation-trial-icon" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor">
+                    <path d="M19 3H5c-1.11 0-2 .9-2 2v14c0 1.1.89 2 2 2h14c1.11 0 2-.9 2-2V5c0-1.1-.89-2-2-2zm-9 14l-5-5 1.41-1.41L10 14.17l7.59-7.59L19 8l-9 9z"/>
+                  </svg>
+                </div>
+                <p class="confirmation-trial-text">
+                  <strong>Prueba gratuita de 10 días activada.</strong> Una vez verificado tu correo, tendrás acceso a todas las herramientas de GanadoIA.
+                </p>
+              </div>
+
+              <!-- Botones de Acción -->
+              <div class="confirmation-actions">
+                <button type="submit" id="btn-verify-submit" class="btn-primary confirmation-btn">
+                  <span class="btn-spinner" aria-hidden="true"></span>
+                  <span class="btn-text">Verificar y Activar Cuenta</span>
+                </button>
+              </div>
+
+              <div class="recovery-resend-box" style="margin-top: 0.85rem;">
+                <p class="recovery-resend-text">¿No recibiste el código? <button type="button" id="btn-resend-verification" class="link-terms">Reenviar código</button> <span id="resend-timer-text" style="color: var(--color-text-light); font-size: 0.8rem;"></span></p>
+              </div>
+            </form>
+          </div>
+
+          <!-- Estado de Éxito de Verificación -->
+          <div id="otp-success-section" class="confirmation-card-content verified-success-state" hidden>
+            <div class="verified-success-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="36" height="36" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round">
+                <circle cx="12" cy="12" r="10" />
+                <polyline points="9 12 11 14 15 10" />
+              </svg>
+            </div>
+            <h3 class="confirmation-heading" style="color: var(--color-primary);">¡Correo verificado con éxito!</h3>
+            <p class="confirmation-desc">
+              Tu cuenta de <strong id="verified-role-display">Ganadero</strong> ha sido activada correctamente con 10 días de prueba gratuita.
+            </p>
+            <div class="confirmation-actions">
+              <a href="index.html" class="btn-primary confirmation-btn" id="btn-goto-login">
+                Iniciar sesión ahora →
+              </a>
+            </div>
+          </div>
+
+          <!-- Footer Volver al Login -->
+          <footer class="form-footer">
+            <p class="form-footer-text">
+              ¿Ya tienes cuenta? <a href="index.html" class="link-create-account">Iniciar sesión</a>
+            </p>
+          </footer>
         </div>
-
-        <!-- Banner de Éxito: Cuenta creada -->
-        <div id="register-alert-success" class="alert-banner alert-banner--success" role="status" aria-live="polite" hidden>
-          <div class="alert-icon">
-            <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2"
-              stroke-linecap="round" stroke-linejoin="round">
-              <circle cx="12" cy="12" r="10" />
-              <polyline points="9 12 11 14 15 10" />
-            </svg>
-          </div>
-          <p class="alert-message">¡Cuenta creada con éxito! Redirigiendo al inicio de sesión...</p>
-        </div>
-
-        <!-- Formulario de Registro -->
-        <form id="register-form" class="login-form" novalidate>
-
-          <!-- Campo: Nombre Completo -->
-          <div class="form-group" id="group-fullname">
-            <label for="fullname" class="form-label">Nombre completo</label>
-            <div class="input-wrapper">
-              <span class="input-prefix-icon" aria-hidden="true">
-                <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"
-                  stroke-linecap="round" stroke-linejoin="round">
-                  <path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2" />
-                  <circle cx="12" cy="7" r="4" />
-                </svg>
-              </span>
-              <input type="text" id="fullname" name="fullname" class="form-input" placeholder="Ej. Carlos Suárez Ramos"
-                autocomplete="name" aria-required="true" aria-describedby="fullname-error">
-            </div>
-            <p id="fullname-error" class="form-error-message" role="alert" aria-live="polite"></p>
-          </div>
-
-          <!-- Campo: Correo Electrónico -->
-          <div class="form-group" id="group-email">
-            <label for="email" class="form-label">Correo electrónico</label>
-            <div class="input-wrapper">
-              <span class="input-prefix-icon" aria-hidden="true">
-                <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"
-                  stroke-linecap="round" stroke-linejoin="round">
-                  <rect width="20" height="16" x="2" y="4" rx="2" />
-                  <path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7" />
-                </svg>
-              </span>
-              <input type="email" id="email" name="email" class="form-input" placeholder="carlos@rancho.com"
-                autocomplete="email" aria-required="true" aria-describedby="email-error">
-            </div>
-            <p id="email-error" class="form-error-message" role="alert" aria-live="polite"></p>
-          </div>
-
-          <!-- Campo: Teléfono -->
-          <div class="form-group" id="group-phone">
-            <label for="phone" class="form-label">Teléfono</label>
-            <div class="input-wrapper">
-              <span class="input-prefix-icon" aria-hidden="true">
-                <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"
-                  stroke-linecap="round" stroke-linejoin="round">
-                  <path
-                    d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z" />
-                </svg>
-              </span>
-              <input type="tel" id="phone" name="phone" class="form-input" placeholder="Ej. +591 70012345"
-                autocomplete="tel" aria-required="true" aria-describedby="phone-error">
-            </div>
-            <p id="phone-error" class="form-error-message" role="alert" aria-live="polite"></p>
-          </div>
-
-          <!-- Campo: Contraseña -->
-          <div class="form-group" id="group-password">
-            <label for="password" class="form-label">Contraseña</label>
-            <div class="input-wrapper">
-              <span class="input-prefix-icon" aria-hidden="true">
-                <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"
-                  stroke-linecap="round" stroke-linejoin="round">
-                  <rect width="18" height="11" x="3" y="11" rx="2" ry="2" />
-                  <path d="M7 11V7a5 5 0 0 1 10 0v4" />
-                </svg>
-              </span>
-              <input type="password" id="password" name="password" class="form-input has-suffix" placeholder="Mínimo 6 caracteres"
-                autocomplete="new-password" aria-required="true" aria-describedby="password-error">
-              <!-- Botón Mostrar/Ocultar Contraseña -->
-              <button type="button" id="toggle-password" class="btn-toggle-password" aria-label="Mostrar contraseña"
-                title="Mostrar contraseña">
-                <svg class="icon-eye" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor"
-                  stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                  <path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z" />
-                  <circle cx="12" cy="12" r="3" />
-                </svg>
-                <svg class="icon-eye-off" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor"
-                  stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                  <path d="M9.88 9.88a3 3 0 1 0 4.24 4.24" />
-                  <path d="M10.73 5.08A10.43 10.43 0 0 1 12 5c7 0 10 7 10 7a13.16 13.16 0 0 1-1.67 2.68" />
-                  <path d="M6.61 6.61A13.526 13.526 0 0 0 2 12s3 7 10 7a9.74 9.74 0 0 0 5.39-1.61" />
-                  <line x1="2" y1="2" x2="22" y2="22" />
-                </svg>
-              </button>
-            </div>
-            <p id="password-error" class="form-error-message" role="alert" aria-live="polite"></p>
-          </div>
-
-          <!-- Campo: Confirmar Contraseña -->
-          <div class="form-group" id="group-confirm-password">
-            <label for="confirm-password" class="form-label">Confirmar contraseña</label>
-            <div class="input-wrapper">
-              <span class="input-prefix-icon" aria-hidden="true">
-                <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"
-                  stroke-linecap="round" stroke-linejoin="round">
-                  <rect width="18" height="11" x="3" y="11" rx="2" ry="2" />
-                  <path d="M7 11V7a5 5 0 0 1 10 0v4" />
-                </svg>
-              </span>
-              <input type="password" id="confirm-password" name="confirm_password" class="form-input has-suffix"
-                placeholder="Repita su contraseña" autocomplete="new-password" aria-required="true"
-                aria-describedby="confirm-password-error">
-              <!-- Botón Mostrar/Ocultar Confirmar Contraseña -->
-              <button type="button" id="toggle-confirm-password" class="btn-toggle-password"
-                aria-label="Mostrar confirmar contraseña" title="Mostrar contraseña">
-                <svg class="icon-eye" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor"
-                  stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                  <path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z" />
-                  <circle cx="12" cy="12" r="3" />
-                </svg>
-                <svg class="icon-eye-off" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor"
-                  stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                  <path d="M9.88 9.88a3 3 0 1 0 4.24 4.24" />
-                  <path d="M10.73 5.08A10.43 10.43 0 0 1 12 5c7 0 10 7 10 7a13.16 13.16 0 0 1-1.67 2.68" />
-                  <path d="M6.61 6.61A13.526 13.526 0 0 0 2 12s3 7 10 7a9.74 9.74 0 0 0 5.39-1.61" />
-                  <line x1="2" y1="2" x2="22" y2="22" />
-                </svg>
-              </button>
-            </div>
-            <p id="confirm-password-error" class="form-error-message" role="alert" aria-live="polite"></p>
-          </div>
-
-          <!-- Términos y Condiciones -->
-          <div class="form-group terms-group" id="group-terms">
-            <label class="custom-checkbox-label terms-checkbox-label">
-              <input type="checkbox" id="terms" name="terms" class="custom-checkbox-input" aria-required="true"
-                aria-describedby="terms-error">
-              <span class="custom-checkbox-box" aria-hidden="true">
-                <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="3"
-                  stroke-linecap="round" stroke-linejoin="round">
-                  <polyline points="20 6 9 17 4 12" />
-                </svg>
-              </span>
-              <span class="custom-checkbox-text terms-text">
-                Acepto los <a href="#terminos" id="link-terms" class="link-terms">Términos y Condiciones</a> y la
-                <a href="#privacidad" id="link-privacy" class="link-terms">Política de Privacidad</a>
-              </span>
-            </label>
-            <p id="terms-error" class="form-error-message" role="alert" aria-live="polite"></p>
-          </div>
-
-          <!-- Botón Principal: Crear cuenta -->
-          <button type="submit" id="btn-submit" class="btn-primary">
-            <span class="btn-spinner" aria-hidden="true"></span>
-            <span class="btn-text">Crear cuenta</span>
-          </button>
-        </form>
-
-        <!-- Parte Inferior: Volver al Login -->
-        <footer class="form-footer">
-          <p class="form-footer-text">
-            ¿Ya tiene una cuenta? <a href="index.html" class="link-create-account">Iniciar sesión</a>
-          </p>
-        </footer>
 
       </div>
     </section>
@@ -262,13 +434,13 @@
         <button type="button" id="btn-close-help" class="btn-close-help" aria-label="Cerrar ayuda">×</button>
       </div>
       <div class="help-popover__body">
-        <p>Complete sus datos personales para dar de alta su cuenta como propietario u operario de rancho.</p>
+        <p>Complete sus datos para activar inmediatamente su prueba gratuita de 10 días.</p>
         <ul class="help-list">
           <li><strong>Soporte Técnico:</strong> soporte@sistemaganadero.com</li>
-          <li><strong>Línea de Asistencia:</strong> +591 700-12345</li>
+          <li><strong>Línea de Asistencia:</strong> +52 33 1234 5678</li>
         </ul>
         <div class="help-hint">
-          <small><strong>Nota de Seguridad:</strong><br>La contraseña debe contener al menos 6 caracteres.</small>
+          <small><strong>Requisitos de Seguridad:</strong><br>La contraseña debe contener al menos 8 caracteres.</small>
         </div>
       </div>
     </div>
@@ -282,7 +454,7 @@
         <button type="button" id="modal-close" class="modal-close" aria-label="Cerrar ventana">×</button>
       </div>
       <div class="modal-body" id="modal-body">
-        <p>Al registrarse en el <strong>Sistema de Registro de Ganado</strong>, usted acepta el manejo confidencial y seguro de la información zootécnica, sanitaria y productiva de sus hatos.</p>
+        <p>Al registrarse en el <strong>Sistema de Registro de Ganado</strong>, usted activa una prueba de 10 días de acceso total y acepta el manejo confidencial y seguro de la información zootécnica, sanitaria y productiva de sus hatos.</p>
         <br>
         <p>Sus datos personales y registros de campo están protegidos bajo estándares de encriptación y trazabilidad para el sector agropecuario.</p>
       </div>

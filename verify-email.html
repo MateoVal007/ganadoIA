@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="es">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Verificar Correo | GanadoIA</title>
+  <meta name="description" content="Confirmación de correo y activación de cuenta para GanadoIA.">
+
+  <!-- Google Fonts: Plus Jakarta Sans -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap"
+    rel="stylesheet">
+
+  <link rel="stylesheet" href="css/style.css">
+</head>
+
+<body>
+
+  <main class="login-wrapper">
+    <!-- Panel Izquierdo Visual -->
+    <section class="brand-panel" aria-label="Identidad GanadoIA">
+      <div class="brand-panel__bg" aria-hidden="true"></div>
+      <div class="brand-panel__content">
+        <header class="brand-header">
+          <div class="brand-logo-badge">
+            <svg class="brand-icon" viewBox="0 0 48 48" width="36" height="36" fill="none" aria-hidden="true">
+              <rect width="48" height="48" rx="12" fill="#1B4332" />
+              <path d="M12 18C12 14.5 14.5 12 17.5 12C19.5 12 21 13 22 14.5C23 13 24.5 12 26.5 12C29.5 12 32 14.5 32 18"
+                stroke="#52B788" stroke-width="2.5" stroke-linecap="round" />
+              <path d="M15 17L12 13C10.5 11 8.5 12 9 14.5L11.5 20.5" stroke="#52B788" stroke-width="2"
+                stroke-linecap="round" stroke-linejoin="round" />
+              <path d="M29 17L32 13C33.5 11 35.5 12 35 14.5L32.5 20.5" stroke="#52B788" stroke-width="2"
+                stroke-linecap="round" stroke-linejoin="round" />
+              <path
+                d="M13 21C13 28 17 33 22 34.5V36C22 37.1 22.9 38 24 38C25.1 38 26 37.1 26 36V34.5C31 33 35 28 35 21C35 20 34 19 33 19H15C14 19 13 20 13 21Z"
+                fill="#2D6A4F" stroke="#F4F7F4" stroke-width="2" stroke-linejoin="round" />
+              <ellipse cx="20" cy="25" rx="1.5" ry="2" fill="#F4F7F4" />
+              <ellipse cx="28" cy="25" rx="1.5" ry="2" fill="#F4F7F4" />
+            </svg>
+            <span class="brand-name">GanadoIA</span>
+          </div>
+        </header>
+
+        <div class="brand-hero">
+          <h1 class="brand-hero__title">Verificación de Cuenta</h1>
+          <p class="brand-hero__subtitle">
+            Confirme su correo electrónico para acceder al sistema y comenzar su prueba gratuita de 10 días.
+          </p>
+        </div>
+      </div>
+    </section>
+
+    <!-- Panel Derecho: Validación -->
+    <section class="form-panel" aria-label="Confirmación de correo">
+      <div class="form-container">
+        
+        <div id="verify-state-loading" class="confirmation-card-content" hidden>
+          <div class="btn-spinner" style="width: 40px; height: 40px; border-width: 3px; margin: 2rem auto;"></div>
+          <p>Verificando código de seguridad...</p>
+        </div>
+
+        <div id="verify-state-success" class="confirmation-card-content">
+          <div class="verified-success-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="36" height="36" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="12" cy="12" r="10" />
+              <polyline points="9 12 11 14 15 10" />
+            </svg>
+          </div>
+          <h2 class="confirmation-heading" style="color: var(--color-primary);">¡Cuenta verificada!</h2>
+          <p class="confirmation-desc">
+            Su correo <strong id="verified-email-target">registrado</strong> ha sido confirmado con éxito. Su prueba de 10 días está activa.
+          </p>
+          <div class="confirmation-actions">
+            <a href="index.html" class="btn-primary confirmation-btn">
+              Iniciar sesión ahora →
+            </a>
+          </div>
+        </div>
+
+        <footer class="form-footer" style="margin-top: 1.5rem;">
+          <p class="form-footer-text">
+            ¿Dudas o soporte? <a href="index.html" class="link-create-account">Volver al inicio</a>
+          </p>
+        </footer>
+
+      </div>
+    </section>
+  </main>
+
+  <script>
+    document.addEventListener('DOMContentLoaded', () => {
+      const urlParams = new URLSearchParams(window.location.search);
+      const email = urlParams.get('email') || localStorage.getItem('last_registered_email') || 'correo@ejemplo.com';
+      const emailTarget = document.getElementById('verified-email-target');
+      if (emailTarget) emailTarget.textContent = email;
+
+      try {
+        const users = JSON.parse(localStorage.getItem('registered_users') || '[]');
+        const updated = users.map(u => u.email === email.toLowerCase() ? { ...u, isEmailVerified: true } : u);
+        localStorage.setItem('registered_users', JSON.stringify(updated));
+        localStorage.setItem('email_verified_notice', 'true');
+      } catch (e) {}
+    });
+  </script>
+</body>
+
+</html>
