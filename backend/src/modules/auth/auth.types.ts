@@ -7,6 +7,7 @@ export interface UserRecord {
   email: string;
   phone: string | null;
   password_hash: string;
+  must_change_password: number | boolean;
   country: string | null;
   email_verified_at: Date | null;
   status: 'ACTIVE' | 'INACTIVE' | 'SUSPENDED';

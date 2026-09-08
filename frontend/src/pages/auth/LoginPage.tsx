@@ -19,7 +19,11 @@ export function LoginPage() {
       const result = await authApi.login(String(data.get('email')), String(data.get('password')));
       sessionStorage.setItem('accessToken', result.accessToken);
       sessionStorage.setItem('authUser', JSON.stringify(result.user));
-      navigate('/security');
+      navigate(
+        result.user.mustChangePassword || !result.user.emailVerified
+          ? '/primer-acceso'
+          : '/security',
+      );
     } catch (caught) {
       setError(getFormError(caught));
     } finally {

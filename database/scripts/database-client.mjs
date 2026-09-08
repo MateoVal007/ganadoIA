@@ -1,4 +1,6 @@
 import { createRequire } from 'node:module';
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 
 const requireFromBackend = createRequire(new URL('../../backend/package.json', import.meta.url));
 requireFromBackend('dotenv/config');
@@ -18,7 +20,12 @@ export function createDatabaseConnection() {
     multipleStatements: true,
     ssl:
       process.env.DB_SSL === 'true'
-        ? { rejectUnauthorized: process.env.DB_SSL_REJECT_UNAUTHORIZED !== 'false' }
+        ? {
+            rejectUnauthorized: process.env.DB_SSL_REJECT_UNAUTHORIZED !== 'false',
+            ...(process.env.DB_SSL_CA_PATH
+              ? { ca: readFileSync(resolve(process.cwd(), process.env.DB_SSL_CA_PATH), 'utf8') }
+              : {}),
+          }
         : undefined,
   });
 }

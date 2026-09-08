@@ -5,7 +5,11 @@ import { env } from '../../config/env.js';
 import { AppError } from '../../middleware/error-handler.js';
 import { authRepository } from './auth.repository.js';
 import type { AuthCodePurpose, AuthCodeRecord, UserRecord } from './auth.types.js';
-import { deliverAuthCode } from './code-delivery.service.js';
+import {
+  assertMailConfigured,
+  deliverAuthCode,
+  deliverWelcomeCredentials,
+} from './code-delivery.service.js';
 
 const BCRYPT_ROUNDS = 12;
 
@@ -17,6 +21,7 @@ const publicUser = (user: UserRecord) => ({
   phone: user.phone,
   country: user.country,
   emailVerified: Boolean(user.email_verified_at),
+  mustChangePassword: Boolean(user.must_change_password),
   status: user.status,
 });
 
@@ -44,8 +49,14 @@ const validateCode = async (record: AuthCodeRecord | null, code: string) => {
   return record;
 };
 
-const developmentCode = (code: string) =>
-  env.NODE_ENV === 'production' ? {} : { debugCode: code };
+const temporaryPassword = (firstName: string, lastName: string, phone?: string) => {
+  const clean = (value: string) =>
+    value.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-zA-Z]/g, '');
+  const first = clean(firstName).slice(0, 3);
+  const last = clean(lastName).slice(0, 3);
+  const digits = (phone ?? '').replace(/\D/g, '').slice(-4).padStart(4, '0');
+  return `${first}${last}${digits}!${crypto.randomInt(10, 100)}Aa`;
+};
 
 const signAccessToken = (user: UserRecord) =>
   jwt.sign({ email: user.email, purpose: 'access' }, env.JWT_SECRET, {
@@ -60,19 +71,26 @@ export const authService = {
     email: string;
     phone?: string;
     country?: string;
-    password: string;
   }) {
     if (await authRepository.findUserByEmail(input.email)) {
       throw new AppError(409, 'Ya existe una cuenta con ese correo.');
     }
-    const passwordHash = await bcrypt.hash(input.password, BCRYPT_ROUNDS);
-    const userId = await authRepository.createUser({ ...input, passwordHash });
-    const code = await issueCode(userId, 'EMAIL_VERIFICATION');
-    await deliverAuthCode(input.email, 'EMAIL_VERIFICATION', code);
-    return {
-      message: 'Cuenta creada. Revisa el código de verificación.',
-      ...developmentCode(code),
-    };
+    assertMailConfigured();
+    const generatedPassword = temporaryPassword(input.firstName, input.lastName, input.phone);
+    const passwordHash = await bcrypt.hash(generatedPassword, BCRYPT_ROUNDS);
+    const userId = await authRepository.createUser({
+      ...input,
+      passwordHash,
+      mustChangePassword: true,
+    });
+    try {
+      const code = await issueCode(userId, 'EMAIL_VERIFICATION');
+      await deliverWelcomeCredentials(input.email, generatedPassword, code);
+      return { message: 'Cuenta creada. Revisa tu correo para obtener el acceso temporal.' };
+    } catch (error) {
+      await authRepository.deleteUser(userId);
+      throw error;
+    }
   },
 
   async verifyEmail(email: string, code: string) {
@@ -93,7 +111,7 @@ export const authService = {
       return { message: 'Si la cuenta requiere verificación, se envió un código.' };
     const code = await issueCode(user.id, 'EMAIL_VERIFICATION');
     await deliverAuthCode(user.email, 'EMAIL_VERIFICATION', code);
-    return { message: 'Se generó un nuevo código.', ...developmentCode(code) };
+    return { message: 'Se envió un nuevo código a tu correo.' };
   },
 
   async login(email: string, password: string) {
@@ -101,7 +119,8 @@ export const authService = {
     if (!user || !(await bcrypt.compare(password, user.password_hash))) {
       throw new AppError(401, 'Correo o contraseña incorrectos.');
     }
-    if (!user.email_verified_at) throw new AppError(403, 'Debes confirmar tu correo.');
+    if (!user.email_verified_at && !user.must_change_password)
+      throw new AppError(403, 'Debes confirmar tu correo.');
     if (user.status !== 'ACTIVE') throw new AppError(403, 'Tu cuenta no está activa.');
     return { accessToken: signAccessToken(user), user: publicUser(user) };
   },
@@ -113,7 +132,6 @@ export const authService = {
     await deliverAuthCode(user.email, 'PASSWORD_RESET', code);
     return {
       message: 'Si el correo existe, se envió un código de recuperación.',
-      ...developmentCode(code),
     };
   },
 
@@ -158,13 +176,19 @@ export const authService = {
 
   async changePassword(userId: number, currentPassword: string, newPassword: string) {
     const user = await authRepository.findUserById(userId);
+    if (user?.must_change_password && !user.email_verified_at) {
+      throw new AppError(403, 'Primero debes verificar tu correo electrónico.');
+    }
     if (!user || !(await bcrypt.compare(currentPassword, user.password_hash))) {
       throw new AppError(400, 'La contraseña actual no es correcta.');
     }
     if (await bcrypt.compare(newPassword, user.password_hash)) {
       throw new AppError(400, 'La contraseña nueva debe ser diferente.');
     }
-    await authRepository.updatePassword(user.id, await bcrypt.hash(newPassword, BCRYPT_ROUNDS));
+    await authRepository.updatePasswordAndCompleteFirstAccess(
+      user.id,
+      await bcrypt.hash(newPassword, BCRYPT_ROUNDS),
+    );
     return { message: 'Contraseña actualizada correctamente.' };
   },
 
@@ -173,7 +197,7 @@ export const authService = {
     if (!user) throw new AppError(404, 'Usuario no encontrado.');
     const code = await issueCode(user.id, 'IDENTITY_VERIFICATION');
     await deliverAuthCode(user.email, 'IDENTITY_VERIFICATION', code);
-    return { message: 'Código de identidad generado.', ...developmentCode(code) };
+    return { message: 'Código enviado a tu correo electrónico.' };
   },
 
   async verifyIdentity(userId: number, code: string) {

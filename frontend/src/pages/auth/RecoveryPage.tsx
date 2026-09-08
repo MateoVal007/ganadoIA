@@ -21,9 +21,7 @@ export function RecoveryPage() {
       if (step === 'email') {
         const result = await authApi.requestPasswordReset(String(data.get('email')));
         setEmail(String(data.get('email')));
-        setMessage(
-          `${result.message}${result.debugCode ? ` Código de desarrollo: ${result.debugCode}` : ''}`,
-        );
+        setMessage(result.message);
         setStep('code');
       } else if (step === 'code') {
         const result = await authApi.verifyPasswordReset(email, code);

@@ -20,7 +20,6 @@ export const registerSchema = z.object({
   email,
   phone: z.string().trim().max(30).optional(),
   country: z.string().trim().max(100).optional(),
-  password,
 });
 
 export const loginSchema = z.object({ email, password: z.string().min(1).max(72) });

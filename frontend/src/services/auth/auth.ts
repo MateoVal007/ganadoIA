@@ -6,12 +6,12 @@ export interface AuthUser {
   lastName: string;
   email: string;
   emailVerified: boolean;
+  mustChangePassword: boolean;
   status: 'ACTIVE' | 'INACTIVE' | 'SUSPENDED';
 }
 
-interface CodeResponse {
+interface MessageResponse {
   message: string;
-  debugCode?: string;
 }
 
 export const authApi = {
@@ -21,12 +21,16 @@ export const authApi = {
     email: string;
     phone?: string;
     country?: string;
-    password: string;
   }) {
-    return (await apiClient.post<CodeResponse>('/auth/register', input)).data;
+    return (await apiClient.post<MessageResponse>('/auth/register', input)).data;
   },
   async verifyEmail(email: string, code: string) {
     return (await apiClient.post<{ message: string }>('/auth/verify-email', { email, code })).data;
+  },
+  async resendEmailVerification(email: string) {
+    return (
+      await apiClient.post<MessageResponse>('/auth/verify-email/resend', { email })
+    ).data;
   },
   async login(email: string, password: string) {
     return (
@@ -37,7 +41,7 @@ export const authApi = {
     ).data;
   },
   async requestPasswordReset(email: string) {
-    return (await apiClient.post<CodeResponse>('/auth/password/forgot', { email })).data;
+    return (await apiClient.post<MessageResponse>('/auth/password/forgot', { email })).data;
   },
   async verifyPasswordReset(email: string, code: string) {
     return (await apiClient.post<{ resetToken: string }>('/auth/password/verify', { email, code }))
@@ -62,7 +66,7 @@ export const authApi = {
   },
   async requestIdentityCode() {
     return (
-      await apiClient.post<CodeResponse>('/auth/identity/request', undefined, authenticated())
+      await apiClient.post<MessageResponse>('/auth/identity/request', undefined, authenticated())
     ).data;
   },
   async verifyIdentity(code: string) {

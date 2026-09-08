@@ -7,7 +7,6 @@ import { getFormError } from './form-error';
 export function SecurityPage() {
   const [message, setMessage] = useState('');
   const [error, setError] = useState('');
-  const [debugCode, setDebugCode] = useState('');
   if (!sessionStorage.getItem('accessToken')) return <Navigate to="/login" replace />;
 
   async function changePassword(event: FormEvent<HTMLFormElement>) {
@@ -39,12 +38,7 @@ export function SecurityPage() {
     setMessage('');
     try {
       const result = await authApi.requestIdentityCode();
-      setMessage(
-        result.debugCode
-          ? `${result.message} Código de desarrollo: ${result.debugCode}`
-          : `${result.message} Revisa tu correo electrónico.`,
-      );
-      setDebugCode('');
+      setMessage(result.message);
     } catch (caught) {
       setError(getFormError(caught));
     }
@@ -65,12 +59,7 @@ export function SecurityPage() {
     <main className={styles.panel}>
       <div className={styles.brand}>GanadoIA · Seguridad</div>
       <h1>Seguridad de la cuenta</h1>
-      {message && (
-        <div className={styles.message}>
-          {message}
-          {debugCode && ` Código de desarrollo: ${debugCode}`}
-        </div>
-      )}
+      {message && <div className={styles.message}>{message}</div>}
       {error && <div className={styles.error}>{error}</div>}
       <h2>Cambiar contraseña</h2>
       <form className={styles.form} onSubmit={changePassword}>

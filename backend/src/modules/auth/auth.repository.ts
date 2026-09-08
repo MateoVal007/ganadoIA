@@ -30,10 +30,12 @@ export const authRepository = {
     phone?: string;
     country?: string;
     passwordHash: string;
+    mustChangePassword?: boolean;
   }): Promise<number> {
     const [result] = await databasePool.execute<ResultSetHeader>(
-      `INSERT INTO users (first_name, last_name, email, phone, country, password_hash)
-       VALUES (?, ?, ?, ?, ?, ?)`,
+      `INSERT INTO users
+         (first_name, last_name, email, phone, country, password_hash, must_change_password)
+       VALUES (?, ?, ?, ?, ?, ?, ?)`,
       [
         input.firstName,
         input.lastName,
@@ -41,9 +43,14 @@ export const authRepository = {
         input.phone ?? null,
         input.country ?? null,
         input.passwordHash,
+        input.mustChangePassword ?? false,
       ],
     );
     return result.insertId;
+  },
+
+  async deleteUser(id: number) {
+    await databasePool.execute('DELETE FROM users WHERE id = ?', [id]);
   },
 
   async createCode(userId: number, purpose: AuthCodePurpose, codeHash: string, expiresAt: Date) {
@@ -111,7 +118,8 @@ export const authRepository = {
     const connection = await databasePool.getConnection();
     try {
       await connection.beginTransaction();
-      await connection.execute('UPDATE users SET password_hash = ? WHERE id = ?', [
+      await connection.execute(
+        'UPDATE users SET password_hash = ?, must_change_password = FALSE WHERE id = ?', [
         passwordHash,
         userId,
       ]);
@@ -123,5 +131,12 @@ export const authRepository = {
     } finally {
       connection.release();
     }
+  },
+
+  async updatePasswordAndCompleteFirstAccess(userId: number, passwordHash: string) {
+    await databasePool.execute(
+      'UPDATE users SET password_hash = ?, must_change_password = FALSE WHERE id = ?',
+      [passwordHash, userId],
+    );
   },
 };
