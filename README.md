@@ -31,6 +31,7 @@ El backend sigue una arquitectura modular por dominio. Cada módulo podrá expon
 - **Middleware:** centraliza validación, autenticación, autorización y manejo de errores.
 
 Consulta [docs/architecture.md](docs/architecture.md) para más detalles.
+Los flujos y endpoints de seguridad están documentados en [docs/authentication.md](docs/authentication.md).
 
 ## Requisitos
 

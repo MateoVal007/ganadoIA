@@ -1,0 +1,187 @@
+import bcrypt from 'bcrypt';
+import crypto from 'node:crypto';
+import jwt, { type SignOptions } from 'jsonwebtoken';
+import { env } from '../../config/env.js';
+import { AppError } from '../../middleware/error-handler.js';
+import { authRepository } from './auth.repository.js';
+import type { AuthCodePurpose, AuthCodeRecord, UserRecord } from './auth.types.js';
+import { deliverAuthCode } from './code-delivery.service.js';
+
+const BCRYPT_ROUNDS = 12;
+
+const publicUser = (user: UserRecord) => ({
+  id: user.id,
+  firstName: user.first_name,
+  lastName: user.last_name,
+  email: user.email,
+  phone: user.phone,
+  country: user.country,
+  emailVerified: Boolean(user.email_verified_at),
+  status: user.status,
+});
+
+const generateCode = () => crypto.randomInt(100000, 1000000).toString();
+
+const issueCode = async (userId: number, purpose: AuthCodePurpose) => {
+  const code = generateCode();
+  const codeHash = await bcrypt.hash(code, BCRYPT_ROUNDS);
+  const expiresAt = new Date(Date.now() + env.AUTH_CODE_TTL_MINUTES * 60_000);
+  await authRepository.createCode(userId, purpose, codeHash, expiresAt);
+  return code;
+};
+
+const validateCode = async (record: AuthCodeRecord | null, code: string) => {
+  if (!record || record.consumed_at || record.expires_at.getTime() <= Date.now()) {
+    throw new AppError(400, 'El código no es válido o ha expirado.');
+  }
+  if (record.attempts >= record.max_attempts) {
+    throw new AppError(429, 'El código superó el máximo de intentos.');
+  }
+  if (!(await bcrypt.compare(code, record.code_hash))) {
+    await authRepository.incrementCodeAttempts(record.id);
+    throw new AppError(400, 'El código no es correcto.');
+  }
+  return record;
+};
+
+const developmentCode = (code: string) =>
+  env.NODE_ENV === 'production' ? {} : { debugCode: code };
+
+const signAccessToken = (user: UserRecord) =>
+  jwt.sign({ email: user.email, purpose: 'access' }, env.JWT_SECRET, {
+    subject: String(user.id),
+    expiresIn: env.JWT_EXPIRES_IN as SignOptions['expiresIn'],
+  });
+
+export const authService = {
+  async register(input: {
+    firstName: string;
+    lastName: string;
+    email: string;
+    phone?: string;
+    country?: string;
+    password: string;
+  }) {
+    if (await authRepository.findUserByEmail(input.email)) {
+      throw new AppError(409, 'Ya existe una cuenta con ese correo.');
+    }
+    const passwordHash = await bcrypt.hash(input.password, BCRYPT_ROUNDS);
+    const userId = await authRepository.createUser({ ...input, passwordHash });
+    const code = await issueCode(userId, 'EMAIL_VERIFICATION');
+    await deliverAuthCode(input.email, 'EMAIL_VERIFICATION', code);
+    return {
+      message: 'Cuenta creada. Revisa el código de verificación.',
+      ...developmentCode(code),
+    };
+  },
+
+  async verifyEmail(email: string, code: string) {
+    const user = await authRepository.findUserByEmail(email);
+    if (!user) throw new AppError(400, 'El código no es válido o ha expirado.');
+    if (user.email_verified_at) return { message: 'El correo ya estaba verificado.' };
+    const record = await validateCode(
+      await authRepository.findActiveCode(user.id, 'EMAIL_VERIFICATION'),
+      code,
+    );
+    await authRepository.markEmailVerified(user.id, record.id);
+    return { message: 'Correo verificado correctamente.' };
+  },
+
+  async resendEmailVerification(email: string) {
+    const user = await authRepository.findUserByEmail(email);
+    if (!user || user.email_verified_at)
+      return { message: 'Si la cuenta requiere verificación, se envió un código.' };
+    const code = await issueCode(user.id, 'EMAIL_VERIFICATION');
+    await deliverAuthCode(user.email, 'EMAIL_VERIFICATION', code);
+    return { message: 'Se generó un nuevo código.', ...developmentCode(code) };
+  },
+
+  async login(email: string, password: string) {
+    const user = await authRepository.findUserByEmail(email);
+    if (!user || !(await bcrypt.compare(password, user.password_hash))) {
+      throw new AppError(401, 'Correo o contraseña incorrectos.');
+    }
+    if (!user.email_verified_at) throw new AppError(403, 'Debes confirmar tu correo.');
+    if (user.status !== 'ACTIVE') throw new AppError(403, 'Tu cuenta no está activa.');
+    return { accessToken: signAccessToken(user), user: publicUser(user) };
+  },
+
+  async requestPasswordReset(email: string) {
+    const user = await authRepository.findUserByEmail(email);
+    if (!user) return { message: 'Si el correo existe, se envió un código de recuperación.' };
+    const code = await issueCode(user.id, 'PASSWORD_RESET');
+    await deliverAuthCode(user.email, 'PASSWORD_RESET', code);
+    return {
+      message: 'Si el correo existe, se envió un código de recuperación.',
+      ...developmentCode(code),
+    };
+  },
+
+  async verifyPasswordReset(email: string, code: string) {
+    const user = await authRepository.findUserByEmail(email);
+    if (!user) throw new AppError(400, 'El código no es válido o ha expirado.');
+    const record = await validateCode(
+      await authRepository.findActiveCode(user.id, 'PASSWORD_RESET'),
+      code,
+    );
+    const resetToken = jwt.sign({ purpose: 'password-reset', codeId: record.id }, env.JWT_SECRET, {
+      subject: String(user.id),
+      expiresIn: '10m',
+    });
+    return { resetToken };
+  },
+
+  async resetPassword(resetToken: string, newPassword: string) {
+    let payload: jwt.JwtPayload;
+    try {
+      payload = jwt.verify(resetToken, env.JWT_SECRET) as jwt.JwtPayload;
+    } catch {
+      throw new AppError(400, 'La autorización de recuperación expiró.');
+    }
+    if (
+      payload.purpose !== 'password-reset' ||
+      !payload.sub ||
+      typeof payload.codeId !== 'number'
+    ) {
+      throw new AppError(400, 'La autorización de recuperación no es válida.');
+    }
+    const record = await authRepository.findActiveCode(Number(payload.sub), 'PASSWORD_RESET');
+    if (!record || record.id !== payload.codeId)
+      throw new AppError(400, 'La autorización ya fue utilizada.');
+    await authRepository.updatePassword(
+      Number(payload.sub),
+      await bcrypt.hash(newPassword, BCRYPT_ROUNDS),
+      record.id,
+    );
+    return { message: 'Contraseña actualizada correctamente.' };
+  },
+
+  async changePassword(userId: number, currentPassword: string, newPassword: string) {
+    const user = await authRepository.findUserById(userId);
+    if (!user || !(await bcrypt.compare(currentPassword, user.password_hash))) {
+      throw new AppError(400, 'La contraseña actual no es correcta.');
+    }
+    if (await bcrypt.compare(newPassword, user.password_hash)) {
+      throw new AppError(400, 'La contraseña nueva debe ser diferente.');
+    }
+    await authRepository.updatePassword(user.id, await bcrypt.hash(newPassword, BCRYPT_ROUNDS));
+    return { message: 'Contraseña actualizada correctamente.' };
+  },
+
+  async requestIdentityVerification(userId: number) {
+    const user = await authRepository.findUserById(userId);
+    if (!user) throw new AppError(404, 'Usuario no encontrado.');
+    const code = await issueCode(user.id, 'IDENTITY_VERIFICATION');
+    await deliverAuthCode(user.email, 'IDENTITY_VERIFICATION', code);
+    return { message: 'Código de identidad generado.', ...developmentCode(code) };
+  },
+
+  async verifyIdentity(userId: number, code: string) {
+    const record = await validateCode(
+      await authRepository.findActiveCode(userId, 'IDENTITY_VERIFICATION'),
+      code,
+    );
+    await authRepository.consumeCode(record.id);
+    return { message: 'Identidad verificada.', identityVerified: true };
+  },
+};

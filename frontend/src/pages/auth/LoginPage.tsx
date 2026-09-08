@@ -1,0 +1,61 @@
+import { useState, type FormEvent } from 'react';
+import { Link, useNavigate } from 'react-router-dom';
+import { authApi } from '../../services/auth/auth';
+import styles from './Auth.module.css';
+import { AuthShell } from './AuthShell';
+import { getFormError } from './form-error';
+
+export function LoginPage() {
+  const navigate = useNavigate();
+  const [error, setError] = useState('');
+  const [loading, setLoading] = useState(false);
+
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setError('');
+    setLoading(true);
+    const data = new FormData(event.currentTarget);
+    try {
+      const result = await authApi.login(String(data.get('email')), String(data.get('password')));
+      sessionStorage.setItem('accessToken', result.accessToken);
+      sessionStorage.setItem('authUser', JSON.stringify(result.user));
+      navigate('/security');
+    } catch (caught) {
+      setError(getFormError(caught));
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  return (
+    <AuthShell>
+      <h1>Iniciar sesión</h1>
+      <p className={styles.subtitle}>Accede con el correo asociado a tu cuenta.</p>
+      {error && <div className={styles.error}>{error}</div>}
+      <form className={styles.form} onSubmit={submit}>
+        <label className={styles.field}>
+          Correo electrónico
+          <input name="email" type="email" required />
+        </label>
+        <label className={styles.field}>
+          Contraseña
+          <input name="password" type="password" required />
+        </label>
+        <div className={styles.actions}>
+          <Link className={styles.link} to="/recuperar-contrasena">
+            ¿Olvidaste tu contraseña?
+          </Link>
+        </div>
+        <button className={styles.button} disabled={loading}>
+          {loading ? 'Ingresando…' : 'Ingresar'}
+        </button>
+      </form>
+      <p>
+        ¿No tienes cuenta?{' '}
+        <Link className={styles.link} to="/registro">
+          Regístrate
+        </Link>
+      </p>
+    </AuthShell>
+  );
+}

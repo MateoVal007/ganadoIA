@@ -1,0 +1,124 @@
+.page {
+  min-height: 100vh;
+  display: grid;
+  grid-template-columns: minmax(320px, 520px) 1fr;
+  background: #f5f7f5;
+}
+.panel {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  padding: clamp(32px, 7vw, 88px);
+  background: #fff;
+}
+.brand {
+  color: #1c684c;
+  font-size: 1.35rem;
+  font-weight: 800;
+}
+.panel h1 {
+  margin: 36px 0 8px;
+  color: #17352b;
+  font-size: 2rem;
+}
+.subtitle {
+  margin: 0 0 28px;
+  color: #66746e;
+  line-height: 1.5;
+}
+.form {
+  display: grid;
+  gap: 18px;
+}
+.row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 14px;
+}
+.field {
+  display: grid;
+  gap: 7px;
+  color: #29473c;
+  font-size: 0.9rem;
+  font-weight: 600;
+}
+.field input {
+  width: 100%;
+  padding: 13px 14px;
+  border: 1px solid #cad7d0;
+  border-radius: 9px;
+  outline: none;
+}
+.field input:focus {
+  border-color: #23845f;
+  box-shadow: 0 0 0 3px rgb(35 132 95 / 12%);
+}
+.button {
+  min-height: 46px;
+  border: 0;
+  border-radius: 9px;
+  color: #fff;
+  background: #1d6b4e;
+  cursor: pointer;
+  font-weight: 700;
+}
+.button:disabled {
+  cursor: wait;
+  opacity: 0.65;
+}
+.link {
+  color: #1d6b4e;
+  text-decoration: none;
+  font-weight: 700;
+}
+.message {
+  padding: 12px 14px;
+  border-radius: 8px;
+  background: #eaf7f0;
+  color: #155b41;
+  line-height: 1.4;
+}
+.error {
+  padding: 12px 14px;
+  border-radius: 8px;
+  background: #fff0f0;
+  color: #a52a2a;
+  line-height: 1.4;
+}
+.hero {
+  display: grid;
+  place-items: center;
+  padding: 60px;
+  color: #fff;
+  background: linear-gradient(145deg, #123b2e, #247352);
+}
+.heroContent {
+  max-width: 600px;
+}
+.hero h2 {
+  font-size: clamp(2.2rem, 5vw, 4.5rem);
+  margin-bottom: 18px;
+}
+.hero p {
+  max-width: 520px;
+  font-size: 1.1rem;
+  line-height: 1.7;
+  opacity: 0.85;
+}
+.actions {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 0.9rem;
+}
+@media (max-width: 800px) {
+  .page {
+    grid-template-columns: 1fr;
+  }
+  .hero {
+    display: none;
+  }
+  .row {
+    grid-template-columns: 1fr;
+  }
+}

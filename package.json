@@ -13,6 +13,8 @@
     "dev:backend": "npm run dev --workspace backend",
     "dev:mobile": "npm run start --workspace mobile",
     "android": "npm run android --workspace mobile",
+    "db:import": "node database/scripts/import-schema.mjs",
+    "db:migrate": "node database/scripts/run-migrations.mjs",
     "build": "npm run build --workspaces --if-present",
     "lint": "npm run lint --workspaces --if-present",
     "format": "prettier --write .",

@@ -10,7 +10,27 @@ const envSchema = z.object({
   DB_NAME: z.string().default('ganado_ia'),
   DB_USER: z.string().default('root'),
   DB_PASSWORD: z.string().default(''),
+  DB_SSL: z
+    .enum(['true', 'false'])
+    .default('false')
+    .transform((value) => value === 'true'),
+  DB_SSL_REJECT_UNAUTHORIZED: z
+    .enum(['true', 'false'])
+    .default('true')
+    .transform((value) => value === 'true'),
+  DB_SSL_CA_PATH: z.string().optional(),
   JWT_SECRET: z.string().min(16).default('development-only-secret'),
+  JWT_EXPIRES_IN: z.string().default('1h'),
+  AUTH_CODE_TTL_MINUTES: z.coerce.number().int().min(1).max(60).default(10),
+  SMTP_HOST: z.string().optional(),
+  SMTP_PORT: z.coerce.number().int().positive().default(587),
+  SMTP_SECURE: z
+    .enum(['true', 'false'])
+    .default('false')
+    .transform((value) => value === 'true'),
+  SMTP_USER: z.string().optional(),
+  SMTP_PASSWORD: z.string().optional(),
+  SMTP_FROM: z.string().default('GanadoIA <no-reply@ganadoia.local>'),
 });
 
 export const env = envSchema.parse(process.env);
