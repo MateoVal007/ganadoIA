@@ -92,11 +92,13 @@ export function RegisterPage() {
           Ir al inicio de sesión
         </Link>
       )}
-      <p>
-        <Link className={styles.link} to="/login">
-          Volver al inicio de sesión
-        </Link>
-      </p>
+      {!done && (
+        <p>
+          <Link className={styles.link} to="/login">
+            Volver al inicio de sesión
+          </Link>
+        </p>
+      )}
     </AuthShell>
   );
 }
