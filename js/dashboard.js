@@ -9,9 +9,19 @@ document.addEventListener('DOMContentLoaded', () => {
      ========================================================================== */
   let currentSession = null;
   try {
-    const rawSession = localStorage.getItem('auth_session') || sessionStorage.getItem('auth_session');
-    if (rawSession) {
-      currentSession = JSON.parse(rawSession);
+    const authUser = sessionStorage.getItem('authUser');
+    const accessToken = sessionStorage.getItem('accessToken');
+    const legacySession = localStorage.getItem('auth_session') || sessionStorage.getItem('auth_session');
+    if (authUser && accessToken) {
+      const user = JSON.parse(authUser);
+      currentSession = {
+        ...user,
+        fullname: `${user.firstName || ''} ${user.lastName || ''}`.trim(),
+        firstname: user.firstName,
+        role: user.role || 'Ganadero Productor'
+      };
+    } else if (legacySession) {
+      currentSession = JSON.parse(legacySession);
     }
   } catch (err) {
     console.warn('Error leyendo la sesión:', err);
@@ -19,7 +29,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
   // Si no hay sesión válida, redirigir inmediatamente a la pantalla de login
   if (!currentSession || !currentSession.email) {
-    window.location.replace('index.html?unauthorized=true');
+    window.location.replace('/login');
     return;
   }
 
@@ -149,12 +159,14 @@ document.addEventListener('DOMContentLoaded', () => {
     // 1. Limpiar información de sesión
     localStorage.removeItem('auth_session');
     sessionStorage.removeItem('auth_session');
+    sessionStorage.removeItem('accessToken');
+    sessionStorage.removeItem('authUser');
 
     // 2. Establecer bandera flash para mostrar aviso en login
     localStorage.setItem('session_just_closed', 'true');
 
     // 3. Redirigir a login con parámetro de confirmación
-    window.location.replace('index.html?logout=true');
+    window.location.replace('/login');
   };
 
   if (btnConfirmLogout) {

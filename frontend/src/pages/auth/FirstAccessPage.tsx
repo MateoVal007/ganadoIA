@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react';
-import { Navigate, useNavigate } from 'react-router-dom';
+import { Navigate } from 'react-router-dom';
 import { authApi, type AuthUser } from '../../services/auth/auth';
 import styles from './Auth.module.css';
 import { getFormError } from './form-error';
@@ -14,7 +14,6 @@ function storedUser(): AuthUser | null {
 }
 
 export function FirstAccessPage() {
-  const navigate = useNavigate();
   const [user, setUser] = useState(storedUser);
   const [message, setMessage] = useState('');
   const [error, setError] = useState('');
@@ -55,7 +54,7 @@ export function FirstAccessPage() {
       await authApi.changePassword(currentPassword, newPassword);
       const next = { ...user!, mustChangePassword: false };
       saveUser(next);
-      navigate('/security', { replace: true });
+      window.location.replace('/dashboard.html');
     } catch (caught) {
       setError(getFormError(caught));
     }

@@ -58,6 +58,11 @@ export function SecurityPage() {
   return (
     <main className={styles.panel}>
       <div className={styles.brand}>GanadoIA · Seguridad</div>
+      <p>
+        <a className={styles.link} href="/dashboard.html">
+          Volver al panel principal
+        </a>
+      </p>
       <h1>Seguridad de la cuenta</h1>
       {message && <div className={styles.message}>{message}</div>}
       {error && <div className={styles.error}>{error}</div>}

@@ -1,0 +1,378 @@
+<!DOCTYPE html>
+<html lang="es">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Panel Principal | GanadoIA - Sistema de Registro de Ganado</title>
+  <meta name="description"
+    content="Panel de control zootécnico y gestión ganadera de GanadoIA. Trazabilidad, sanidad y producción.">
+
+  <!-- Google Fonts: Plus Jakarta Sans -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap"
+    rel="stylesheet">
+
+  <link rel="stylesheet" href="css/style.css">
+</head>
+
+<body class="dashboard-body">
+
+  <!-- BARRA DE NAVEGACIÓN SUPERIOR (E1 T2 & E1 T3) -->
+  <header class="dash-navbar" role="banner">
+    <div class="dash-navbar__brand">
+      <a href="dashboard.html" class="dash-navbar__logo-link" aria-label="Ir al Panel Principal">
+        <svg class="brand-icon" viewBox="0 0 48 48" width="30" height="30" fill="none" aria-hidden="true">
+          <rect width="48" height="48" rx="12" fill="#1B4332" />
+          <path d="M12 18C12 14.5 14.5 12 17.5 12C19.5 12 21 13 22 14.5C23 13 24.5 12 26.5 12C29.5 12 32 14.5 32 18"
+            stroke="#52B788" stroke-width="2.5" stroke-linecap="round" />
+          <path d="M15 17L12 13C10.5 11 8.5 12 9 14.5L11.5 20.5" stroke="#52B788" stroke-width="2"
+            stroke-linecap="round" stroke-linejoin="round" />
+          <path d="M29 17L32 13C33.5 11 35.5 12 35 14.5L32.5 20.5" stroke="#52B788" stroke-width="2"
+            stroke-linecap="round" stroke-linejoin="round" />
+          <path
+            d="M13 21C13 28 17 33 22 34.5V36C22 37.1 22.9 38 24 38C25.1 38 26 37.1 26 36V34.5C31 33 35 28 35 21C35 20 34 19 33 19H15C14 19 13 20 13 21Z"
+            fill="#2D6A4F" stroke="#F4F7F4" stroke-width="2" stroke-linejoin="round" />
+          <ellipse cx="20" cy="25" rx="1.5" ry="2" fill="#F4F7F4" />
+          <ellipse cx="28" cy="25" rx="1.5" ry="2" fill="#F4F7F4" />
+        </svg>
+        <span>GanadoIA</span>
+      </a>
+
+      <!-- Insignia de Prueba Gratuita -->
+      <div class="dash-navbar__badge-trial" id="badge-trial-status" role="status">
+        <svg viewBox="0 0 24 24" width="14" height="14" fill="currentColor">
+          <path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm1 15h-2v-6h2v6zm0-8h-2V7h2v2z" />
+        </svg>
+        <span id="trial-days-left">Prueba Activa: 10 días</span>
+      </div>
+    </div>
+
+    <!-- Menú de Usuario y Botón Cerrar Sesión -->
+    <div class="dash-navbar__right">
+      <!-- Botón directo de Cerrar Sesión en Header (E1 T3) -->
+      <button type="button" id="btn-quick-logout" class="btn-header-logout" title="Cerrar sesión de mi cuenta">
+        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
+          <polyline points="16 17 21 12 16 7" />
+          <line x1="21" y1="12" x2="9" y2="12" />
+        </svg>
+        <span>Cerrar sesión</span>
+      </button>
+
+      <!-- Perfil y Dropdown -->
+      <div class="user-profile-menu">
+        <button type="button" id="btn-user-menu" class="user-avatar-btn" aria-haspopup="true" aria-expanded="false">
+          <div class="user-avatar" id="user-avatar-initials">U</div>
+          <div class="user-details">
+            <p class="user-name" id="user-display-name">Cargando...</p>
+            <span class="user-role-badge" id="user-display-role">Ganadero</span>
+          </div>
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2">
+            <polyline points="6 9 12 15 18 9" />
+          </svg>
+        </button>
+
+        <!-- Dropdown flotante -->
+        <div id="user-dropdown-menu" class="user-dropdown" hidden>
+          <div class="user-dropdown__header">
+            <p class="user-name" id="dropdown-user-name">Usuario</p>
+            <p class="user-dropdown__email" id="dropdown-user-email">usuario@correo.com</p>
+          </div>
+          <button type="button" class="user-dropdown__item">
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" />
+              <circle cx="12" cy="7" r="4" />
+            </svg>
+            <span>Mi Perfil Ganadero</span>
+          </button>
+          <button type="button" class="user-dropdown__item">
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2">
+              <circle cx="12" cy="12" r="3" />
+              <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z" />
+            </svg>
+            <span>Configuración de Rancho</span>
+          </button>
+          <button type="button" id="btn-dropdown-logout" class="user-dropdown__item user-dropdown__item--logout">
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
+              <polyline points="16 17 21 12 16 7" />
+              <line x1="21" y1="12" x2="9" y2="12" />
+            </svg>
+            <span>Cerrar sesión</span>
+          </button>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- CONTENEDOR PRINCIPAL DASHBOARD -->
+  <div class="dashboard-main-container">
+
+    <!-- BARRA LATERAL (SIDEBAR) -->
+    <aside class="dash-sidebar" aria-label="Navegación del sistema">
+      <nav>
+        <ul class="dash-nav-list">
+          <li>
+            <a href="#resumen" class="dash-nav-link is-active">
+              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2">
+                <rect x="3" y="3" width="7" height="7" />
+                <rect x="14" y="3" width="7" height="7" />
+                <rect x="14" y="14" width="7" height="7" />
+                <rect x="3" y="14" width="7" height="7" />
+              </svg>
+              <span>Resumen General</span>
+            </a>
+          </li>
+          <li>
+            <a href="#inventario" class="dash-nav-link">
+              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2">
+                <circle cx="12" cy="12" r="10" />
+                <path d="M12 6v6l4 2" />
+              </svg>
+              <span>Inventario Bovino</span>
+            </a>
+          </li>
+          <li>
+            <a href="#sanidad" class="dash-nav-link">
+              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2">
+                <path d="M22 12h-4l-3 9L9 3l-3 9H2" />
+              </svg>
+              <span>Control Sanitario</span>
+            </a>
+          </li>
+          <li>
+            <a href="#pesajes" class="dash-nav-link">
+              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2">
+                <line x1="12" y1="1" x2="12" y2="23" />
+                <path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6" />
+              </svg>
+              <span>Pesajes y Ganancia</span>
+            </a>
+          </li>
+          <li>
+            <a href="#genealogia" class="dash-nav-link">
+              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2">
+                <path d="M6 3v12" />
+                <path d="M18 9a3 3 0 1 0 0-6 3 3 0 0 0 0 6z" />
+                <path d="M6 21a3 3 0 1 0 0-6 3 3 0 0 0 0 6z" />
+                <path d="M15 6a9 9 0 0 0-9 9" />
+              </svg>
+              <span>Genealogía & Partos</span>
+            </a>
+          </li>
+          <li>
+            <a href="#reportes" class="dash-nav-link">
+              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2">
+                <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
+                <polyline points="14 2 14 8 20 8" />
+                <line x1="16" y1="13" x2="8" y2="13" />
+                <line x1="16" y1="17" x2="8" y2="17" />
+                <polyline points="10 9 9 9 8 9" />
+              </svg>
+              <span>Reportes y Trazabilidad</span>
+            </a>
+          </li>
+        </ul>
+      </nav>
+
+      <!-- Botón de Cerrar Sesión en Sidebar (E1 T3) -->
+      <div class="dash-sidebar-bottom">
+        <button type="button" id="btn-sidebar-logout" class="dash-nav-link" style="width: 100%; border:none; background: #FFF5F5; color: var(--color-error); cursor: pointer; text-align: left;">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
+            <polyline points="16 17 21 12 16 7" />
+            <line x1="21" y1="12" x2="9" y2="12" />
+          </svg>
+          <span style="font-weight: 700;">Cerrar sesión</span>
+        </button>
+      </div>
+    </aside>
+
+    <!-- CONTENIDO PRINCIPAL -->
+    <main class="dash-content" role="main">
+
+      <!-- Hero Card de Bienvenida -->
+      <section class="dash-welcome-card" aria-label="Bienvenida al usuario">
+        <h1 class="dash-welcome-title" id="welcome-title">¡Bienvenido a GanadoIA!</h1>
+        <p class="dash-welcome-subtitle" id="welcome-subtitle">
+          Sistema integral de control de hatos ganaderos, trazabilidad individual y registro sanitario.
+        </p>
+      </section>
+
+      <!-- Card de Funciones Permitidas por Rol (E1 T2) -->
+      <section class="role-permissions-card" aria-label="Permisos del rol actual">
+        <div style="display: flex; align-items: center; gap: 0.75rem; flex-wrap: wrap;">
+          <span class="role-tag-pill" id="role-pill-badge">
+            <svg viewBox="0 0 24 24" width="14" height="14" fill="currentColor">
+              <path d="M12 1L3 5v6c0 5.55 3.84 10.74 9 12 5.16-1.26 9-6.45 9-12V5l-9-4z" />
+            </svg>
+            <span id="current-role-name">Administrador</span>
+          </span>
+          <p class="role-description-text" id="role-description">
+            Acceso completo a inventario, sanidad, finanzas, personal y configuración de hatos.
+          </p>
+        </div>
+        <span style="font-size: 0.8rem; font-weight: 700; color: var(--color-primary); background: #F0F6F2; padding: 0.3rem 0.65rem; border-radius: 6px;">
+          Sesión Activa Segura 🔒
+        </span>
+      </section>
+
+      <!-- Métricas Clave del Rancho -->
+      <section class="dash-metrics-grid" aria-label="Métricas zootécnicas principales">
+        <!-- Tarjeta 1: Total Bovinos -->
+        <article class="metric-card">
+          <div class="metric-card__header">
+            <span class="metric-card__title">Total Cabezas</span>
+            <div class="metric-card__icon">🐂</div>
+          </div>
+          <p class="metric-card__value">1,284</p>
+          <div class="metric-card__footer">
+            <span class="metric-trend--up">▲ +3.2%</span>
+            <span>vs. mes anterior</span>
+          </div>
+        </article>
+
+        <!-- Tarjeta 2: Producción Láctea -->
+        <article class="metric-card">
+          <div class="metric-card__header">
+            <span class="metric-card__title">Producción Láctea</span>
+            <div class="metric-card__icon">🥛</div>
+          </div>
+          <p class="metric-card__value">3,420 L</p>
+          <div class="metric-card__footer">
+            <span class="metric-trend--up">▲ +120 L</span>
+            <span>promedio diario</span>
+          </div>
+        </article>
+
+        <!-- Tarjeta 3: Sanidad y Vacunas -->
+        <article class="metric-card">
+          <div class="metric-card__header">
+            <span class="metric-card__title">Vacunas Pendientes</span>
+            <div class="metric-card__icon">💉</div>
+          </div>
+          <p class="metric-card__value" style="color: #D97706;">24</p>
+          <div class="metric-card__footer">
+            <span>Ciclo Fiebre Aftosa</span>
+          </div>
+        </article>
+
+        <!-- Tarjeta 4: Partos Estimados -->
+        <article class="metric-card">
+          <div class="metric-card__header">
+            <span class="metric-card__title">Partos este Mes</span>
+            <div class="metric-card__icon">🌱</div>
+          </div>
+          <p class="metric-card__value">18</p>
+          <div class="metric-card__footer">
+            <span>4 programados esta semana</span>
+          </div>
+        </article>
+      </section>
+
+      <!-- Tabla de Registros de Ganado Recientes -->
+      <section class="dash-section-card" aria-label="Últimos animales registrados">
+        <div class="dash-section-header">
+          <h2 class="dash-section-title">Últimos Registros del Hato</h2>
+          <span style="font-size: 0.85rem; color: var(--color-text-light);">Mostrando 5 de 1,284 animales</span>
+        </div>
+
+        <div class="dash-table-wrapper">
+          <table class="dash-table">
+            <thead>
+              <tr>
+                <th>Arete / ID</th>
+                <th>Nombre / Alias</th>
+                <th>Raza</th>
+                <th>Categoría</th>
+                <th>Peso Actual</th>
+                <th>Estado Sanitario</th>
+                <th>Última Revisión</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><strong>#BOV-0842</strong></td>
+                <td>Esperanza</td>
+                <td>Gyr Lechero</td>
+                <td>Vaca en producción</td>
+                <td>485 kg</td>
+                <td><span class="status-badge status-badge--healthy">● Sano</span></td>
+                <td>Hoy, 09:30</td>
+              </tr>
+              <tr>
+                <td><strong>#BOV-0843</strong></td>
+                <td>Trueno</td>
+                <td>Brahman Gris</td>
+                <td>Toro Reproductor</td>
+                <td>820 kg</td>
+                <td><span class="status-badge status-badge--healthy">● Sano</span></td>
+                <td>Ayer</td>
+              </tr>
+              <tr>
+                <td><strong>#BOV-0844</strong></td>
+                <td>Lucero</td>
+                <td>Nelore</td>
+                <td>Vaquillona</td>
+                <td>310 kg</td>
+                <td><span class="status-badge status-badge--warning">● En Observación</span></td>
+                <td>Hace 2 días</td>
+              </tr>
+              <tr>
+                <td><strong>#BOV-0845</strong></td>
+                <td>Diamante</td>
+                <td>Girolando</td>
+                <td>Ternero</td>
+                <td>120 kg</td>
+                <td><span class="status-badge status-badge--healthy">● Sano</span></td>
+                <td>04 Sep 2026</td>
+              </tr>
+              <tr>
+                <td><strong>#BOV-0846</strong></td>
+                <td>Princesa</td>
+                <td>Holstein</td>
+                <td>Vaca Seca</td>
+                <td>540 kg</td>
+                <td><span class="status-badge status-badge--quarantine">● Tratamiento</span></td>
+                <td>02 Sep 2026</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+    </main>
+  </div>
+
+  <!-- MODAL DE CONFIRMACIÓN DE CIERRE DE SESIÓN (E1 T3) -->
+  <div id="logout-modal" class="modal-backdrop" hidden>
+    <div class="modal-card logout-modal-card" role="dialog" aria-modal="true" aria-labelledby="logout-modal-title">
+      <div class="logout-icon-wrap" aria-hidden="true">
+        <svg viewBox="0 0 24 24" width="32" height="32" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
+          <polyline points="16 17 21 12 16 7" />
+          <line x1="21" y1="12" x2="9" y2="12" />
+        </svg>
+      </div>
+      <h3 id="logout-modal-title" class="modal-title" style="margin-bottom: 0.5rem;">¿Desea cerrar su sesión?</h3>
+      <p class="modal-subtitle" style="color: var(--color-text-muted); font-size: 0.92rem; line-height: 1.5;">
+        Para proteger su cuenta y los datos de su hato, se cerrará la sesión actual en este navegador.
+      </p>
+
+      <div class="logout-modal-actions">
+        <button type="button" id="btn-cancel-logout" class="btn-secondary">
+          Cancelar
+        </button>
+        <button type="button" id="btn-confirm-logout" class="btn-danger">
+          Sí, cerrar sesión
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <script src="js/dashboard.js"></script>
+</body>
+
+</html>
