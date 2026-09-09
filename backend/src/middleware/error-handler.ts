@@ -29,6 +29,16 @@ export const errorHandler: ErrorRequestHandler = (error, _request, response, _ne
     return;
   }
 
+  if (
+    typeof error === 'object' &&
+    error !== null &&
+    'code' in error &&
+    error.code === 'ER_DUP_ENTRY'
+  ) {
+    response.status(409).json({ message: 'Ya existe una cuenta con ese correo.' });
+    return;
+  }
+
   console.error(error);
   response.status(500).json({ message: 'Internal server error' });
 };

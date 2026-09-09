@@ -4,6 +4,7 @@ import { authApi } from '../../services/auth/auth';
 import styles from './Auth.module.css';
 import { AuthShell } from './AuthShell';
 import { getFormError } from './form-error';
+import { PasswordInput } from './PasswordInput';
 
 export function LoginPage() {
   const navigate = useNavigate();
@@ -43,7 +44,7 @@ export function LoginPage() {
         </label>
         <label className={styles.field}>
           Contraseña
-          <input name="password" type="password" required />
+          <PasswordInput name="password" autoComplete="current-password" required />
         </label>
         <div className={styles.actions}>
           <Link className={styles.link} to="/recuperar-contrasena">

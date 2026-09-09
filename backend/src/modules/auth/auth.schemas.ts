@@ -13,13 +13,23 @@ const password = z
   .regex(/[A-Z]/, 'Debe contener una mayúscula.')
   .regex(/\d/, 'Debe contener un número.');
 const code = z.string().regex(/^\d{6}$/, 'El código debe contener exactamente 6 números.');
+const personName = (field: string) =>
+  z
+    .string()
+    .trim()
+    .min(2, `${field} debe tener al menos 2 caracteres.`)
+    .max(100)
+    .regex(/^[\p{L}][\p{L}\s'-]*$/u, `${field} contiene caracteres no permitidos.`);
 
 export const registerSchema = z.object({
-  firstName: z.string().trim().min(2, 'El nombre debe tener al menos 2 caracteres.').max(100),
-  lastName: z.string().trim().min(2, 'El apellido debe tener al menos 2 caracteres.').max(100),
+  firstName: personName('El nombre'),
+  lastName: personName('El apellido'),
   email,
-  phone: z.string().trim().max(30).optional(),
-  country: z.string().trim().max(100).optional(),
+  phone: z
+    .string()
+    .trim()
+    .regex(/^[+]?\d[\d\s-]{5,18}\d$/, 'Ingresa un teléfono válido.'),
+  country: z.string().trim().min(2, 'Ingresa el país.').max(100),
 });
 
 export const loginSchema = z.object({ email, password: z.string().min(1).max(72) });

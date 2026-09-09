@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react';
+import { useRef, useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
 import { authApi } from '../../services/auth/auth';
 import styles from './Auth.module.css';
@@ -10,9 +10,14 @@ export function RegisterPage() {
   const [message, setMessage] = useState('');
   const [error, setError] = useState('');
   const [done, setDone] = useState(false);
+  const [loading, setLoading] = useState(false);
+  const submitting = useRef(false);
 
   async function register(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (submitting.current) return;
+    submitting.current = true;
+    setLoading(true);
     setError('');
     const data = new FormData(event.currentTarget);
     const targetEmail = String(data.get('email'));
@@ -29,6 +34,9 @@ export function RegisterPage() {
       setDone(true);
     } catch (caught) {
       setError(getFormError(caught));
+    } finally {
+      submitting.current = false;
+      setLoading(false);
     }
   }
 
@@ -47,11 +55,11 @@ export function RegisterPage() {
           <div className={styles.row}>
             <label className={styles.field}>
               Nombre
-              <input name="firstName" required />
+              <input name="firstName" minLength={2} maxLength={100} required />
             </label>
             <label className={styles.field}>
               Apellido
-              <input name="lastName" required />
+              <input name="lastName" minLength={2} maxLength={100} required />
             </label>
           </div>
           <label className={styles.field}>
@@ -61,14 +69,23 @@ export function RegisterPage() {
           <div className={styles.row}>
             <label className={styles.field}>
               Teléfono
-              <input name="phone" />
+              <input
+                name="phone"
+                type="tel"
+                inputMode="tel"
+                pattern="[+]?[0-9 -]{7,20}"
+                title="Ingresa entre 7 y 20 números; puedes usar +, espacios o guiones."
+                required
+              />
             </label>
             <label className={styles.field}>
               País
-              <input name="country" />
+              <input name="country" minLength={2} maxLength={100} required />
             </label>
           </div>
-          <button className={styles.button}>Crear cuenta</button>
+          <button className={styles.button} disabled={loading}>
+            {loading ? 'Creando cuenta…' : 'Crear cuenta'}
+          </button>
         </form>
       ) : (
         <Link className={styles.button} to="/login">

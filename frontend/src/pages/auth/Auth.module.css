@@ -49,6 +49,34 @@
   border-radius: 9px;
   outline: none;
 }
+.passwordInput {
+  position: relative;
+}
+.passwordInput input {
+  width: 100%;
+  padding-right: 48px;
+}
+.passwordToggle {
+  position: absolute;
+  top: 50%;
+  right: 10px;
+  display: grid;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: #315f50;
+  cursor: pointer;
+  place-items: center;
+  transform: translateY(-50%);
+}
+.passwordToggle:hover,
+.passwordToggle:focus-visible {
+  background: #edf5f1;
+  outline: 2px solid transparent;
+}
 .field input:focus {
   border-color: #23845f;
   box-shadow: 0 0 0 3px rgb(35 132 95 / 12%);

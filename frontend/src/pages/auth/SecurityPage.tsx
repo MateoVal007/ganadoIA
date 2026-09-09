@@ -3,6 +3,7 @@ import { Link, Navigate } from 'react-router-dom';
 import { authApi } from '../../services/auth/auth';
 import styles from './Auth.module.css';
 import { getFormError } from './form-error';
+import { PasswordInput } from './PasswordInput';
 
 export function SecurityPage() {
   const [message, setMessage] = useState('');
@@ -70,13 +71,13 @@ export function SecurityPage() {
       <form className={styles.form} onSubmit={changePassword}>
         <label className={styles.field}>
           Contraseña actual
-          <input name="currentPassword" type="password" required />
+          <PasswordInput name="currentPassword" autoComplete="current-password" required />
         </label>
         <label className={styles.field}>
           Contraseña nueva
-          <input
+          <PasswordInput
             name="newPassword"
-            type="password"
+            autoComplete="new-password"
             minLength={8}
             aria-describedby="change-password-help"
             required
@@ -87,7 +88,7 @@ export function SecurityPage() {
         </small>
         <label className={styles.field}>
           Confirmar contraseña nueva
-          <input name="confirmation" type="password" minLength={8} required />
+          <PasswordInput name="confirmation" autoComplete="new-password" minLength={8} required />
         </label>
         <button className={styles.button}>Actualizar contraseña</button>
       </form>

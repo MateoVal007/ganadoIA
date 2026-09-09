@@ -3,6 +3,7 @@ import { Navigate } from 'react-router-dom';
 import { authApi, type AuthUser } from '../../services/auth/auth';
 import styles from './Auth.module.css';
 import { getFormError } from './form-error';
+import { PasswordInput } from './PasswordInput';
 
 function storedUser(): AuthUser | null {
   try {
@@ -98,18 +99,18 @@ export function FirstAccessPage() {
           <form className={styles.form} onSubmit={changePassword}>
             <label className={styles.field}>
               Contraseña temporal
-              <input name="currentPassword" type="password" required />
+              <PasswordInput name="currentPassword" autoComplete="current-password" required />
             </label>
             <label className={styles.field}>
               Contraseña nueva
-              <input name="newPassword" type="password" minLength={8} required />
+              <PasswordInput name="newPassword" autoComplete="new-password" minLength={8} required />
             </label>
             <small className={styles.help}>
               Mínimo 8 caracteres, con mayúscula, minúscula y número.
             </small>
             <label className={styles.field}>
               Confirmar contraseña nueva
-              <input name="confirmation" type="password" minLength={8} required />
+              <PasswordInput name="confirmation" autoComplete="new-password" minLength={8} required />
             </label>
             <button className={styles.button}>Guardar y continuar</button>
           </form>

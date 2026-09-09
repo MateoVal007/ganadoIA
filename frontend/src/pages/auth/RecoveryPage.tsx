@@ -4,6 +4,7 @@ import { authApi } from '../../services/auth/auth';
 import styles from './Auth.module.css';
 import { AuthShell } from './AuthShell';
 import { getFormError } from './form-error';
+import { PasswordInput } from './PasswordInput';
 
 export function RecoveryPage() {
   const [step, setStep] = useState<'email' | 'code' | 'password' | 'done'>('email');
@@ -75,11 +76,11 @@ export function RecoveryPage() {
             <>
               <label className={styles.field}>
                 Contraseña nueva
-                <input name="password" type="password" minLength={8} required />
+                <PasswordInput name="password" autoComplete="new-password" minLength={8} required />
               </label>
               <label className={styles.field}>
                 Confirmar contraseña
-                <input name="confirmation" type="password" minLength={8} required />
+                <PasswordInput name="confirmation" autoComplete="new-password" minLength={8} required />
               </label>
             </>
           )}
