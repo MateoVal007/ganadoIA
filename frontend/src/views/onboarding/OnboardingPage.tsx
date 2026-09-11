@@ -29,7 +29,7 @@ const emptyDraft = (country: string): OnboardingDraft => ({
 });
 
 function DashboardRedirect() {
-  useEffect(() => window.location.replace('/dashboard.html'), []);
+  useEffect(() => window.location.replace('/propietario/dashboard'), []);
   return null;
 }
 
@@ -127,8 +127,9 @@ export function OnboardingPage() {
     try {
       await authApi.completeOnboarding();
       sessionStorage.setItem('authUser', JSON.stringify({ ...user, onboardingCompleted: true }));
+      sessionStorage.setItem('ownerRanch', JSON.stringify(draft));
       sessionStorage.removeItem('onboardingDraft');
-      window.location.replace('/dashboard.html');
+      window.location.replace('/propietario/dashboard');
     } catch (caught) {
       setError(getFormError(caught));
       setSaving(false);

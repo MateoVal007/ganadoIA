@@ -8,6 +8,7 @@ import { PaymentPage } from './views/commerce/PaymentPage';
 import { PaymentSuccessPage } from './views/commerce/PaymentSuccessPage';
 import { PlansPage } from './views/commerce/PlansPage';
 import { OnboardingPage } from './views/onboarding/OnboardingPage';
+import { OwnerDashboardPage } from './views/owner/OwnerDashboardPage';
 
 function App() {
   return (
@@ -22,6 +23,7 @@ function App() {
       <Route path="/configuracion-inicial" element={<OnboardingPage />} />
       <Route path="/recuperar-contrasena" element={<RecoveryPage />} />
       <Route path="/security" element={<SecurityPage />} />
+      <Route path="/propietario/:section?" element={<OwnerDashboardPage />} />
       <Route path="*" element={<Navigate to="/login" replace />} />
     </Routes>
   );

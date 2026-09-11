@@ -25,7 +25,7 @@ export function LoginPage() {
       } else if (!result.user.onboardingCompleted) {
         navigate('/configuracion-inicial');
       } else {
-        window.location.assign('/dashboard.html');
+        navigate('/propietario/dashboard');
       }
     } catch (caught) {
       setError(getFormError(caught));
