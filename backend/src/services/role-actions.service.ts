@@ -4,6 +4,10 @@ import { AppError } from '../middleware/error-handler.js';
 
 type RoleName = 'Propietario' | 'Co-Propietario' | 'Veterinario' | 'Colaborador' | 'Socio';
 
+function mysqlDateTime(value: string) {
+  return new Date(value).toISOString().slice(0, 19).replace('T', ' ');
+}
+
 async function access(userId: number, ranchId: number, roles: RoleName[]) {
   const [rows] = await databasePool.query<RowDataPacket[]>(
     `SELECT o.id organizationId,r.id ranchId,
@@ -47,7 +51,7 @@ export const roleActionsService = {
       [
         input.animalId,
         input.weight,
-        input.date,
+        mysqlDateTime(input.date),
         input.method ?? null,
         input.observations ?? null,
         userId,
@@ -71,7 +75,7 @@ export const roleActionsService = {
       `UPDATE animal_weights aw JOIN animals a ON a.id=aw.animal_id SET aw.weight_kg=?,aw.weighing_date=?,aw.method=?,aw.observations=? WHERE aw.id=? AND a.ranch_id=?`,
       [
         input.weight,
-        input.date,
+        mysqlDateTime(input.date),
         input.method ?? null,
         input.observations ?? null,
         id,
@@ -113,7 +117,7 @@ export const roleActionsService = {
       [
         input.animalId,
         vaccines[0]?.id,
-        input.applicationDate,
+        mysqlDateTime(input.applicationDate),
         input.dose,
         'mL',
         input.nextDoseDate ?? null,
@@ -186,7 +190,7 @@ export const roleActionsService = {
         input.type,
         input.amount,
         input.currency,
-        input.date,
+        mysqlDateTime(input.date),
         input.description ?? null,
         userId,
       ],
