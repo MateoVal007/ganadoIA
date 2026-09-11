@@ -182,6 +182,16 @@ function RoleAction({
           .map((field) => [field.name, field.value ?? field.options?.[0]?.value ?? '']),
       ),
     );
+  const openForm = () => {
+    setSelections(
+      Object.fromEntries(
+        fields
+          .filter((field) => field.options)
+          .map((field) => [field.name, field.value ?? field.options?.[0]?.value ?? '']),
+      ),
+    );
+    setOpen(true);
+  };
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const values = new FormData(event.currentTarget);
@@ -211,7 +221,7 @@ function RoleAction({
   return (
     <>
       <div className={inline ? styles.inlineAction : styles.actions}>
-        <button className={styles.primary} onClick={() => setOpen(true)}>
+        <button className={styles.primary} onClick={openForm}>
           <UserPlus size={17} />
           {title}
         </button>
@@ -268,6 +278,9 @@ function RoleAction({
                             }))
                           }
                         >
+                          {!field.options.length && (
+                            <option value="">No hay opciones disponibles</option>
+                          )}
                           {field.options.map((option) => (
                             <option value={option.value} key={option.value}>
                               {option.label}
