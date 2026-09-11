@@ -89,7 +89,6 @@ export const roleActionsService = {
       vaccineName: string;
       applicationDate: string;
       dose: number;
-      doseUnit: string;
       nextDoseDate?: string;
       route?: string;
       observations?: string;
@@ -103,7 +102,7 @@ export const roleActionsService = {
     if (!animal[0]) throw new AppError(400, 'El animal no pertenece al rancho seleccionado.');
     await databasePool.execute(
       `INSERT INTO vaccines (organization_id,name,recommended_dose,dose_unit,application_route,is_active) VALUES (?,?,?,?,?,1) ON DUPLICATE KEY UPDATE is_active=1`,
-      [context.organizationId, input.vaccineName, input.dose, input.doseUnit, input.route ?? null],
+      [context.organizationId, input.vaccineName, input.dose, 'mL', input.route ?? null],
     );
     const [vaccines] = await databasePool.query<RowDataPacket[]>(
       'SELECT id FROM vaccines WHERE organization_id=? AND name=? LIMIT 1',
@@ -116,7 +115,7 @@ export const roleActionsService = {
         vaccines[0]?.id,
         input.applicationDate,
         input.dose,
-        input.doseUnit,
+        'mL',
         input.nextDoseDate ?? null,
         input.route ?? null,
         userId,

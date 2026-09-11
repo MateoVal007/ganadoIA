@@ -7,6 +7,38 @@ type UserRow = RowDataPacket & UserRecord;
 type CodeRow = RowDataPacket & AuthCodeRecord;
 
 export const authRepository = {
+  async cleanupStaleUnverifiedUsers() {
+    const connection = await databasePool.getConnection();
+    const stale = 'u.email_verified_at IS NULL AND u.created_at < DATE_SUB(NOW(),INTERVAL 2 DAY)';
+    try {
+      await connection.beginTransaction();
+      await connection.query(
+        `DELETE i FROM invitations i JOIN users u ON LOWER(u.email)=LOWER(i.email) WHERE ${stale}`,
+      );
+      await connection.query(
+        `DELETE ur FROM user_roles ur JOIN organization_users ou ON ou.id=ur.organization_user_id JOIN users u ON u.id=ou.user_id WHERE ${stale}`,
+      );
+      await connection.query(
+        `DELETE ux FROM user_ranches ux JOIN organization_users ou ON ou.id=ux.organization_user_id JOIN users u ON u.id=ou.user_id WHERE ${stale}`,
+      );
+      await connection.query(
+        `DELETE ou FROM organization_users ou JOIN users u ON u.id=ou.user_id WHERE ${stale}`,
+      );
+      await connection.query(
+        `DELETE ac FROM auth_codes ac JOIN users u ON u.id=ac.user_id WHERE ${stale}`,
+      );
+      const [result] = await connection.execute<ResultSetHeader>(
+        `DELETE u FROM users u LEFT JOIN organizations o ON o.owner_user_id=u.id WHERE ${stale} AND o.id IS NULL`,
+      );
+      await connection.commit();
+      return result.affectedRows;
+    } catch (error) {
+      await connection.rollback();
+      throw error;
+    } finally {
+      connection.release();
+    }
+  },
   async findGlobalRole(userId: number) {
     const [rows] = await databasePool.query<RowDataPacket[]>(
       `SELECT CASE

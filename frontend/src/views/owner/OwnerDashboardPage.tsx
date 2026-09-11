@@ -95,6 +95,7 @@ const empty: OwnerData = {
   notifications: [],
   collaborators: [],
   vaccines: [],
+  vaccineCatalog: [],
   financialCategories: [],
   fieldReports: [],
   feedingPlans: [],
@@ -148,6 +149,10 @@ type ActionField = {
   required?: boolean;
   options?: Array<{ value: string; label: string }>;
   value?: string;
+  searchable?: boolean;
+  step?: string;
+  min?: string;
+  max?: string;
 };
 function RoleAction({
   title,
@@ -157,6 +162,7 @@ function RoleAction({
   notify,
   onChanged,
   method = 'post',
+  inline = false,
 }: {
   title: string;
   path: string;
@@ -165,9 +171,17 @@ function RoleAction({
   notify: (toast: { kind: 'success' | 'error'; message: string }) => void;
   onChanged: () => void;
   method?: 'post' | 'put';
+  inline?: boolean;
 }) {
   const [open, setOpen] = useState(false),
-    [saving, setSaving] = useState(false);
+    [saving, setSaving] = useState(false),
+    [selections, setSelections] = useState<Record<string, string>>(() =>
+      Object.fromEntries(
+        fields
+          .filter((field) => field.options)
+          .map((field) => [field.name, field.value ?? field.options?.[0]?.value ?? '']),
+      ),
+    );
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const values = new FormData(event.currentTarget);
@@ -196,7 +210,7 @@ function RoleAction({
   }
   return (
     <>
-      <div className={styles.actions}>
+      <div className={inline ? styles.inlineAction : styles.actions}>
         <button className={styles.primary} onClick={() => setOpen(true)}>
           <UserPlus size={17} />
           {title}
@@ -222,23 +236,54 @@ function RoleAction({
                   <label key={field.name}>
                     {field.label}
                     {field.options ? (
-                      <select
-                        name={field.name}
-                        required={field.required}
-                        defaultValue={field.value}
-                      >
-                        {field.options.map((option) => (
-                          <option value={option.value} key={option.value}>
-                            {option.label}
-                          </option>
-                        ))}
-                      </select>
+                      <>
+                        {field.searchable && (
+                          <div className={styles.search}>
+                            <Search size={17} />
+                            <input
+                              type="search"
+                              placeholder="Buscar por código o nombre"
+                              onChange={(event) => {
+                                const query = event.target.value.toLowerCase().trim();
+                                const match = field.options?.find((option) =>
+                                  option.label.toLowerCase().includes(query),
+                                );
+                                if (match)
+                                  setSelections((current) => ({
+                                    ...current,
+                                    [field.name]: match.value,
+                                  }));
+                              }}
+                            />
+                          </div>
+                        )}
+                        <select
+                          name={field.name}
+                          required={field.required}
+                          value={selections[field.name] ?? ''}
+                          onChange={(event) =>
+                            setSelections((current) => ({
+                              ...current,
+                              [field.name]: event.target.value,
+                            }))
+                          }
+                        >
+                          {field.options.map((option) => (
+                            <option value={option.value} key={option.value}>
+                              {option.label}
+                            </option>
+                          ))}
+                        </select>
+                      </>
                     ) : (
                       <input
                         name={field.name}
                         type={field.type ?? 'text'}
                         required={field.required}
                         defaultValue={field.value}
+                        step={field.step}
+                        min={field.min}
+                        max={field.max}
                       />
                     )}
                   </label>
@@ -992,8 +1037,14 @@ function Pesajes({ data, canWrite, onChanged, notify }: ModuleActionProps) {
           notify={notify}
           onChanged={onChanged}
           fields={[
-            { name: 'animalId', label: 'Animal', required: true, options: animalOptions(data) },
-            { name: 'weight', label: 'Peso (kg)', type: 'number', required: true },
+            {
+              name: 'animalId',
+              label: 'Animal',
+              required: true,
+              searchable: true,
+              options: animalOptions(data),
+            },
+            { name: 'weight', label: 'Peso (kg)', type: 'number', step: '0.01', required: true },
             { name: 'date', label: 'Fecha y hora', type: 'datetime-local', required: true },
             { name: 'method', label: 'Método' },
           ]}
@@ -1023,6 +1074,7 @@ function Pesajes({ data, canWrite, onChanged, notify }: ModuleActionProps) {
             ...(canWrite
               ? [
                   <RoleAction
+                    inline
                     title="Editar pesaje"
                     path={`weights/${text(w.id)}`}
                     method="put"
@@ -1034,6 +1086,7 @@ function Pesajes({ data, canWrite, onChanged, notify }: ModuleActionProps) {
                         name: 'weight',
                         label: 'Peso (kg)',
                         type: 'number',
+                        step: '0.01',
                         required: true,
                         value: text(w.weight),
                       },
@@ -1061,66 +1114,100 @@ function Veterinaria({ data, canWrite, onChanged, notify }: ModuleActionProps) {
     <>
       {canWrite && (
         <div className={styles.actions}>
-          <button onClick={() => setMode('vaccine')}>Vacunaciones</button>
-          <button onClick={() => setMode('treatment')}>Tratamientos</button>
+          <button
+            className={mode === 'vaccine' ? styles.selectedAction : ''}
+            onClick={() => setMode('vaccine')}
+          >
+            Vacunaciones
+          </button>
+          <button
+            className={mode === 'treatment' ? styles.selectedAction : ''}
+            onClick={() => setMode('treatment')}
+          >
+            Tratamientos
+          </button>
+          {mode === 'vaccine' ? (
+            <RoleAction
+              inline
+              title="Registrar vacunación"
+              path="vaccinations"
+              ranchId={num(data.context?.ranchId)}
+              notify={notify}
+              onChanged={onChanged}
+              fields={[
+                {
+                  name: 'animalId',
+                  label: 'Animal',
+                  required: true,
+                  searchable: true,
+                  options: animalOptions(data),
+                },
+                {
+                  name: 'vaccineName',
+                  label: 'Vacuna',
+                  required: true,
+                  options: data.vaccineCatalog.map((v) => ({
+                    value: text(v.name),
+                    label: text(v.name),
+                  })),
+                },
+                {
+                  name: 'applicationDate',
+                  label: 'Fecha de aplicación',
+                  type: 'datetime-local',
+                  required: true,
+                },
+                { name: 'dose', label: 'Dosis (mL)', type: 'number', step: '0.01', required: true },
+                { name: 'nextDoseDate', label: 'Próxima dosis', type: 'date' },
+                {
+                  name: 'route',
+                  label: 'Vía de aplicación',
+                  required: true,
+                  options: [
+                    { value: 'Subcutánea', label: 'Subcutánea' },
+                    { value: 'Intramuscular', label: 'Intramuscular' },
+                    { value: 'Intravenosa', label: 'Intravenosa' },
+                    { value: 'Oral', label: 'Oral' },
+                    { value: 'Intranasal', label: 'Intranasal' },
+                  ],
+                },
+              ]}
+            />
+          ) : (
+            <RoleAction
+              inline
+              title="Registrar tratamiento"
+              path="treatments"
+              ranchId={num(data.context?.ranchId)}
+              notify={notify}
+              onChanged={onChanged}
+              fields={[
+                {
+                  name: 'animalId',
+                  label: 'Animal',
+                  required: true,
+                  searchable: true,
+                  options: animalOptions(data),
+                },
+                { name: 'name', label: 'Tratamiento', required: true },
+                { name: 'startDate', label: 'Fecha inicial', type: 'date', required: true },
+                { name: 'endDate', label: 'Fecha final', type: 'date' },
+                {
+                  name: 'status',
+                  label: 'Estado',
+                  required: true,
+                  options: [
+                    { value: 'PLANNED', label: 'Planificado' },
+                    { value: 'ACTIVE', label: 'Activo' },
+                    { value: 'COMPLETED', label: 'Completado' },
+                    { value: 'CANCELLED', label: 'Cancelado' },
+                  ],
+                },
+                { name: 'description', label: 'Descripción' },
+              ]}
+            />
+          )}
         </div>
-      )}
-      {canWrite && mode === 'vaccine' && (
-        <RoleAction
-          title="Registrar vacunación"
-          path="vaccinations"
-          ranchId={num(data.context?.ranchId)}
-          notify={notify}
-          onChanged={onChanged}
-          fields={[
-            { name: 'animalId', label: 'Animal', required: true, options: animalOptions(data) },
-            {
-              name: 'vaccineName',
-              label: 'Vacuna',
-              required: true,
-              options: data.vaccines.length
-                ? data.vaccines.map((v) => ({ value: text(v.name), label: text(v.name) }))
-                : undefined,
-            },
-            {
-              name: 'applicationDate',
-              label: 'Fecha de aplicación',
-              type: 'datetime-local',
-              required: true,
-            },
-            { name: 'dose', label: 'Dosis', type: 'number', required: true },
-            { name: 'doseUnit', label: 'Unidad', required: true },
-            { name: 'nextDoseDate', label: 'Próxima dosis', type: 'date' },
-            { name: 'route', label: 'Vía de aplicación' },
-          ]}
-        />
-      )}
-      {canWrite && mode === 'treatment' && (
-        <RoleAction
-          title="Registrar tratamiento"
-          path="treatments"
-          ranchId={num(data.context?.ranchId)}
-          notify={notify}
-          onChanged={onChanged}
-          fields={[
-            { name: 'animalId', label: 'Animal', required: true, options: animalOptions(data) },
-            { name: 'name', label: 'Tratamiento', required: true },
-            { name: 'startDate', label: 'Fecha inicial', type: 'date', required: true },
-            { name: 'endDate', label: 'Fecha final', type: 'date' },
-            {
-              name: 'status',
-              label: 'Estado',
-              required: true,
-              options: [
-                { value: 'PLANNED', label: 'Planificado' },
-                { value: 'ACTIVE', label: 'Activo' },
-                { value: 'COMPLETED', label: 'Completado' },
-                { value: 'CANCELLED', label: 'Cancelado' },
-              ],
-            },
-            { name: 'description', label: 'Descripción' },
-          ]}
-        />
       )}
       <Metrics>
         <Metric label="TRATAMIENTOS" value={String(data.treatments.length)} Icon={HeartPulse} />

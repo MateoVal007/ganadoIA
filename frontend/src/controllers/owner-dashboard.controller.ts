@@ -16,6 +16,7 @@ export interface OwnerData {
   notifications: Array<Record<string, unknown>>;
   collaborators: Array<Record<string, unknown>>;
   vaccines: Array<Record<string, unknown>>;
+  vaccineCatalog: Array<Record<string, unknown>>;
   financialCategories: Array<Record<string, unknown>>;
   fieldReports: Array<Record<string, unknown>>;
   feedingPlans: Array<Record<string, unknown>>;

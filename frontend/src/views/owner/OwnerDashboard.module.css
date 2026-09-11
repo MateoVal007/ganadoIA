@@ -185,8 +185,16 @@
   display: flex;
   justify-content: flex-end;
   gap: 10px;
-  margin: -65px 0 50px;
+  margin: 0 0 24px;
   flex-wrap: wrap;
+}
+.inlineAction {
+  display: contents;
+}
+.selectedAction {
+  color: #14683f;
+  border-color: #14683f !important;
+  background: #e9f4ee !important;
 }
 .primary {
   background: #14683f !important;

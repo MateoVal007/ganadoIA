@@ -36,35 +36,60 @@ const invitationSchema = z.object({
   role: z.enum(['CO_OWNER', 'VETERINARIAN', 'FIELD_COLLABORATOR', 'PARTNER']),
 });
 const ranchId = z.coerce.number().int().positive();
-const weightSchema = z.object({
-  ranchId,
-  animalId: ranchId,
-  weight: z.number().positive().max(5000),
-  date: z.string().datetime(),
-  method: z.string().trim().max(100).optional(),
-  observations: z.string().trim().max(1000).optional(),
-});
-const vaccinationSchema = z.object({
-  ranchId,
-  animalId: ranchId,
-  vaccineName: z.string().trim().min(2).max(150),
-  applicationDate: z.string().datetime(),
-  dose: z.number().positive().max(10000),
-  doseUnit: z.string().trim().min(1).max(30),
-  nextDoseDate: z.string().date().optional(),
-  route: z.string().trim().max(100).optional(),
-  observations: z.string().trim().max(1000).optional(),
-});
-const treatmentSchema = z.object({
-  ranchId,
-  animalId: ranchId,
-  name: z.string().trim().min(2).max(150),
-  description: z.string().trim().max(2000).optional(),
-  startDate: z.string().date(),
-  endDate: z.string().date().optional(),
-  status: z.enum(['PLANNED', 'ACTIVE', 'COMPLETED', 'CANCELLED']),
-  observations: z.string().trim().max(2000).optional(),
-});
+const weightSchema = z
+  .object({
+    ranchId,
+    animalId: ranchId,
+    weight: z.number().positive().max(5000),
+    date: z.string().datetime(),
+    method: z.string().trim().max(100).optional(),
+    observations: z.string().trim().max(1000).optional(),
+  })
+  .refine((input) => new Date(input.date).getTime() <= Date.now(), {
+    path: ['date'],
+    message: 'La fecha del pesaje no puede estar en el futuro.',
+  });
+const vaccinationSchema = z
+  .object({
+    ranchId,
+    animalId: ranchId,
+    vaccineName: z.string().trim().min(2).max(150),
+    applicationDate: z.string().datetime(),
+    dose: z.number().positive().max(10000),
+    nextDoseDate: z.string().date().optional(),
+    route: z.string().trim().max(100).optional(),
+    observations: z.string().trim().max(1000).optional(),
+  })
+  .superRefine((input, context) => {
+    const application = new Date(input.applicationDate);
+    if (application.getTime() > Date.now())
+      context.addIssue({
+        code: 'custom',
+        path: ['applicationDate'],
+        message: 'La fecha de aplicación no puede estar en el futuro.',
+      });
+    if (input.nextDoseDate && new Date(input.nextDoseDate).getTime() < application.getTime())
+      context.addIssue({
+        code: 'custom',
+        path: ['nextDoseDate'],
+        message: 'La próxima dosis debe ser posterior a la aplicación.',
+      });
+  });
+const treatmentSchema = z
+  .object({
+    ranchId,
+    animalId: ranchId,
+    name: z.string().trim().min(2).max(150),
+    description: z.string().trim().max(2000).optional(),
+    startDate: z.string().date(),
+    endDate: z.string().date().optional(),
+    status: z.enum(['PLANNED', 'ACTIVE', 'COMPLETED', 'CANCELLED']),
+    observations: z.string().trim().max(2000).optional(),
+  })
+  .refine((input) => !input.endDate || input.endDate >= input.startDate, {
+    path: ['endDate'],
+    message: 'La fecha final debe ser igual o posterior a la inicial.',
+  });
 const financeSchema = z.object({
   ranchId,
   type: z.enum(['INCOME', 'EXPENSE']),
