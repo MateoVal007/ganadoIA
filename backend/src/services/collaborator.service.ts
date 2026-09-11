@@ -43,8 +43,16 @@ export const collaboratorService = {
     let created = false;
     let password = '';
     let code = '';
-    if (user?.id === inviterId) throw new AppError(409, 'El propietario ya pertenece al rancho.');
     if (user) {
+      const [ownedRanches] = await databasePool.query<RowDataPacket[]>(
+        "SELECT id FROM organizations WHERE owner_user_id=? AND status='ACTIVE' LIMIT 1",
+        [user.id],
+      );
+      if (ownedRanches[0])
+        throw new AppError(
+          409,
+          'Este correo ya posee un rancho y corresponde a una cuenta de propietario. No puede ser invitado como colaborador.',
+        );
       const [globalRoles] = await databasePool.query<RowDataPacket[]>(
         `SELECT DISTINCT ro.name FROM organization_users ou
         JOIN user_roles ur ON ur.organization_user_id=ou.id JOIN roles ro ON ro.id=ur.role_id WHERE ou.user_id=? LIMIT 1`,
