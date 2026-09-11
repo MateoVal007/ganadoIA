@@ -7,6 +7,148 @@ export const collaboratorRoles = [
 
 export const productionTypes = ['Engorde', 'Cría y engorde', 'Leche', 'Cría pura', 'Mixto'];
 
+export const subdivisions: Record<string, string[]> = {
+  Bolivia: [
+    'Beni',
+    'Chuquisaca',
+    'Cochabamba',
+    'La Paz',
+    'Oruro',
+    'Pando',
+    'Potosí',
+    'Santa Cruz',
+    'Tarija',
+  ],
+  Argentina: [
+    'Buenos Aires',
+    'Catamarca',
+    'Chaco',
+    'Chubut',
+    'Ciudad Autónoma de Buenos Aires',
+    'Córdoba',
+    'Corrientes',
+    'Entre Ríos',
+    'Formosa',
+    'Jujuy',
+    'La Pampa',
+    'La Rioja',
+    'Mendoza',
+    'Misiones',
+    'Neuquén',
+    'Río Negro',
+    'Salta',
+    'San Juan',
+    'San Luis',
+    'Santa Cruz',
+    'Santa Fe',
+    'Santiago del Estero',
+    'Tierra del Fuego',
+    'Tucumán',
+  ],
+  México: [
+    'Aguascalientes',
+    'Baja California',
+    'Baja California Sur',
+    'Campeche',
+    'Chiapas',
+    'Chihuahua',
+    'Ciudad de México',
+    'Coahuila',
+    'Colima',
+    'Durango',
+    'Estado de México',
+    'Guanajuato',
+    'Guerrero',
+    'Hidalgo',
+    'Jalisco',
+    'Michoacán',
+    'Morelos',
+    'Nayarit',
+    'Nuevo León',
+    'Oaxaca',
+    'Puebla',
+    'Querétaro',
+    'Quintana Roo',
+    'San Luis Potosí',
+    'Sinaloa',
+    'Sonora',
+    'Tabasco',
+    'Tamaulipas',
+    'Tlaxcala',
+    'Veracruz',
+    'Yucatán',
+    'Zacatecas',
+  ],
+};
+
+export const cattleBreeds = [
+  'Aberdeen Angus',
+  'Afrikander',
+  'Ayrshire',
+  'Beefmaster',
+  'Belgian Blue',
+  'Bonsmara',
+  'Braford',
+  'Brahman',
+  'Brangus',
+  'Brown Swiss (Pardo Suizo)',
+  'Charolais',
+  'Chianina',
+  'Criollo Argentino',
+  'Criollo Boliviano',
+  'Criollo Mexicano',
+  'Devon',
+  'Dexter',
+  'Fleckvieh',
+  'Gelbvieh',
+  'Girolando',
+  'Gyr',
+  'Guernsey',
+  'Hereford',
+  'Holando Argentino',
+  'Holstein',
+  'Indubrasil',
+  'Jersey',
+  'Limousin',
+  'Marchigiana',
+  'Montbéliarde',
+  'Nelore',
+  'Normando',
+  'Piamontesa',
+  'Red Angus',
+  'Romagnola',
+  'Salers',
+  'Santa Gertrudis',
+  'Senepol',
+  'Shorthorn',
+  'Simbrah',
+  'Simmental',
+  'Suiz-Bu',
+  'Tabapuã',
+  'Tuli',
+  'Wagyu',
+  'Cebú comercial',
+  'Cruce mestizo',
+  'Otra',
+];
+
+export interface ZoneEntry {
+  id: string;
+  zoneName: string;
+  corralName: string;
+}
+export interface AnimalEntry {
+  id: string;
+  tag: string;
+  breed: string;
+  sex: string;
+}
+export interface CollaboratorEntry {
+  id: string;
+  email: string;
+  role: string;
+}
+
 export interface OnboardingDraft {
   organizationName: string;
   taxId: string;
@@ -15,11 +157,7 @@ export interface OnboardingDraft {
   city: string;
   surface: string;
   productionType: string;
-  zoneName: string;
-  corralName: string;
-  animalTag: string;
-  animalBreed: string;
-  animalSex: string;
-  collaboratorEmail: string;
-  collaboratorRole: string;
+  zones: ZoneEntry[];
+  animals: AnimalEntry[];
+  collaborators: CollaboratorEntry[];
 }
