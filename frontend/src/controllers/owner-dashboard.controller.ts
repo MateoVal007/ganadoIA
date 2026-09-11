@@ -36,4 +36,9 @@ export const ownerDashboardApi = {
       )
     ).data;
   },
+  async createAnimals(animals: Array<Record<string, unknown>>) {
+    return (
+      await apiClient.post<{ created: number }>('/owner/animals', { animals }, authenticated())
+    ).data;
+  },
 };

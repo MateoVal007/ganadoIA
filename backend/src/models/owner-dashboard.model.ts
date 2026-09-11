@@ -1,10 +1,11 @@
-import type { RowDataPacket } from 'mysql2';
+import type { ResultSetHeader, RowDataPacket } from 'mysql2';
 import { databasePool } from '../config/database.js';
 
 const rows = async (sql: string, values: unknown[] = []) => {
   const [result] = await databasePool.query<RowDataPacket[]>(sql, values);
   return result;
 };
+export class OwnerDataError extends Error {}
 
 export const ownerDashboardRepository = {
   plans: () =>
@@ -155,5 +156,85 @@ export const ownerDashboardRepository = {
       'UPDATE notifications SET is_read=1,read_at=NOW() WHERE user_id=? AND is_read=0',
       [userId],
     );
+  },
+
+  async createAnimals(
+    userId: number,
+    animals: Array<{
+      code: string;
+      name?: string;
+      sex: 'MALE' | 'FEMALE';
+      breed: string;
+      birthDate?: string;
+      initialWeight?: number;
+      zoneId?: number;
+      estimatedValue?: number;
+    }>,
+  ) {
+    const connection = await databasePool.getConnection();
+    try {
+      await connection.beginTransaction();
+      const [context] = await connection.query<RowDataPacket[]>(
+        `SELECT o.id organizationId,r.id ranchId FROM organizations o
+         JOIN ranches r ON r.organization_id=o.id AND r.status='ACTIVE'
+         WHERE o.owner_user_id=? AND o.status='ACTIVE' ORDER BY r.id LIMIT 1`,
+        [userId],
+      );
+      if (!context[0]) throw new OwnerDataError('El usuario no tiene un rancho activo.');
+      let created = 0;
+      for (const animal of animals) {
+        const [duplicate] = await connection.query<RowDataPacket[]>(
+          'SELECT id FROM animals WHERE organization_id=? AND (animal_code=? OR ear_tag=?) AND deleted_at IS NULL LIMIT 1',
+          [context[0].organizationId, animal.code, animal.code],
+        );
+        if (duplicate[0])
+          throw new OwnerDataError(`La caravana ${animal.code} ya está registrada.`);
+        await connection.execute('INSERT IGNORE INTO breeds (name,is_active) VALUES (?,1)', [
+          animal.breed,
+        ]);
+        const [breed] = await connection.query<RowDataPacket[]>(
+          'SELECT id FROM breeds WHERE name=? LIMIT 1',
+          [animal.breed],
+        );
+        if (!breed[0]) throw new OwnerDataError(`No se pudo registrar la raza ${animal.breed}.`);
+        if (animal.zoneId) {
+          const [zone] = await connection.query<RowDataPacket[]>(
+            "SELECT id FROM zones WHERE id=? AND ranch_id=? AND status='ACTIVE' LIMIT 1",
+            [animal.zoneId, context[0].ranchId],
+          );
+          if (!zone[0])
+            throw new OwnerDataError('La zona seleccionada no pertenece al rancho activo.');
+        }
+        const [result] = await connection.execute<ResultSetHeader>(
+          `INSERT INTO animals (organization_id,ranch_id,current_zone_id,breed_id,animal_code,ear_tag,name,sex,birth_date,estimated_value,health_status,animal_status)
+           VALUES (?,?,?,?,?,?,?,?,?,?, 'HEALTHY','ACTIVE')`,
+          [
+            context[0].organizationId,
+            context[0].ranchId,
+            animal.zoneId ?? null,
+            breed[0].id,
+            animal.code,
+            animal.code,
+            animal.name ?? null,
+            animal.sex,
+            animal.birthDate ?? null,
+            animal.estimatedValue ?? null,
+          ],
+        );
+        if (animal.initialWeight)
+          await connection.execute(
+            "INSERT INTO animal_weights (animal_id,weight_kg,weighing_date,method,registered_by) VALUES (?,?,NOW(),'Registro inicial',?)",
+            [result.insertId, animal.initialWeight, userId],
+          );
+        created += 1;
+      }
+      await connection.commit();
+      return { created };
+    } catch (error) {
+      await connection.rollback();
+      throw error;
+    } finally {
+      connection.release();
+    }
   },
 };

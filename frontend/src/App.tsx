@@ -9,11 +9,23 @@ import { PaymentSuccessPage } from './views/commerce/PaymentSuccessPage';
 import { PlansPage } from './views/commerce/PlansPage';
 import { OnboardingPage } from './views/onboarding/OnboardingPage';
 import { OwnerDashboardPage } from './views/owner/OwnerDashboardPage';
+import { persistentSession } from './models/session.model';
+
+function LandingRedirect() {
+  return (
+    <Navigate
+      to={
+        persistentSession.token() && persistentSession.user() ? '/propietario/dashboard' : '/planes'
+      }
+      replace
+    />
+  );
+}
 
 function App() {
   return (
     <Routes>
-      <Route path="/" element={<Navigate to="/planes" replace />} />
+      <Route path="/" element={<LandingRedirect />} />
       <Route path="/planes" element={<PlansPage />} />
       <Route path="/login" element={<LoginPage />} />
       <Route path="/primer-acceso" element={<FirstAccessPage />} />

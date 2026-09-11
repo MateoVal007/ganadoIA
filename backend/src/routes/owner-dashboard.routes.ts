@@ -11,3 +11,8 @@ ownerDashboardRouter.post(
   authenticate,
   asyncHandler(ownerDashboardController.markNotificationsRead),
 );
+ownerDashboardRouter.post(
+  '/animals',
+  authenticate,
+  asyncHandler(ownerDashboardController.createAnimals),
+);

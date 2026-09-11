@@ -282,6 +282,113 @@
   grid-template-columns: 1fr 175px 175px;
   gap: 14px;
 }
+.cattleFilters {
+  display: grid;
+  grid-template-columns: minmax(260px, 1fr) 190px 190px;
+  gap: 0.85rem;
+}
+.cattleFilters select,
+.formGrid input,
+.formGrid select {
+  min-height: 46px;
+  padding: 0.7rem 0.85rem;
+  border: 1px solid #d7d0c8;
+  border-radius: 0.65rem;
+  background: #fff;
+  font: inherit;
+}
+.cellSecondary {
+  display: block;
+  margin-top: 0.2rem;
+  color: #786f67;
+  font-size: 0.78rem;
+}
+.modalBackdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 70;
+  display: grid;
+  place-items: center;
+  padding: 1rem;
+  background: #101d18a8;
+  backdrop-filter: blur(3px);
+  animation: modalFade 0.2s ease-out;
+}
+.modal {
+  width: min(900px, 100%);
+  max-height: calc(100vh - 2rem);
+  overflow: auto;
+  background: #fff;
+  border-radius: 1rem;
+  box-shadow: 0 24px 80px #08130e55;
+  animation: modalRise 0.25s ease-out;
+}
+.modal header,
+.modal footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 1.15rem 1.35rem;
+  border-bottom: 1px solid #e4ddd5;
+}
+.modal header h2 {
+  margin: 0;
+}
+.modal header button {
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+}
+.modal form {
+  padding: 1.35rem;
+}
+.modal footer {
+  justify-content: flex-end;
+  margin: 1.35rem -1.35rem -1.35rem;
+  border-top: 1px solid #e4ddd5;
+  border-bottom: 0;
+}
+.modal footer button {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.75rem 1rem;
+  border: 1px solid #d7d0c8;
+  border-radius: 0.65rem;
+  background: #fff;
+  font-weight: 700;
+  cursor: pointer;
+}
+.formGrid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1.1rem 1.25rem;
+}
+.formGrid label {
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+  font-weight: 700;
+}
+.spin {
+  animation: spin 0.9s linear infinite;
+}
+@keyframes modalFade {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes modalRise {
+  from {
+    opacity: 0;
+    transform: translateY(18px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
 .filters input,
 .filters select,
 .chatInput input {
@@ -628,6 +735,10 @@ th {
     grid-template-columns: 1fr;
   }
   .filters {
+    grid-template-columns: 1fr;
+  }
+  .cattleFilters,
+  .formGrid {
     grid-template-columns: 1fr;
   }
   .actions {

@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react';
+import type React from 'react';
 import { Navigate, useNavigate, useParams } from 'react-router-dom';
 import {
   Activity,
@@ -13,6 +14,8 @@ import {
   CreditCard,
   DollarSign,
   Download,
+  FileDown,
+  FileUp,
   FileBarChart,
   HeartPulse,
   LayoutDashboard,
@@ -23,6 +26,7 @@ import {
   Scale,
   Search,
   Send,
+  Save,
   Stethoscope,
   Syringe,
   TrendingUp,
@@ -30,6 +34,7 @@ import {
   Users,
   Warehouse,
   Wheat,
+  X,
   XCircle,
   type LucideIcon,
 } from 'lucide-react';
@@ -213,40 +218,375 @@ function Dashboard({ data }: { data: OwnerData }) {
     </>
   );
 }
-function Ganado({ data }: { data: OwnerData }) {
-  const [q, setQ] = useState('');
-  const list = data.animals.filter((a) =>
-    Object.values(a).join(' ').toLowerCase().includes(q.toLowerCase()),
+type Notice = { kind: 'success' | 'error'; message: string };
+type AnimalInput = {
+  code: string;
+  name?: string;
+  sex: 'MALE' | 'FEMALE';
+  breed: string;
+  birthDate?: string;
+  initialWeight?: number;
+  zoneId?: number;
+  estimatedValue?: number;
+};
+const excelHeaders = [
+  'Caravana',
+  'Nombre',
+  'Sexo',
+  'Raza',
+  'FechaNacimiento',
+  'PesoInicial',
+  'Zona',
+  'ValorEstimado',
+];
+async function saveWorkbook(rows: Record<string, unknown>[], name: string) {
+  const XLSX = await import('xlsx');
+  const sheet = XLSX.utils.json_to_sheet(rows, { header: excelHeaders });
+  const book = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(book, sheet, 'Ganado');
+  XLSX.writeFile(book, name);
+}
+function Ganado({
+  data,
+  onChanged,
+  notify,
+}: {
+  data: OwnerData;
+  onChanged: () => void;
+  notify: (notice: Notice) => void;
+}) {
+  const [q, setQ] = useState(''),
+    [sex, setSex] = useState('ALL'),
+    [breed, setBreed] = useState('ALL'),
+    [open, setOpen] = useState(false),
+    [saving, setSaving] = useState(false),
+    [selected, setSelected] = useState<number[]>([]);
+  const file = useRef<HTMLInputElement>(null);
+  const breeds = [...new Set(data.animals.map((a) => text(a.breed, '')).filter(Boolean))].sort();
+  const list = data.animals.filter(
+    (a) =>
+      (sex === 'ALL' || a.sex === sex) &&
+      (breed === 'ALL' || a.breed === breed) &&
+      Object.values(a).join(' ').toLowerCase().includes(q.toLowerCase()),
   );
+  const downloadTemplate = () =>
+    saveWorkbook(
+      [
+        {
+          Caravana: '0013',
+          Nombre: '',
+          Sexo: 'Macho',
+          Raza: 'Angus',
+          FechaNacimiento: '2023-01-15',
+          PesoInicial: 350,
+          Zona: text(data.zones[0]?.name, ''),
+          ValorEstimado: 0,
+        },
+      ],
+      'plantilla-ganado.xlsx',
+    );
+  const exportExcel = () =>
+    saveWorkbook(
+      list.map((a) => ({
+        Caravana: a.code,
+        Nombre: a.name,
+        Sexo: a.sex === 'MALE' ? 'Macho' : 'Hembra',
+        Raza: a.breed,
+        FechaNacimiento: a.birthDate,
+        PesoInicial: a.weight,
+        Zona: a.zone,
+        ValorEstimado: a.estimatedValue,
+      })),
+      'ganado-exportado.xlsx',
+    );
+  const create = async (animals: AnimalInput[]) => {
+    setSaving(true);
+    try {
+      const result = await ownerDashboardApi.createAnimals(animals);
+      notify({
+        kind: 'success',
+        message: `${result.created} animal(es) guardado(s) correctamente.`,
+      });
+      setOpen(false);
+      onChanged();
+    } catch (error) {
+      const message = (error as { response?: { data?: { message?: string } } }).response?.data
+        ?.message;
+      notify({ kind: 'error', message: message ?? 'No se pudieron guardar los animales.' });
+    } finally {
+      setSaving(false);
+    }
+  };
+  const submit = (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    const form = new FormData(event.currentTarget);
+    create([
+      {
+        code: text(form.get('code'), ''),
+        name: text(form.get('name'), '') || undefined,
+        sex: text(form.get('sex')) as AnimalInput['sex'],
+        breed: text(form.get('breed'), ''),
+        birthDate: text(form.get('birthDate'), '') || undefined,
+        initialWeight: Number(form.get('initialWeight')) || undefined,
+        zoneId: Number(form.get('zoneId')) || undefined,
+        estimatedValue: Number(form.get('estimatedValue')) || undefined,
+      },
+    ]);
+  };
+  const importExcel = async (event: React.ChangeEvent<HTMLInputElement>) => {
+    const selectedFile = event.target.files?.[0];
+    if (!selectedFile) return;
+    try {
+      const XLSX = await import('xlsx');
+      const book = XLSX.read(await selectedFile.arrayBuffer());
+      const sheet = book.Sheets[book.SheetNames[0]];
+      if (!sheet) throw new Error('El archivo no contiene una hoja válida.');
+      const rows = XLSX.utils.sheet_to_json<Record<string, unknown>>(sheet, { defval: '' });
+      if (!rows.length) throw new Error('La plantilla está vacía.');
+      const animals = rows.map((row, index) => {
+        const code = text(row.Caravana, '').trim(),
+          breedName = text(row.Raza, '').trim(),
+          sexName = text(row.Sexo, '').trim().toLowerCase();
+        if (!code || !breedName || !['macho', 'hembra'].includes(sexName))
+          throw new Error(`Fila ${index + 2}: revisa Caravana, Sexo y Raza.`);
+        const zone = data.zones.find(
+          (z) => text(z.name, '').toLowerCase() === text(row.Zona, '').trim().toLowerCase(),
+        );
+        if (row.Zona && !zone)
+          throw new Error(`Fila ${index + 2}: la zona no existe en el rancho.`);
+        return {
+          code,
+          name: text(row.Nombre, '') || undefined,
+          sex: sexName === 'macho' ? 'MALE' : 'FEMALE',
+          breed: breedName,
+          birthDate: text(row.FechaNacimiento, '') || undefined,
+          initialWeight: Number(row.PesoInicial) || undefined,
+          zoneId: zone ? num(zone.id) : undefined,
+          estimatedValue: Number(row.ValorEstimado) || undefined,
+        } as AnimalInput;
+      });
+      await create(animals);
+    } catch (error) {
+      notify({
+        kind: 'error',
+        message: error instanceof Error ? error.message : 'No se pudo leer el archivo Excel.',
+      });
+    } finally {
+      event.target.value = '';
+    }
+  };
   return (
     <>
-      <Toolbar primary="Registrar animal" />
+      <div className={styles.actions}>
+        <button onClick={downloadTemplate}>
+          <FileDown size={17} />
+          Descargar plantilla
+        </button>
+        <button onClick={() => file.current?.click()}>
+          <FileUp size={17} />
+          Importar Excel
+        </button>
+        <input ref={file} type="file" accept=".xlsx,.xls" hidden onChange={importExcel} />
+        <button onClick={exportExcel}>
+          <Download size={17} />
+          Exportar Excel
+        </button>
+        <button className={styles.primary} onClick={() => setOpen(true)}>
+          <PawPrint size={17} />
+          Registrar animal
+        </button>
+      </div>
       <Card>
-        <div className={styles.filters}>
+        <div className={styles.cattleFilters}>
           <div className={styles.search}>
             <Search />
             <input
               value={q}
               onChange={(e) => setQ(e.target.value)}
-              placeholder="Buscar por arete, nombre, raza o zona"
+              placeholder="Buscar por caravana, nombre o raza"
             />
           </div>
+          <select value={sex} onChange={(e) => setSex(e.target.value)}>
+            <option value="ALL">Todos los sexos</option>
+            <option value="MALE">Machos</option>
+            <option value="FEMALE">Hembras</option>
+          </select>
+          <select value={breed} onChange={(e) => setBreed(e.target.value)}>
+            <option value="ALL">Todas las razas</option>
+            {breeds.map((item) => (
+              <option key={item}>{item}</option>
+            ))}
+          </select>
         </div>
       </Card>
       <Card className={styles.tableCard}>
-        <Table
-          headers={['ARETE', 'NOMBRE', 'SEXO', 'RAZA', 'PESO', 'ZONA', 'ESTADO']}
-          rows={list.map((a) => [
-            text(a.code),
-            text(a.name),
-            a.sex === 'MALE' ? 'Macho' : 'Hembra',
-            text(a.breed),
-            `${text(a.weight, '0')} kg`,
-            text(a.zone),
-            <Status>{text(a.healthStatus)}</Status>,
-          ])}
-        />
+        {list.length ? (
+          <div className={styles.tableWrap}>
+            <table>
+              <thead>
+                <tr>
+                  <th>
+                    <input
+                      type="checkbox"
+                      aria-label="Seleccionar todos"
+                      checked={list.length > 0 && selected.length === list.length}
+                      onChange={(e) =>
+                        setSelected(e.target.checked ? list.map((a) => num(a.id)) : [])
+                      }
+                    />
+                  </th>
+                  {[
+                    'CARAVANA',
+                    'NOMBRE',
+                    'SEXO',
+                    'RAZA',
+                    'EDAD',
+                    'PESO',
+                    'ZONA',
+                    'CONDICIÓN',
+                    'VALOR',
+                  ].map((h) => (
+                    <th key={h}>{h}</th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {list.map((a) => {
+                  const age = a.birthDate
+                    ? Math.max(
+                        0,
+                        new Date().getFullYear() - new Date(text(a.birthDate)).getFullYear(),
+                      )
+                    : null;
+                  return (
+                    <tr key={num(a.id)}>
+                      <td>
+                        <input
+                          type="checkbox"
+                          aria-label={`Seleccionar ${text(a.code)}`}
+                          checked={selected.includes(num(a.id))}
+                          onChange={(e) =>
+                            setSelected(
+                              e.target.checked
+                                ? [...selected, num(a.id)]
+                                : selected.filter((id) => id !== num(a.id)),
+                            )
+                          }
+                        />
+                      </td>
+                      <td>
+                        <strong>{text(a.code)}</strong>
+                        <span className={styles.cellSecondary}>{text(a.earTag)}</span>
+                      </td>
+                      <td>{text(a.name)}</td>
+                      <td>{a.sex === 'MALE' ? 'Macho' : 'Hembra'}</td>
+                      <td>{text(a.breed)}</td>
+                      <td>{age === null ? '—' : `${age} años`}</td>
+                      <td>{text(a.weight, '0')} kg</td>
+                      <td>{text(a.zone)}</td>
+                      <td>
+                        <Status>{text(a.healthStatus)}</Status>
+                      </td>
+                      <td>{money(a.estimatedValue)}</td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        ) : (
+          <Empty label="No hay animales que coincidan con los filtros." />
+        )}
       </Card>
+      {open && (
+        <div
+          className={styles.modalBackdrop}
+          onMouseDown={(e) => {
+            if (e.target === e.currentTarget) setOpen(false);
+          }}
+        >
+          <section
+            className={styles.modal}
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="animal-title"
+          >
+            <header>
+              <h2 id="animal-title">Registrar animal</h2>
+              <button aria-label="Cerrar" onClick={() => setOpen(false)}>
+                <X />
+              </button>
+            </header>
+            <form onSubmit={submit}>
+              <div className={styles.formGrid}>
+                <label>
+                  Número de caravana *<input name="code" required maxLength={100} />
+                </label>
+                <label>
+                  Nombre
+                  <input name="name" maxLength={100} />
+                </label>
+                <label>
+                  Sexo *
+                  <select name="sex" required>
+                    <option value="MALE">Macho</option>
+                    <option value="FEMALE">Hembra</option>
+                  </select>
+                </label>
+                <label>
+                  Raza *<input name="breed" list="breed-list" required />
+                  <datalist id="breed-list">
+                    {breeds.map((item) => (
+                      <option key={item}>{item}</option>
+                    ))}
+                  </datalist>
+                </label>
+                <label>
+                  Fecha de nacimiento
+                  <input name="birthDate" type="date" max={new Date().toISOString().slice(0, 10)} />
+                </label>
+                <label>
+                  Peso inicial (kg)
+                  <input name="initialWeight" type="number" min="1" max="5000" step="0.01" />
+                </label>
+                <label>
+                  Zona actual
+                  <select name="zoneId">
+                    <option value="">Sin asignar</option>
+                    {data.zones.map((z) => (
+                      <option value={num(z.id)} key={text(z.id)}>
+                        {text(z.name)}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <label>
+                  Valor estimado
+                  <input name="estimatedValue" type="number" min="0" step="0.01" />
+                </label>
+              </div>
+              <footer>
+                <button type="button" onClick={() => setOpen(false)}>
+                  Cancelar
+                </button>
+                <button className={styles.primary} disabled={saving}>
+                  {saving ? (
+                    <>
+                      <LoaderCircle className={styles.spin} />
+                      Guardando…
+                    </>
+                  ) : (
+                    <>
+                      <Save size={17} />
+                      Guardar animal
+                    </>
+                  )}
+                </button>
+              </footer>
+            </form>
+          </section>
+        </div>
+      )}
     </>
   );
 }
@@ -627,7 +967,7 @@ export function OwnerDashboardPage() {
       );
   const views: Record<OwnerSection, ReactNode> = {
     dashboard: <Dashboard data={data} />,
-    ganado: <Ganado data={data} />,
+    ganado: <Ganado data={data} onChanged={load} notify={setToast} />,
     movimientos: <Movimientos data={data} />,
     pesajes: <Pesajes data={data} />,
     veterinaria: <Veterinaria data={data} />,
