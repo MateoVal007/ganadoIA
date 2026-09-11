@@ -12,6 +12,46 @@ ownerDashboardRouter.post(
   asyncHandler(ownerDashboardController.markNotificationsRead),
 );
 ownerDashboardRouter.post(
+  '/weights',
+  authenticate,
+  asyncHandler(ownerDashboardController.createWeight),
+);
+ownerDashboardRouter.put(
+  '/weights/:id',
+  authenticate,
+  asyncHandler(ownerDashboardController.updateWeight),
+);
+ownerDashboardRouter.post(
+  '/vaccinations',
+  authenticate,
+  asyncHandler(ownerDashboardController.createVaccination),
+);
+ownerDashboardRouter.post(
+  '/treatments',
+  authenticate,
+  asyncHandler(ownerDashboardController.createTreatment),
+);
+ownerDashboardRouter.post(
+  '/finances',
+  authenticate,
+  asyncHandler(ownerDashboardController.createFinance),
+);
+ownerDashboardRouter.post(
+  '/inventory',
+  authenticate,
+  asyncHandler(ownerDashboardController.createInventory),
+);
+ownerDashboardRouter.post(
+  '/field-reports',
+  authenticate,
+  asyncHandler(ownerDashboardController.createFieldReport),
+);
+ownerDashboardRouter.post(
+  '/feeding-plans',
+  authenticate,
+  asyncHandler(ownerDashboardController.createFeedingPlan),
+);
+ownerDashboardRouter.post(
   '/animals',
   authenticate,
   asyncHandler(ownerDashboardController.createAnimals),

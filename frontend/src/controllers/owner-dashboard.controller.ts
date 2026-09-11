@@ -3,6 +3,7 @@ import { persistentSession } from '../models/session.model';
 
 export interface OwnerData {
   context: null | Record<string, unknown>;
+  ranches: Array<Record<string, unknown>>;
   breeds: Array<Record<string, unknown>>;
   animals: Array<Record<string, unknown>>;
   zones: Array<Record<string, unknown>>;
@@ -14,6 +15,10 @@ export interface OwnerData {
   finances: Array<Record<string, unknown>>;
   notifications: Array<Record<string, unknown>>;
   collaborators: Array<Record<string, unknown>>;
+  vaccines: Array<Record<string, unknown>>;
+  financialCategories: Array<Record<string, unknown>>;
+  fieldReports: Array<Record<string, unknown>>;
+  feedingPlans: Array<Record<string, unknown>>;
   subscription: null | Record<string, unknown>;
 }
 
@@ -25,8 +30,13 @@ export const ownerDashboardApi = {
   async plans() {
     return (await apiClient.get<Array<Record<string, unknown>>>('/owner/plans')).data;
   },
-  async data() {
-    return (await apiClient.get<OwnerData>('/owner/data', authenticated())).data;
+  async data(ranchId?: number) {
+    return (
+      await apiClient.get<OwnerData>('/owner/data', {
+        ...authenticated(),
+        params: ranchId ? { ranchId } : undefined,
+      })
+    ).data;
   },
   async markNotificationsRead() {
     return (
@@ -37,9 +47,13 @@ export const ownerDashboardApi = {
       )
     ).data;
   },
-  async createAnimals(animals: Array<Record<string, unknown>>) {
+  async createAnimals(animals: Array<Record<string, unknown>>, ranchId: number) {
     return (
-      await apiClient.post<{ created: number }>('/owner/animals', { animals }, authenticated())
+      await apiClient.post<{ created: number }>(
+        '/owner/animals',
+        { animals, ranchId },
+        authenticated(),
+      )
     ).data;
   },
   async createZone(input: Record<string, unknown>) {
@@ -54,6 +68,20 @@ export const ownerDashboardApi = {
         input,
         authenticated(),
       )
+    ).data;
+  },
+  async createRoleRecord(
+    path: string,
+    input: Record<string, unknown>,
+    method: 'post' | 'put' = 'post',
+  ) {
+    return (
+      await apiClient.request<{ message: string }>({
+        url: `/owner/${path}`,
+        method,
+        data: input,
+        ...authenticated(),
+      })
     ).data;
   },
 };

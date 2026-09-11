@@ -12,6 +12,7 @@ export type OwnerSection =
   | 'chat'
   | 'notificaciones'
   | 'colaboradores'
+  | 'campo'
   | 'suscripcion';
 
 export interface NavItem {
@@ -34,5 +35,6 @@ export const ownerNavigation: NavItem[] = [
   { id: 'chat', label: 'Chat IA', group: 'EXTRAS' },
   { id: 'notificaciones', label: 'Notificaciones', group: 'EXTRAS' },
   { id: 'colaboradores', label: 'Colaboradores', group: 'CONFIGURACIÓN' },
+  { id: 'campo', label: 'Reportes de campo', group: 'EXTRAS' },
   { id: 'suscripcion', label: 'Mi suscripción', group: 'CONFIGURACIÓN' },
 ];

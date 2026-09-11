@@ -19,9 +19,7 @@ export interface AuthUser {
 }
 
 export function homeForRole(user: AuthUser) {
-  if (user.role === 'VETERINARIAN') return '/propietario/veterinaria';
-  if (user.role === 'FIELD_COLLABORATOR') return '/propietario/movimientos';
-  if (user.role === 'PARTNER') return '/propietario/finanzas';
+  if (user.role !== 'RANCH_OWNER') return '/propietario/dashboard';
   return '/propietario/dashboard';
 }
 

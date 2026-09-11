@@ -16,8 +16,8 @@ export const ownerDashboardRepository = {
       FROM plans p LEFT JOIN plan_limits pl ON pl.plan_id=p.id
       WHERE p.status='ACTIVE' GROUP BY p.id ORDER BY p.monthly_price`),
 
-  async data(userId: number) {
-    const context = await rows(
+  async data(userId: number, selectedRanchId?: number) {
+    const ranches = await rows(
       `SELECT o.id organizationId, o.name organizationName,
       r.id ranchId, r.name ranchName, r.country, r.department, r.city,
       r.surface_hectares surface, r.production_type productionType
@@ -28,13 +28,16 @@ export const ownerDashboardRepository = {
           JOIN user_ranches ur ON ur.organization_user_id=ou.id AND ur.ranch_id=r.id
           WHERE ou.organization_id=o.id AND ou.user_id=? AND ou.status='ACTIVE'
         )
-      ) ORDER BY r.id LIMIT 1`,
+      ) ORDER BY r.name`,
       [userId, userId],
     );
-    const current = context[0];
+    const current = selectedRanchId
+      ? (ranches.find((ranch) => Number(ranch.ranchId) === selectedRanchId) ?? ranches[0])
+      : ranches[0];
     if (!current)
       return {
         context: null,
+        ranches,
         breeds: await rows('SELECT id,name FROM breeds WHERE is_active=1 ORDER BY name'),
         animals: [],
         zones: [],
@@ -46,6 +49,10 @@ export const ownerDashboardRepository = {
         finances: [],
         notifications: [],
         collaborators: [],
+        vaccines: [],
+        financialCategories: [],
+        fieldReports: [],
+        feedingPlans: [],
         subscription: null,
       };
     const organizationId = Number(current.organizationId);
@@ -63,6 +70,10 @@ export const ownerDashboardRepository = {
       notifications,
       collaborators,
       subscription,
+      vaccines,
+      financialCategories,
+      fieldReports,
+      feedingPlans,
     ] = await Promise.all([
       rows(
         `SELECT a.id, a.animal_code code, a.ear_tag earTag, a.name, a.sex,
@@ -111,15 +122,18 @@ export const ownerDashboardRepository = {
         `SELECT i.id,i.item_code code,i.name,i.category,i.unit,i.minimum_stock minimumStock,
         i.unit_cost unitCost,COALESCE(SUM(b.quantity),0) quantity,MIN(b.expiration_date) expirationDate
         FROM inventory_items i LEFT JOIN inventory_batches b ON b.inventory_item_id=i.id
-        WHERE i.organization_id=? AND i.is_active=1 GROUP BY i.id ORDER BY i.item_code`,
-        [organizationId],
+        LEFT JOIN warehouses w ON w.id=b.warehouse_id
+        WHERE i.organization_id=? AND i.is_active=1 AND (w.ranch_id=? OR b.id IS NULL)
+        GROUP BY i.id ORDER BY i.item_code`,
+        [organizationId, ranchId],
       ),
       rows(
         `SELECT ft.id,fc.name category,ft.transaction_type type,ft.amount,ft.currency,
         ft.transaction_date transactionDate,ft.description
         FROM financial_transactions ft JOIN financial_categories fc ON fc.id=ft.category_id
-        WHERE ft.organization_id=? ORDER BY ft.transaction_date DESC LIMIT 100`,
-        [organizationId],
+        WHERE ft.organization_id=? AND (ft.ranch_id=? OR ft.ranch_id IS NULL)
+        ORDER BY ft.transaction_date DESC LIMIT 100`,
+        [organizationId, ranchId],
       ),
       rows(
         `SELECT id,title,body,notification_type type,is_read isRead,created_at createdAt
@@ -144,9 +158,28 @@ export const ownerDashboardRepository = {
         WHERE s.organization_id=? AND s.status IN ('TRIAL','ACTIVE') GROUP BY s.id ORDER BY s.id DESC LIMIT 1`,
         [organizationId],
       ),
+      rows(
+        'SELECT id,name,recommended_dose recommendedDose,dose_unit doseUnit,application_route route FROM vaccines WHERE organization_id=? AND is_active=1 ORDER BY name',
+        [organizationId],
+      ),
+      rows(
+        'SELECT id,name,category_type type FROM financial_categories WHERE organization_id=? AND is_active=1 ORDER BY category_type,name',
+        [organizationId],
+      ),
+      rows(
+        `SELECT fr.id,fr.description,fr.image_data imageData,fr.created_at createdAt,CONCAT(u.first_name,' ',u.last_name) author FROM field_reports fr JOIN users u ON u.id=fr.submitted_by WHERE fr.ranch_id=? ORDER BY fr.created_at DESC LIMIT 100`,
+        [ranchId],
+      ),
+      rows(
+        `SELECT DISTINCT fp.id,fp.name,fp.description,fp.objective,fp.start_date startDate,fp.end_date endDate,fp.status
+         FROM feeding_plans fp JOIN feeding_assignments fa ON fa.feeding_plan_id=fp.id
+         WHERE fp.organization_id=? AND fa.ranch_id=? ORDER BY fp.id DESC`,
+        [organizationId, ranchId],
+      ),
     ]);
     return {
       context: current,
+      ranches,
       breeds,
       animals,
       zones,
@@ -158,6 +191,10 @@ export const ownerDashboardRepository = {
       finances,
       notifications,
       collaborators,
+      vaccines,
+      financialCategories,
+      fieldReports,
+      feedingPlans,
       subscription: subscription[0] ?? null,
     };
   },
@@ -181,6 +218,7 @@ export const ownerDashboardRepository = {
       zoneId?: number;
       estimatedValue?: number;
     }>,
+    selectedRanchId: number,
   ) {
     const connection = await databasePool.getConnection();
     try {
@@ -191,11 +229,11 @@ export const ownerDashboardRepository = {
          WHERE o.status='ACTIVE' AND (o.owner_user_id=? OR EXISTS (
            SELECT 1 FROM organization_users ou
            JOIN user_roles ur ON ur.organization_user_id=ou.id
-           JOIN roles ro ON ro.id=ur.role_id AND ro.name='Co-Propietario'
+           JOIN roles ro ON ro.id=ur.role_id AND ro.name IN ('Co-Propietario','Colaborador')
            JOIN user_ranches ux ON ux.organization_user_id=ou.id AND ux.ranch_id=r.id
            WHERE ou.organization_id=o.id AND ou.user_id=? AND ou.status='ACTIVE'
-         )) ORDER BY r.id LIMIT 1`,
-        [userId, userId],
+         )) AND r.id=? ORDER BY r.id LIMIT 1`,
+        [userId, userId, selectedRanchId],
       );
       if (!context[0]) throw new OwnerDataError('El usuario no tiene un rancho activo.');
       let created = 0;
