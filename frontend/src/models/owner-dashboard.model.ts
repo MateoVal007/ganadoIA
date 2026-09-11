@@ -2,6 +2,7 @@ export type OwnerSection =
   | 'dashboard'
   | 'ganado'
   | 'movimientos'
+  | 'zonas'
   | 'pesajes'
   | 'veterinaria'
   | 'alimentacion'
@@ -23,6 +24,7 @@ export const ownerNavigation: NavItem[] = [
   { id: 'dashboard', label: 'Dashboard', group: 'PRINCIPAL' },
   { id: 'ganado', label: 'Ganado', group: 'PRINCIPAL' },
   { id: 'movimientos', label: 'Movimientos', group: 'PRINCIPAL' },
+  { id: 'zonas', label: 'Zonas y corrales', group: 'PRINCIPAL' },
   { id: 'pesajes', label: 'Pesajes', group: 'PRINCIPAL' },
   { id: 'veterinaria', label: 'Veterinaria', group: 'OPERATIVO' },
   { id: 'alimentacion', label: 'Alimentación', group: 'OPERATIVO' },

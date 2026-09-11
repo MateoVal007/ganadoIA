@@ -42,4 +42,9 @@ export const ownerDashboardApi = {
       await apiClient.post<{ created: number }>('/owner/animals', { animals }, authenticated())
     ).data;
   },
+  async createZone(input: Record<string, unknown>) {
+    return (
+      await apiClient.post<{ id: number; message: string }>('/owner/zones', input, authenticated())
+    ).data;
+  },
 };

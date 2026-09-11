@@ -463,6 +463,33 @@ th {
   font-size: 22px;
   margin: 10px 0;
 }
+.zoneHeading {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+}
+.zoneHeading svg {
+  color: #176a42;
+}
+.zoneHeading div {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+}
+.zoneHeading span {
+  color: #746b63;
+  font-size: 0.82rem;
+}
+.fullField {
+  grid-column: 1 / -1;
+}
+.formGrid textarea {
+  padding: 0.75rem 0.85rem;
+  border: 1px solid #d7d0c8;
+  border-radius: 0.65rem;
+  resize: vertical;
+  font: inherit;
+}
 .track {
   height: 9px;
   background: #ece9e4;

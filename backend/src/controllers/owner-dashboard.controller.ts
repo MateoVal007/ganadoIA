@@ -15,6 +15,12 @@ const animalSchema = z.object({
   estimatedValue: z.number().nonnegative().optional(),
 });
 const animalsSchema = z.object({ animals: z.array(animalSchema).min(1).max(1000) });
+const zoneSchema = z.object({
+  name: z.string().trim().min(2).max(150),
+  zoneType: z.enum(['WATER', 'FEEDING', 'CORRAL', 'GRAZING', 'VETERINARY', 'ISOLATION', 'OTHER']),
+  capacity: z.number().int().positive().max(100000).optional(),
+  description: z.string().trim().max(1000).optional(),
+});
 
 const userId = (request: Parameters<RequestHandler>[0]) => {
   if (!request.auth?.sub) throw new AppError(401, 'Debes iniciar sesión.');
@@ -39,6 +45,18 @@ export const ownerDashboardController = {
       jsonView(
         response,
         await ownerDashboardRepository.createAnimals(userId(request), input.animals),
+        201,
+      );
+    } catch (error) {
+      if (error instanceof OwnerDataError) throw new AppError(409, error.message);
+      throw error;
+    }
+  }) satisfies RequestHandler,
+  createZone: (async (request, response) => {
+    try {
+      jsonView(
+        response,
+        await ownerDashboardRepository.createZone(userId(request), zoneSchema.parse(request.body)),
         201,
       );
     } catch (error) {

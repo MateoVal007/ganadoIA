@@ -21,6 +21,7 @@ import {
   LayoutDashboard,
   LoaderCircle,
   LogOut,
+  MapPin,
   Package,
   PawPrint,
   Scale,
@@ -47,6 +48,7 @@ const icons: Record<OwnerSection, LucideIcon> = {
   dashboard: LayoutDashboard,
   ganado: PawPrint,
   movimientos: Activity,
+  zonas: MapPin,
   pesajes: Scale,
   veterinaria: Stethoscope,
   alimentacion: Wheat,
@@ -62,6 +64,7 @@ const titles: Record<OwnerSection, [string, string]> = {
   dashboard: ['Dashboard', 'Resumen general de tu operación ganadera'],
   ganado: ['Gestión de Ganado', 'Animales registrados en el rancho activo'],
   movimientos: ['Movimientos y Ubicación', 'Historial de traslados entre zonas y ranchos'],
+  zonas: ['Zonas y corrales', 'Administra los espacios y capacidades del rancho'],
   pesajes: ['Control de Pesajes', 'Seguimiento de peso por animal'],
   veterinaria: ['Módulo Veterinario', 'Vacunas y tratamientos registrados'],
   alimentacion: ['Alimentación', 'Planes y registros de alimentación'],
@@ -596,6 +599,178 @@ function Ganado({
     </>
   );
 }
+const zoneTypes = [
+  ['GRAZING', 'Pastoreo'],
+  ['CORRAL', 'Corral'],
+  ['FEEDING', 'Alimentación'],
+  ['WATER', 'Agua'],
+  ['VETERINARY', 'Veterinaria'],
+  ['ISOLATION', 'Aislamiento'],
+  ['OTHER', 'Otra'],
+] as const;
+function Zonas({
+  data,
+  onChanged,
+  notify,
+}: {
+  data: OwnerData;
+  onChanged: () => void;
+  notify: (notice: Notice) => void;
+}) {
+  const [open, setOpen] = useState(false),
+    [saving, setSaving] = useState(false);
+  const submit = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    const form = new FormData(event.currentTarget);
+    setSaving(true);
+    try {
+      const result = await ownerDashboardApi.createZone({
+        name: text(form.get('name'), ''),
+        zoneType: text(form.get('zoneType')),
+        capacity: Number(form.get('capacity')) || undefined,
+        description: text(form.get('description'), '') || undefined,
+      });
+      notify({ kind: 'success', message: result.message });
+      setOpen(false);
+      onChanged();
+    } catch (error) {
+      const message = (error as { response?: { data?: { message?: string } } }).response?.data
+        ?.message;
+      notify({ kind: 'error', message: message ?? 'No se pudo registrar la zona.' });
+    } finally {
+      setSaving(false);
+    }
+  };
+  return (
+    <>
+      <div className={styles.actions}>
+        <button className={styles.primary} onClick={() => setOpen(true)}>
+          <MapPin size={17} />
+          Registrar zona o corral
+        </button>
+      </div>
+      <Metrics>
+        <Metric label="ZONAS ACTIVAS" value={String(data.zones.length)} Icon={MapPin} />
+        <Metric
+          label="CAPACIDAD TOTAL"
+          value={String(data.zones.reduce((sum, z) => sum + num(z.capacity), 0))}
+          Icon={Building2}
+        />
+        <Metric
+          label="ANIMALES ASIGNADOS"
+          value={String(data.zones.reduce((sum, z) => sum + num(z.occupancy), 0))}
+          Icon={PawPrint}
+        />
+      </Metrics>
+      <Card>
+        <div className={styles.zoneGrid}>
+          {data.zones.map((z) => {
+            const capacity = num(z.capacity),
+              occupancy = num(z.occupancy),
+              label = zoneTypes.find((item) => item[0] === z.zoneType)?.[1] ?? 'Otra';
+            return (
+              <div className={styles.zone} key={text(z.id)}>
+                <div className={styles.zoneHeading}>
+                  <MapPin />
+                  <div>
+                    <strong>{text(z.name)}</strong>
+                    <span>{label}</span>
+                  </div>
+                </div>
+                <b>
+                  {occupancy}/{capacity || 'Sin límite'}
+                </b>
+                {capacity > 0 && (
+                  <div className={styles.track}>
+                    <i style={{ width: `${Math.min(100, (occupancy / capacity) * 100)}%` }} />
+                  </div>
+                )}
+              </div>
+            );
+          })}
+        </div>
+        {!data.zones.length && <Empty label="Registra la primera zona o corral del rancho." />}
+      </Card>
+      {open && (
+        <div
+          className={styles.modalBackdrop}
+          onMouseDown={(e) => {
+            if (e.target === e.currentTarget) setOpen(false);
+          }}
+        >
+          <section
+            className={styles.modal}
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="zone-title"
+          >
+            <header>
+              <h2 id="zone-title">Registrar zona o corral</h2>
+              <button aria-label="Cerrar" onClick={() => setOpen(false)}>
+                <X />
+              </button>
+            </header>
+            <form onSubmit={submit}>
+              <div className={styles.formGrid}>
+                <label>
+                  Nombre *
+                  <input
+                    name="name"
+                    required
+                    minLength={2}
+                    maxLength={150}
+                    placeholder="Ej. Potrero Norte"
+                  />
+                </label>
+                <label>
+                  Tipo *
+                  <select name="zoneType" required>
+                    {zoneTypes.map(([value, label]) => (
+                      <option value={value} key={value}>
+                        {label}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <label>
+                  Capacidad de animales
+                  <input name="capacity" type="number" min="1" max="100000" placeholder="Ej. 80" />
+                </label>
+                <label className={styles.fullField}>
+                  Descripción
+                  <textarea
+                    name="description"
+                    maxLength={1000}
+                    rows={4}
+                    placeholder="Características o uso de esta zona"
+                  />
+                </label>
+              </div>
+              <footer>
+                <button type="button" onClick={() => setOpen(false)}>
+                  Cancelar
+                </button>
+                <button className={styles.primary} disabled={saving}>
+                  {saving ? (
+                    <>
+                      <LoaderCircle className={styles.spin} />
+                      Guardando…
+                    </>
+                  ) : (
+                    <>
+                      <Save size={17} />
+                      Guardar zona
+                    </>
+                  )}
+                </button>
+              </footer>
+            </form>
+          </section>
+        </div>
+      )}
+    </>
+  );
+}
 function Movimientos({ data }: { data: OwnerData }) {
   return (
     <>
@@ -975,6 +1150,7 @@ export function OwnerDashboardPage() {
     dashboard: <Dashboard data={data} />,
     ganado: <Ganado data={data} onChanged={load} notify={setToast} />,
     movimientos: <Movimientos data={data} />,
+    zonas: <Zonas data={data} onChanged={load} notify={setToast} />,
     pesajes: <Pesajes data={data} />,
     veterinaria: <Veterinaria data={data} />,
     alimentacion: <Alimentacion />,

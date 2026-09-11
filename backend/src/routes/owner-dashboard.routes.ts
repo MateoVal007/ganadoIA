@@ -16,3 +16,8 @@ ownerDashboardRouter.post(
   authenticate,
   asyncHandler(ownerDashboardController.createAnimals),
 );
+ownerDashboardRouter.post(
+  '/zones',
+  authenticate,
+  asyncHandler(ownerDashboardController.createZone),
+);

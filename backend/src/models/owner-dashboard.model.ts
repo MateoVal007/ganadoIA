@@ -240,4 +240,38 @@ export const ownerDashboardRepository = {
       connection.release();
     }
   },
+
+  async createZone(
+    userId: number,
+    input: {
+      name: string;
+      zoneType: 'WATER' | 'FEEDING' | 'CORRAL' | 'GRAZING' | 'VETERINARY' | 'ISOLATION' | 'OTHER';
+      capacity?: number;
+      description?: string;
+    },
+  ) {
+    const [context] = await databasePool.query<RowDataPacket[]>(
+      `SELECT r.id ranchId FROM organizations o JOIN ranches r ON r.organization_id=o.id AND r.status='ACTIVE'
+       WHERE o.owner_user_id=? AND o.status='ACTIVE' ORDER BY r.id LIMIT 1`,
+      [userId],
+    );
+    if (!context[0]) throw new OwnerDataError('El usuario no tiene un rancho activo.');
+    const [duplicate] = await databasePool.query<RowDataPacket[]>(
+      "SELECT id FROM zones WHERE ranch_id=? AND LOWER(name)=LOWER(?) AND status='ACTIVE' LIMIT 1",
+      [context[0].ranchId, input.name],
+    );
+    if (duplicate[0])
+      throw new OwnerDataError(`Ya existe una zona o corral llamado ${input.name}.`);
+    const [result] = await databasePool.execute<ResultSetHeader>(
+      "INSERT INTO zones (ranch_id,name,zone_type,capacity,description,status) VALUES (?,?,?,?,?,'ACTIVE')",
+      [
+        context[0].ranchId,
+        input.name,
+        input.zoneType,
+        input.capacity ?? null,
+        input.description ?? null,
+      ],
+    );
+    return { id: result.insertId, message: 'Zona registrada correctamente.' };
+  },
 };
