@@ -1280,6 +1280,8 @@ export function OwnerDashboardPage() {
       {toast && (
         <div
           className={`${styles.toast} ${toast.kind === 'error' ? styles.toastError : styles.toastSuccess}`}
+          role="alert"
+          aria-live="assertive"
         >
           {toast.kind === 'error' ? <XCircle /> : <CheckCircle2 />}
           {toast.message}
