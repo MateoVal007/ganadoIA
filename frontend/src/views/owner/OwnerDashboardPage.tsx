@@ -1068,12 +1068,8 @@ export function OwnerDashboardPage() {
               <LoaderCircle />
               Cargando datos del rancho…
             </div>
-          ) : data.context ? (
-            views[active]
           ) : (
-            <Card>
-              <Empty label="Este usuario aún no tiene una organización y rancho relacionados en la base de datos." />
-            </Card>
+            views[active]
           )}
         </main>
       </div>
