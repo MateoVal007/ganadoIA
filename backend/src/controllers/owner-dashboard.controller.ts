@@ -135,6 +135,10 @@ const feedingPlanSchema = z.object({
   endDate: z.string().date().optional(),
   description: z.string().trim().max(2000).optional(),
 });
+const planChangeSchema = z.object({
+  planCode: z.enum(['BASIC', 'STANDARD', 'PREMIUM', 'PLATINUM']),
+  billingPeriod: z.enum(['MONTHLY', 'ANNUAL']),
+});
 
 const userId = (request: Parameters<RequestHandler>[0]) => {
   if (!request.auth?.sub) throw new AppError(401, 'Debes iniciar sesión.');
@@ -155,6 +159,22 @@ export const ownerDashboardController = {
   markNotificationsRead: (async (request, response) => {
     await ownerDashboardRepository.markNotificationsRead(userId(request));
     jsonView(response, { message: 'Notificaciones marcadas como leídas.' });
+  }) satisfies RequestHandler,
+  changePlan: (async (request, response) => {
+    const input = planChangeSchema.parse(request.body);
+    try {
+      jsonView(
+        response,
+        await ownerDashboardRepository.changePlan(
+          userId(request),
+          input.planCode,
+          input.billingPeriod,
+        ),
+      );
+    } catch (error) {
+      if (error instanceof OwnerDataError) throw new AppError(409, error.message);
+      throw error;
+    }
   }) satisfies RequestHandler,
   createAnimals: (async (request, response) => {
     const input = animalsSchema.parse(request.body);

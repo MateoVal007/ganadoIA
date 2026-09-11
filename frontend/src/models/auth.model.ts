@@ -19,6 +19,7 @@ export interface AuthUser {
 }
 
 export function homeForRole(user: AuthUser) {
+  if (user.role === 'PLATFORM_ADMIN') return '/admin/dashboard';
   if (user.role !== 'RANCH_OWNER') return '/propietario/dashboard';
   return '/propietario/dashboard';
 }

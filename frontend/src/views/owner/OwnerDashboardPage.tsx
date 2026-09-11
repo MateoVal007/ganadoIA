@@ -24,6 +24,8 @@ import {
   MapPin,
   Package,
   PawPrint,
+  Pencil,
+  Plus,
   Scale,
   Search,
   Send,
@@ -173,6 +175,21 @@ function RoleAction({
   method?: 'post' | 'put';
   inline?: boolean;
 }) {
+  const ActionIcon = title.startsWith('Editar')
+    ? Pencil
+    : title.toLowerCase().includes('pesaje')
+      ? Scale
+      : title.toLowerCase().includes('vacun')
+        ? Syringe
+        : title.toLowerCase().includes('tratamiento')
+          ? HeartPulse
+          : title.toLowerCase().includes('animal')
+            ? PawPrint
+            : title.toLowerCase().includes('producto')
+              ? Package
+              : title.toLowerCase().includes('colaborador')
+                ? UserPlus
+                : Plus;
   const [open, setOpen] = useState(false),
     [saving, setSaving] = useState(false),
     [selections, setSelections] = useState<Record<string, string>>(() =>
@@ -222,7 +239,7 @@ function RoleAction({
     <>
       <div className={inline ? styles.inlineAction : styles.actions}>
         <button className={styles.primary} onClick={openForm}>
-          <UserPlus size={17} />
+          <ActionIcon size={17} />
           {title}
         </button>
       </div>
@@ -1036,27 +1053,6 @@ function Pesajes({ data, canWrite, onChanged, notify }: ModuleActionProps) {
     : 0;
   return (
     <>
-      {canWrite && (
-        <RoleAction
-          title="Registrar pesaje"
-          path="weights"
-          ranchId={num(data.context?.ranchId)}
-          notify={notify}
-          onChanged={onChanged}
-          fields={[
-            {
-              name: 'animalId',
-              label: 'Animal',
-              required: true,
-              searchable: true,
-              options: animalOptions(data),
-            },
-            { name: 'weight', label: 'Peso (kg)', type: 'number', step: '0.01', required: true },
-            { name: 'date', label: 'Fecha y hora', type: 'datetime-local', required: true },
-            { name: 'method', label: 'Método' },
-          ]}
-        />
-      )}
       <Metrics>
         <Metric label="PESAJES" value={String(data.weights.length)} Icon={Scale} />
         <Metric label="PESO PROMEDIO" value={`${avg.toFixed(1)} kg`} Icon={TrendingUp} />
@@ -1897,6 +1893,23 @@ function Colaboradores({
 }
 function Suscripcion({ data, plans }: { data: OwnerData; plans: Array<Record<string, unknown>> }) {
   const s = data.subscription;
+  const navigate = useNavigate();
+  const currentLimits = (
+    typeof s?.limits === 'string' ? JSON.parse(s.limits) : (s?.limits ?? {})
+  ) as Record<string, number>;
+  const collaboratorsUsed = Math.max(
+    0,
+    data.collaborators.filter((c) => text(c.role) !== 'Propietario').length,
+  );
+  const usages = [
+    ['Animales', data.animals.length, currentLimits.ANIMALS],
+    ['Colaboradores', collaboratorsUsed, currentLimits.MEMBERS],
+    ['Ranchos', data.ranches.length, currentLimits.RANCHES],
+  ] as Array<[string, number, number]>;
+  const choosePlan = (plan: Record<string, unknown>) => {
+    sessionStorage.setItem('changePlan', JSON.stringify(plan));
+    navigate('/cambiar-plan');
+  };
   return (
     <>
       {s ? (
@@ -1910,18 +1923,73 @@ function Suscripcion({ data, plans }: { data: OwnerData; plans: Array<Record<str
           <Empty label="No existe una suscripción activa para la organización." />
         </Card>
       )}
+      {s && (
+        <Card>
+          <h2>Uso de límites del plan</h2>
+          <div className={styles.subscriptionUsage}>
+            {usages.map(([label, used, limit]) => (
+              <div className={styles.progressRow} key={label}>
+                <div>
+                  <span>{label}</span>
+                  <strong>
+                    {used} / {limit < 0 ? 'Sin límite' : limit}
+                  </strong>
+                </div>
+                <div className={styles.track}>
+                  <i
+                    style={{
+                      width: `${limit < 0 ? Math.min(100, used ? 20 : 0) : limit ? Math.min(100, (used / limit) * 100) : 0}%`,
+                    }}
+                  />
+                </div>
+              </div>
+            ))}
+          </div>
+        </Card>
+      )}
       <h2>Planes disponibles</h2>
       <div className={styles.planGrid}>
-        {plans.map((p) => (
-          <Card key={text(p.id)}>
-            <CreditCard />
-            <h2>{text(p.name)}</h2>
-            <strong className={styles.metricValue}>
-              {money(p.price, text(p.currency, 'MXN'))}
-            </strong>
-            <p>{text(p.description)}</p>
-          </Card>
-        ))}
+        {plans.map((p) => {
+          const limits = (
+            typeof p.limits === 'string' ? JSON.parse(p.limits) : (p.limits ?? {})
+          ) as Record<string, number>;
+          const isCurrent = text(s?.planCode) === text(p.code).toUpperCase();
+          return (
+            <Card key={text(p.id)}>
+              <CreditCard />
+              <h2>{text(p.name)}</h2>
+              <strong className={styles.metricValue}>
+                {money(p.price, text(p.currency, 'MXN'))}
+              </strong>
+              <p>{text(p.description)}</p>
+              <ul className={styles.planFeatures}>
+                <li>
+                  {limits.MEMBERS < 0
+                    ? 'Colaboradores ilimitados'
+                    : `Hasta ${limits.MEMBERS} colaboradores`}
+                </li>
+                <li>
+                  {limits.RANCHES < 0 ? 'Ranchos ilimitados' : `Hasta ${limits.RANCHES} ranchos`}
+                </li>
+                <li>
+                  {limits.ANIMALS < 0 ? 'Animales ilimitados' : `Hasta ${limits.ANIMALS} animales`}
+                </li>
+                <li>
+                  {limits.AI_QUERIES < 0
+                    ? 'Chat IA ilimitado'
+                    : `${limits.AI_QUERIES} consultas IA al mes`}
+                </li>
+              </ul>
+              <button
+                className={isCurrent ? styles.currentPlan : styles.primary}
+                disabled={isCurrent}
+                onClick={() => choosePlan(p)}
+              >
+                {isCurrent ? 'Plan actual' : 'Cambiar a este plan'}
+              </button>
+            </Card>
+          );
+        })}
       </div>
     </>
   );

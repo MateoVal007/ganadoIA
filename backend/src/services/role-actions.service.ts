@@ -8,6 +8,37 @@ function mysqlDateTime(value: string) {
   return new Date(value).toISOString().slice(0, 19).replace('T', ' ');
 }
 
+async function notifyManagers(
+  organizationId: number,
+  actorId: number,
+  title: string,
+  body: string,
+  referenceType: string,
+  referenceId: number,
+) {
+  await databasePool.execute(
+    `INSERT INTO notifications (user_id,organization_id,title,body,notification_type,reference_type,reference_id)
+     SELECT recipients.userId,?,?,?,?,?,? FROM (
+       SELECT o.owner_user_id userId FROM organizations o WHERE o.id=?
+       UNION
+       SELECT ou.user_id FROM organization_users ou JOIN user_roles ur ON ur.organization_user_id=ou.id
+       JOIN roles ro ON ro.id=ur.role_id AND ro.name='Co-Propietario'
+       WHERE ou.organization_id=? AND ou.status='ACTIVE'
+     ) recipients WHERE recipients.userId<>?`,
+    [
+      organizationId,
+      title,
+      body,
+      'RANCH_ACTIVITY',
+      referenceType,
+      referenceId,
+      organizationId,
+      organizationId,
+      actorId,
+    ],
+  );
+}
+
 async function access(userId: number, ranchId: number, roles: RoleName[]) {
   const [rows] = await databasePool.query<RowDataPacket[]>(
     `SELECT o.id organizationId,r.id ranchId,
@@ -70,7 +101,7 @@ export const roleActionsService = {
       observations?: string;
     },
   ) {
-    await access(userId, input.ranchId, ['Veterinario']);
+    const context = await access(userId, input.ranchId, ['Veterinario']);
     const [result] = await databasePool.execute<ResultSetHeader>(
       `UPDATE animal_weights aw JOIN animals a ON a.id=aw.animal_id SET aw.weight_kg=?,aw.weighing_date=?,aw.method=?,aw.observations=? WHERE aw.id=? AND a.ranch_id=?`,
       [
@@ -83,6 +114,14 @@ export const roleActionsService = {
       ],
     );
     if (!result.affectedRows) throw new AppError(404, 'Pesaje no encontrado.');
+    await notifyManagers(
+      Number(context.organizationId),
+      userId,
+      'Pesaje actualizado',
+      `El veterinario actualizó el pesaje de un animal a ${input.weight} kg.`,
+      'ANIMAL_WEIGHT',
+      id,
+    );
     return { message: 'Pesaje actualizado correctamente.' };
   },
   async createVaccination(
@@ -126,6 +165,14 @@ export const roleActionsService = {
         input.observations ?? null,
       ],
     );
+    await notifyManagers(
+      Number(context.organizationId),
+      userId,
+      'Nueva vacunación registrada',
+      `El veterinario registró ${input.vaccineName} para un animal del rancho.`,
+      'VACCINATION',
+      result.insertId,
+    );
     return { id: result.insertId, message: 'Vacunación registrada correctamente.' };
   },
   async createTreatment(
@@ -141,7 +188,7 @@ export const roleActionsService = {
       observations?: string;
     },
   ) {
-    await access(userId, input.ranchId, ['Veterinario']);
+    const context = await access(userId, input.ranchId, ['Veterinario']);
     const [result] = await databasePool.execute<ResultSetHeader>(
       `INSERT INTO treatments (animal_id,name,description,start_date,expected_end_date,treatment_status,veterinarian_id,observations) SELECT id,?,?,?,?,?,?,? FROM animals WHERE id=? AND ranch_id=? AND deleted_at IS NULL`,
       [
@@ -158,6 +205,14 @@ export const roleActionsService = {
     );
     if (!result.affectedRows)
       throw new AppError(400, 'El animal no pertenece al rancho seleccionado.');
+    await notifyManagers(
+      Number(context.organizationId),
+      userId,
+      'Nuevo tratamiento registrado',
+      `El veterinario registró el tratamiento ${input.name}.`,
+      'TREATMENT',
+      result.insertId,
+    );
     return { id: result.insertId, message: 'Tratamiento registrado correctamente.' };
   },
   async createFinance(

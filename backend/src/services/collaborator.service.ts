@@ -32,6 +32,21 @@ export const collaboratorService = {
     const context = contexts[0];
     if (!context)
       throw new AppError(403, 'Solo el propietario del rancho puede invitar colaboradores.');
+    const [capacity] = await databasePool.query<RowDataPacket[]>(
+      `SELECT COALESCE(MAX(CASE WHEN pl.limit_code='MEMBERS' THEN pl.limit_value END),0) memberLimit,
+       COUNT(DISTINCT CASE WHEN ou.user_id<>? AND ou.status='ACTIVE' THEN ou.user_id END) membersUsed
+       FROM subscriptions s JOIN plan_limits pl ON pl.plan_id=s.plan_id
+       LEFT JOIN organization_users ou ON ou.organization_id=s.organization_id
+       WHERE s.organization_id=? AND s.status IN ('TRIAL','ACTIVE')`,
+      [inviterId, context.organizationId],
+    );
+    const memberLimit = Number(capacity[0]?.memberLimit ?? 0);
+    const membersUsed = Number(capacity[0]?.membersUsed ?? 0);
+    if (memberLimit >= 0 && membersUsed >= memberLimit)
+      throw new AppError(
+        409,
+        `Alcanzaste el límite de ${memberLimit} colaboradores de tu plan. Cambia de plan para invitar más personas.`,
+      );
     const roleName = roleNames[input.role];
     const [roles] = await databasePool.query<RowDataPacket[]>(
       'SELECT id,name FROM roles WHERE name=? AND is_active=1 LIMIT 1',

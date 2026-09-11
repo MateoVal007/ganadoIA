@@ -210,6 +210,55 @@ export const ownerDashboardRepository = {
     );
   },
 
+  async changePlan(userId: number, planCode: string, billingPeriod: 'MONTHLY' | 'ANNUAL') {
+    const connection = await databasePool.getConnection();
+    try {
+      await connection.beginTransaction();
+      const [organizations] = await connection.query<RowDataPacket[]>(
+        "SELECT id FROM organizations WHERE owner_user_id=? AND status='ACTIVE' LIMIT 1",
+        [userId],
+      );
+      const organizationId = Number(organizations[0]?.id);
+      if (!organizationId) throw new OwnerDataError('Solo el propietario puede cambiar el plan.');
+      const [plans] = await connection.query<RowDataPacket[]>(
+        "SELECT id,monthly_price monthlyPrice,annual_price annualPrice,currency FROM plans WHERE code=? AND status='ACTIVE' LIMIT 1",
+        [planCode],
+      );
+      const plan = plans[0];
+      if (!plan) throw new OwnerDataError('El plan seleccionado no está disponible.');
+      await connection.execute(
+        "UPDATE subscriptions SET status='CANCELLED',cancelled_at=NOW() WHERE organization_id=? AND status IN ('TRIAL','ACTIVE','PAYMENT_PENDING')",
+        [organizationId],
+      );
+      const amount = Number(billingPeriod === 'ANNUAL' ? plan.annualPrice : plan.monthlyPrice);
+      const interval = billingPeriod === 'ANNUAL' ? 'YEAR' : 'MONTH';
+      const [subscription] = await connection.execute<ResultSetHeader>(
+        `INSERT INTO subscriptions (organization_id,plan_id,billing_period,start_date,end_date,next_billing_date,agreed_price,currency,auto_renew,status)
+         VALUES (?,?,?,NOW(),DATE_ADD(NOW(),INTERVAL 1 ${interval}),DATE_ADD(NOW(),INTERVAL 1 ${interval}),?,?,1,'ACTIVE')`,
+        [organizationId, plan.id, billingPeriod, amount, plan.currency],
+      );
+      await connection.execute(
+        `INSERT INTO payments (subscription_id,organization_id,provider,external_transaction_id,amount,currency,payment_date,status,is_simulation,registered_by)
+         VALUES (?,?,'PAYPAL_SIMULATION',?,?,?,NOW(),'APPROVED',1,?)`,
+        [
+          subscription.insertId,
+          organizationId,
+          `SIM-${Date.now()}-${organizationId}`,
+          amount,
+          plan.currency,
+          userId,
+        ],
+      );
+      await connection.commit();
+      return { message: 'Plan cambiado correctamente mediante pago simulado.' };
+    } catch (error) {
+      await connection.rollback();
+      throw error;
+    } finally {
+      connection.release();
+    }
+  },
+
   async createAnimals(
     userId: number,
     animals: Array<{

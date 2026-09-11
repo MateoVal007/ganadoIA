@@ -12,9 +12,9 @@ ownerDashboardRouter.post(
   asyncHandler(ownerDashboardController.markNotificationsRead),
 );
 ownerDashboardRouter.post(
-  '/weights',
+  '/subscription/change',
   authenticate,
-  asyncHandler(ownerDashboardController.createWeight),
+  asyncHandler(ownerDashboardController.changePlan),
 );
 ownerDashboardRouter.put(
   '/weights/:id',

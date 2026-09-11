@@ -48,6 +48,15 @@ export const ownerDashboardApi = {
       )
     ).data;
   },
+  async changePlan(planCode: string, billingPeriod: 'MONTHLY' | 'ANNUAL') {
+    return (
+      await apiClient.post<{ message: string }>(
+        '/owner/subscription/change',
+        { planCode, billingPeriod },
+        authenticated(),
+      )
+    ).data;
+  },
   async createAnimals(animals: Array<Record<string, unknown>>, ranchId: number) {
     return (
       await apiClient.post<{ created: number }>(

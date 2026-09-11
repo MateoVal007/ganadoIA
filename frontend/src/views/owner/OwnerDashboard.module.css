@@ -782,6 +782,22 @@ th {
 .planGrid button {
   width: 100%;
 }
+.planFeatures {
+  min-height: 8.5rem;
+  padding-left: 1.25rem;
+  color: #5f574f;
+  line-height: 1.75;
+}
+.currentPlan {
+  background: #e8eeea !important;
+  color: #5d6861 !important;
+  cursor: default !important;
+}
+.subscriptionUsage {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0 1.5rem;
+}
 @media (max-width: 1000px) {
   .sidebar {
     width: 225px;
@@ -884,7 +900,8 @@ th {
   .metrics,
   .planGrid,
   .reportGrid,
-  .zoneGrid {
+  .zoneGrid,
+  .subscriptionUsage {
     grid-template-columns: 1fr;
   }
   .filters {

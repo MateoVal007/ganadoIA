@@ -42,6 +42,7 @@ export const authRepository = {
   async findGlobalRole(userId: number) {
     const [rows] = await databasePool.query<RowDataPacket[]>(
       `SELECT CASE
+        WHEN EXISTS (SELECT 1 FROM platform_admins pa WHERE pa.user_id=? AND pa.is_active=1) THEN 'PLATFORM_ADMIN'
         WHEN EXISTS (SELECT 1 FROM organizations o WHERE o.owner_user_id=? AND o.status='ACTIVE') THEN 'RANCH_OWNER'
         ELSE COALESCE((
           SELECT CASE r.name
@@ -58,7 +59,7 @@ export const authRepository = {
           ORDER BY FIELD(r.name,'Co-Propietario','Veterinario','Socio','Colaborador')
           LIMIT 1
         ), 'FIELD_COLLABORATOR') END role`,
-      [userId, userId],
+      [userId, userId, userId],
     );
     return String(rows[0]?.role ?? 'FIELD_COLLABORATOR');
   },
