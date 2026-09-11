@@ -381,12 +381,6 @@ function Dashboard({
           </div>
         </Card>
       )}
-      <div className={styles.trial}>
-        <CheckCircle2 />
-        <span>
-          <strong>Datos en vivo:</strong> este panel se alimenta directamente desde MySQL.
-        </span>
-      </div>
       <Metrics>
         <Metric label="TOTAL ANIMALES" value={String(data.animals.length)} Icon={PawPrint} />
         <Metric label="EN TRATAMIENTO" value={String(active)} Icon={HeartPulse} />
@@ -1123,10 +1117,26 @@ function Pesajes({ data, canWrite, onChanged, notify }: ModuleActionProps) {
 }
 function Veterinaria({ data, canWrite, onChanged, notify }: ModuleActionProps) {
   const [mode, setMode] = useState<'vaccine' | 'treatment'>('vaccine');
+  const treatmentTypes = [
+    'Antibiótico',
+    'Antiinflamatorio y analgésico',
+    'Antiparasitario interno',
+    'Antiparasitario externo',
+    'Curación de heridas',
+    'Fluidoterapia',
+    'Suplementación vitamínica y mineral',
+    'Tratamiento hormonal o reproductivo',
+    'Tratamiento de mastitis',
+    'Tratamiento respiratorio',
+    'Tratamiento podal',
+    'Tratamiento posoperatorio',
+    'Tratamiento de soporte',
+    'Otro tratamiento veterinario',
+  ];
   return (
     <>
-      {canWrite && (
-        <div className={styles.actions}>
+      <div className={styles.moduleToolbar}>
+        <div className={styles.segmentedControl} aria-label="Tipo de registro">
           <button
             className={mode === 'vaccine' ? styles.selectedAction : ''}
             onClick={() => setMode('vaccine')}
@@ -1139,7 +1149,9 @@ function Veterinaria({ data, canWrite, onChanged, notify }: ModuleActionProps) {
           >
             Tratamientos
           </button>
-          {mode === 'vaccine' ? (
+        </div>
+        {canWrite &&
+          (mode === 'vaccine' ? (
             <RoleAction
               inline
               title="Registrar vacunación"
@@ -1202,7 +1214,12 @@ function Veterinaria({ data, canWrite, onChanged, notify }: ModuleActionProps) {
                   searchable: true,
                   options: animalOptions(data),
                 },
-                { name: 'name', label: 'Tratamiento', required: true },
+                {
+                  name: 'name',
+                  label: 'Tipo de tratamiento',
+                  required: true,
+                  options: treatmentTypes.map((name) => ({ value: name, label: name })),
+                },
                 { name: 'startDate', label: 'Fecha inicial', type: 'date', required: true },
                 { name: 'endDate', label: 'Fecha final', type: 'date' },
                 {
@@ -1219,38 +1236,41 @@ function Veterinaria({ data, canWrite, onChanged, notify }: ModuleActionProps) {
                 { name: 'description', label: 'Descripción' },
               ]}
             />
-          )}
-        </div>
-      )}
+          ))}
+      </div>
       <Metrics>
         <Metric label="TRATAMIENTOS" value={String(data.treatments.length)} Icon={HeartPulse} />
         <Metric label="VACUNACIONES" value={String(data.vaccinations.length)} Icon={Syringe} />
       </Metrics>
-      <div className={styles.twoColumns}>
-        <Card>
+      {mode === 'treatment' ? (
+        <Card className={styles.tableCard}>
           <h2>Tratamientos</h2>
           <Table
-            headers={['ANIMAL', 'TRATAMIENTO', 'INICIO', 'ESTADO']}
+            headers={['ANIMAL', 'TRATAMIENTO', 'INICIO', 'FIN PREVISTO', 'ESTADO']}
             rows={data.treatments.map((t) => [
               text(t.code),
               text(t.name),
               date(t.startDate),
+              date(t.expectedEndDate),
               <Status>{text(t.status)}</Status>,
             ])}
           />
         </Card>
-        <Card>
+      ) : (
+        <Card className={styles.tableCard}>
           <h2>Vacunas</h2>
           <Table
-            headers={['ANIMAL', 'VACUNA', 'PRÓXIMA DOSIS']}
+            headers={['ANIMAL', 'VACUNA', 'APLICACIÓN', 'DOSIS', 'PRÓXIMA DOSIS']}
             rows={data.vaccinations.map((v) => [
               text(v.code),
               text(v.vaccine),
+              date(v.applicationDate),
+              `${text(v.dose)} ${text(v.doseUnit, 'mL')}`,
               date(v.nextDoseDate),
             ])}
           />
         </Card>
-      </div>
+      )}
     </>
   );
 }
@@ -1424,41 +1444,173 @@ function Finanzas({ data, canWrite, onChanged, notify }: ModuleActionProps) {
     </>
   );
 }
-const reportNames = [
-  'Inventario de animales',
-  'Control de peso',
-  'Movimientos',
-  'Vacunación',
-  'Tratamientos',
-  'Alimentación',
-  'Finanzas',
-  'Inventario',
-];
+type ReportSection = {
+  title: string;
+  headers: string[];
+  rows: string[][];
+};
+const safeHtml = (value: unknown) =>
+  text(value, '')
+    .replaceAll('&', '&amp;')
+    .replaceAll('<', '&lt;')
+    .replaceAll('>', '&gt;')
+    .replaceAll('"', '&quot;')
+    .replaceAll("'", '&#039;');
+function printReport(title: string, ranch: string, sections: ReportSection[]) {
+  const popup = window.open('', '_blank');
+  if (!popup) return;
+  popup.opener = null;
+  const content = sections
+    .map(
+      (
+        section,
+      ) => `<section><h2>${safeHtml(section.title)}</h2><p class="count">${section.rows.length} registro(s)</p>
+      <div class="table"><table><thead><tr>${section.headers.map((h) => `<th>${safeHtml(h)}</th>`).join('')}</tr></thead>
+      <tbody>${section.rows.length ? section.rows.map((row) => `<tr>${row.map((cell) => `<td>${safeHtml(cell)}</td>`).join('')}</tr>`).join('') : `<tr><td colspan="${section.headers.length}">Sin registros disponibles</td></tr>`}</tbody></table></div></section>`,
+    )
+    .join('');
+  popup.document
+    .write(`<!doctype html><html lang="es"><head><meta charset="utf-8"><title>${safeHtml(title)}</title><style>
+    @page{size:A4 landscape;margin:12mm}*{box-sizing:border-box}body{font:12px Arial,sans-serif;color:#17352c;margin:0}header{border-bottom:3px solid #14683f;margin-bottom:22px;padding-bottom:14px}h1{margin:0 0 7px;font-size:25px}h2{margin:22px 0 3px;font-size:17px;color:#14683f}.meta,.count{color:#6a625b}.table{overflow:hidden;border:1px solid #ddd6cd;border-radius:8px}table{border-collapse:collapse;width:100%;table-layout:auto}th,td{padding:8px;border-bottom:1px solid #e5ded6;text-align:left;vertical-align:top;overflow-wrap:anywhere}th{background:#f3f6f4;font-size:10px;text-transform:uppercase}section{break-inside:avoid;margin-bottom:20px}@media print{button{display:none}}
+  </style></head><body><header><h1>${safeHtml(title)}</h1><div class="meta">${safeHtml(ranch)} · Generado ${safeHtml(new Date().toLocaleString('es-BO'))}</div></header>${content}<script>window.onload=()=>setTimeout(()=>window.print(),150)</script></body></html>`);
+  popup.document.close();
+}
 function Reportes({ data }: { data: OwnerData }) {
-  const counts = [
-    data.animals.length,
-    data.weights.length,
-    data.movements.length,
-    data.vaccinations.length,
-    data.treatments.length,
-    0,
-    data.finances.length,
-    data.inventory.length,
+  const sections: ReportSection[] = [
+    {
+      title: 'Ganado',
+      headers: ['Código', 'Nombre', 'Sexo', 'Raza', 'Peso', 'Zona', 'Estado'],
+      rows: data.animals.map((a) => [
+        text(a.code),
+        text(a.name),
+        text(a.sex),
+        text(a.breed),
+        `${text(a.weight)} kg`,
+        text(a.zone),
+        text(a.healthStatus),
+      ]),
+    },
+    {
+      title: 'Zonas y corrales',
+      headers: ['Zona', 'Tipo', 'Capacidad', 'Ocupación'],
+      rows: data.zones.map((z) => [
+        text(z.name),
+        text(z.zoneType),
+        text(z.capacity),
+        text(z.occupancy),
+      ]),
+    },
+    {
+      title: 'Movimientos',
+      headers: ['Animal', 'Origen', 'Destino', 'Fecha', 'Motivo'],
+      rows: data.movements.map((m) => [
+        text(m.code),
+        text(m.origin),
+        text(m.destination),
+        date(m.movementDate),
+        text(m.reason),
+      ]),
+    },
+    {
+      title: 'Pesajes',
+      headers: ['Animal', 'Fecha', 'Peso', 'Método', 'Responsable'],
+      rows: data.weights.map((w) => [
+        text(w.code),
+        date(w.weighingDate),
+        `${text(w.weight)} kg`,
+        text(w.method),
+        text(w.responsible),
+      ]),
+    },
+    {
+      title: 'Vacunaciones',
+      headers: ['Animal', 'Vacuna', 'Aplicación', 'Dosis', 'Próxima dosis'],
+      rows: data.vaccinations.map((v) => [
+        text(v.code),
+        text(v.vaccine),
+        date(v.applicationDate),
+        `${text(v.dose)} ${text(v.doseUnit, 'mL')}`,
+        date(v.nextDoseDate),
+      ]),
+    },
+    {
+      title: 'Tratamientos',
+      headers: ['Animal', 'Tratamiento', 'Inicio', 'Fin previsto', 'Estado'],
+      rows: data.treatments.map((t) => [
+        text(t.code),
+        text(t.name),
+        date(t.startDate),
+        date(t.expectedEndDate),
+        text(t.status),
+      ]),
+    },
+    {
+      title: 'Alimentación',
+      headers: ['Plan', 'Objetivo', 'Inicio', 'Fin', 'Estado'],
+      rows: data.feedingPlans.map((p) => [
+        text(p.name),
+        text(p.objective),
+        date(p.startDate),
+        date(p.endDate),
+        text(p.status),
+      ]),
+    },
+    {
+      title: 'Inventario',
+      headers: ['Código', 'Producto', 'Categoría', 'Cantidad', 'Mínimo', 'Costo'],
+      rows: data.inventory.map((i) => [
+        text(i.code),
+        text(i.name),
+        text(i.category),
+        `${text(i.quantity)} ${text(i.unit, '')}`,
+        text(i.minimumStock),
+        money(i.unitCost),
+      ]),
+    },
+    {
+      title: 'Finanzas',
+      headers: ['Fecha', 'Tipo', 'Categoría', 'Monto', 'Descripción'],
+      rows: data.finances.map((f) => [
+        date(f.transactionDate),
+        text(f.type),
+        text(f.category),
+        money(f.amount, text(f.currency, 'BOB')),
+        text(f.description),
+      ]),
+    },
+    {
+      title: 'Reportes de campo',
+      headers: ['Fecha', 'Responsable', 'Descripción'],
+      rows: data.fieldReports.map((r) => [date(r.createdAt), text(r.author), text(r.description)]),
+    },
   ];
+  const ranch = text(data.context?.ranchName, 'Rancho');
   return (
-    <div className={styles.reportGrid}>
-      {reportNames.map((name, i) => (
-        <Card key={name}>
-          <ClipboardList />
-          <h2>{name}</h2>
-          <p>{counts[i]} registro(s) disponibles</p>
-          <button>
-            <Download size={17} />
-            Exportar
-          </button>
-        </Card>
-      ))}
-    </div>
+    <>
+      <div className={styles.reportHeader}>
+        <p>Genera un informe por módulo o reúne toda la información del rancho.</p>
+        <button
+          className={styles.primary}
+          onClick={() => printReport('Reporte general del rancho', ranch, sections)}
+        >
+          <FileDown size={18} />
+          Reporte general PDF
+        </button>
+      </div>
+      <div className={styles.reportGrid}>
+        {sections.map((section) => (
+          <Card key={section.title}>
+            <ClipboardList />
+            <h2>{section.title}</h2>
+            <p>{section.rows.length} registro(s) disponibles</p>
+            <button onClick={() => printReport(`Reporte de ${section.title}`, ranch, [section])}>
+              <FileDown size={17} />
+              Generar PDF
+            </button>
+          </Card>
+        ))}
+      </div>
+    </>
   );
 }
 function Chat({ data }: { data: OwnerData }) {
