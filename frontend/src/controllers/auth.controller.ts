@@ -57,6 +57,15 @@ export const authApi = {
       )
     ).data;
   },
+  async completeOnboarding() {
+    return (
+      await apiClient.post<{ message: string; onboardingCompleted: boolean }>(
+        '/auth/onboarding/complete',
+        undefined,
+        authenticated(),
+      )
+    ).data;
+  },
 };
 
 function authenticated() {

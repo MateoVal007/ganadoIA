@@ -22,6 +22,8 @@ const publicUser = (user: UserRecord) => ({
   country: user.country,
   emailVerified: Boolean(user.email_verified_at),
   mustChangePassword: Boolean(user.must_change_password),
+  onboardingCompleted: Boolean(user.onboarding_completed),
+  role: 'RANCH_OWNER' as const,
   status: user.status,
 });
 
@@ -210,5 +212,12 @@ export const authService = {
     );
     await authRepository.consumeCode(record.id);
     return { message: 'Identidad verificada.', identityVerified: true };
+  },
+
+  async completeOnboarding(userId: number) {
+    const user = await authRepository.findUserById(userId);
+    if (!user) throw new AppError(404, 'Usuario no encontrado.');
+    await authRepository.completeOnboarding(userId);
+    return { message: 'Configuración inicial completada.', onboardingCompleted: true };
   },
 };

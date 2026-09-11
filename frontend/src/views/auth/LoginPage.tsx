@@ -22,6 +22,8 @@ export function LoginPage() {
       sessionStorage.setItem('authUser', JSON.stringify(result.user));
       if (result.user.mustChangePassword || !result.user.emailVerified) {
         navigate('/primer-acceso');
+      } else if (!result.user.onboardingCompleted) {
+        navigate('/configuracion-inicial');
       } else {
         window.location.assign('/dashboard.html');
       }

@@ -21,16 +21,29 @@ const personName = (field: string) =>
     .max(100)
     .regex(/^[\p{L}][\p{L}\s'-]*$/u, `${field} contiene caracteres no permitidos.`);
 
-export const registerSchema = z.object({
-  firstName: personName('El nombre'),
-  lastName: personName('El apellido'),
-  email,
-  phone: z
-    .string()
-    .trim()
-    .regex(/^[+]?\d[\d\s-]{5,18}\d$/, 'Ingresa un teléfono válido.'),
-  country: z.string().trim().min(2, 'Ingresa el país.').max(100),
-});
+export const registerSchema = z
+  .object({
+    firstName: personName('El nombre'),
+    lastName: personName('El apellido'),
+    email,
+    phone: z
+      .string()
+      .trim()
+      .regex(/^[+]?\d[\d\s-]{5,18}\d$/, 'Ingresa un teléfono válido.'),
+    country: z.enum(['Bolivia', 'Argentina', 'México'], {
+      message: 'El país debe ser Bolivia, Argentina o México.',
+    }),
+  })
+  .superRefine((input, context) => {
+    const prefix = { Bolivia: '+591', Argentina: '+54', México: '+52' }[input.country];
+    if (!input.phone.startsWith(prefix)) {
+      context.addIssue({
+        code: 'custom',
+        path: ['phone'],
+        message: `El teléfono debe usar el código ${prefix}.`,
+      });
+    }
+  });
 
 export const loginSchema = z.object({ email, password: z.string().min(1).max(72) });
 export const emailSchema = z.object({ email });

@@ -55,7 +55,7 @@ export function FirstAccessPage() {
       await authApi.changePassword(currentPassword, newPassword);
       const next = { ...user!, mustChangePassword: false };
       saveUser(next);
-      window.location.replace('/dashboard.html');
+      window.location.replace('/configuracion-inicial');
     } catch (caught) {
       setError(getFormError(caught));
     }

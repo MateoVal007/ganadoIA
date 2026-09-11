@@ -138,4 +138,10 @@ export const authRepository = {
       [passwordHash, userId],
     );
   },
+
+  async completeOnboarding(userId: number) {
+    await databasePool.execute('UPDATE users SET onboarding_completed = TRUE WHERE id = ?', [
+      userId,
+    ]);
+  },
 };

@@ -3,8 +3,18 @@ export interface AuthUser {
   firstName: string;
   lastName: string;
   email: string;
+  phone?: string | null;
+  country?: string | null;
   emailVerified: boolean;
   mustChangePassword: boolean;
+  onboardingCompleted: boolean;
+  role:
+    | 'PLATFORM_ADMIN'
+    | 'RANCH_OWNER'
+    | 'CO_OWNER'
+    | 'VETERINARIAN'
+    | 'FIELD_COLLABORATOR'
+    | 'PARTNER';
   status: 'ACTIVE' | 'INACTIVE' | 'SUSPENDED';
 }
 

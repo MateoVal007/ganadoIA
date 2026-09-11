@@ -4,14 +4,22 @@ import { FirstAccessPage } from './views/auth/FirstAccessPage';
 import { RecoveryPage } from './views/auth/RecoveryPage';
 import { RegisterPage } from './views/auth/RegisterPage';
 import { SecurityPage } from './views/auth/SecurityPage';
+import { PaymentPage } from './views/commerce/PaymentPage';
+import { PaymentSuccessPage } from './views/commerce/PaymentSuccessPage';
+import { PlansPage } from './views/commerce/PlansPage';
+import { OnboardingPage } from './views/onboarding/OnboardingPage';
 
 function App() {
   return (
     <Routes>
-      <Route path="/" element={<Navigate to="/login" replace />} />
+      <Route path="/" element={<Navigate to="/planes" replace />} />
+      <Route path="/planes" element={<PlansPage />} />
       <Route path="/login" element={<LoginPage />} />
       <Route path="/primer-acceso" element={<FirstAccessPage />} />
       <Route path="/registro" element={<RegisterPage />} />
+      <Route path="/pago" element={<PaymentPage />} />
+      <Route path="/pago-completado" element={<PaymentSuccessPage />} />
+      <Route path="/configuracion-inicial" element={<OnboardingPage />} />
       <Route path="/recuperar-contrasena" element={<RecoveryPage />} />
       <Route path="/security" element={<SecurityPage />} />
       <Route path="*" element={<Navigate to="/login" replace />} />
