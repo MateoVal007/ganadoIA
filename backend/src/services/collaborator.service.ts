@@ -1,0 +1,132 @@
+import bcrypt from 'bcrypt';
+import crypto from 'node:crypto';
+import { databasePool } from '../config/database.js';
+import { env } from '../config/env.js';
+import { AppError } from '../middleware/error-handler.js';
+import { authRepository } from '../models/auth.model.js';
+import type { RowDataPacket } from 'mysql2';
+import {
+  assertMailConfigured,
+  deliverRanchInvitation,
+  deliverWelcomeCredentials,
+} from './code-delivery.service.js';
+
+const roleNames = {
+  CO_OWNER: 'Co-Propietario',
+  VETERINARIAN: 'Veterinario',
+  FIELD_COLLABORATOR: 'Colaborador',
+  PARTNER: 'Socio',
+} as const;
+const temporaryPassword = () => `Ganado-${crypto.randomBytes(4).toString('hex')}!Aa1`;
+const verificationCode = () => crypto.randomInt(100000, 1000000).toString();
+
+export const collaboratorService = {
+  async invite(inviterId: number, input: { email: string; role: keyof typeof roleNames }) {
+    assertMailConfigured();
+    const [contexts] = await databasePool.query<RowDataPacket[]>(
+      `SELECT o.id organizationId,o.country,r.id ranchId,r.name ranchName
+       FROM organizations o JOIN ranches r ON r.organization_id=o.id AND r.status='ACTIVE'
+       WHERE o.owner_user_id=? AND o.status='ACTIVE' ORDER BY r.id LIMIT 1`,
+      [inviterId],
+    );
+    const context = contexts[0];
+    if (!context)
+      throw new AppError(403, 'Solo el propietario del rancho puede invitar colaboradores.');
+    const roleName = roleNames[input.role];
+    const [roles] = await databasePool.query<RowDataPacket[]>(
+      'SELECT id,name FROM roles WHERE name=? AND is_active=1 LIMIT 1',
+      [roleName],
+    );
+    const role = roles[0];
+    if (!role) throw new AppError(400, 'El rol seleccionado no está disponible.');
+    let user = await authRepository.findUserByEmail(input.email);
+    let created = false;
+    let password = '';
+    let code = '';
+    if (user?.id === inviterId) throw new AppError(409, 'El propietario ya pertenece al rancho.');
+    if (user) {
+      const [globalRoles] = await databasePool.query<RowDataPacket[]>(
+        `SELECT DISTINCT ro.name FROM organization_users ou
+        JOIN user_roles ur ON ur.organization_user_id=ou.id JOIN roles ro ON ro.id=ur.role_id WHERE ou.user_id=? LIMIT 1`,
+        [user.id],
+      );
+      const globalRole = globalRoles[0]?.name;
+      if (globalRole && globalRole !== roleName)
+        throw new AppError(
+          409,
+          `Este correo está vinculado a una cuenta de ${globalRole}. Debes asignarle ese mismo rol.`,
+        );
+    } else {
+      password = temporaryPassword();
+      code = verificationCode();
+      const local =
+        (input.email.split('@')[0] ?? '').replace(/[^a-zA-Z0-9]/g, ' ').trim() || 'Usuario';
+      const userId = await authRepository.createUser({
+        firstName: local.slice(0, 100),
+        lastName: 'Invitado',
+        email: input.email,
+        country: String(context.country),
+        passwordHash: await bcrypt.hash(password, 12),
+        mustChangePassword: true,
+      });
+      await databasePool.execute('UPDATE users SET onboarding_completed=TRUE WHERE id=?', [userId]);
+      await authRepository.createCode(
+        userId,
+        'EMAIL_VERIFICATION',
+        await bcrypt.hash(code, 12),
+        new Date(Date.now() + env.AUTH_CODE_TTL_MINUTES * 60000),
+      );
+      user = await authRepository.findUserById(userId);
+      created = true;
+    }
+    if (!user) throw new AppError(500, 'No se pudo preparar la cuenta invitada.');
+    const [existingMembership] = await databasePool.query<RowDataPacket[]>(
+      "SELECT id FROM organization_users WHERE organization_id=? AND user_id=? AND status='ACTIVE' LIMIT 1",
+      [context.organizationId, user.id],
+    );
+    if (existingMembership[0])
+      throw new AppError(409, 'Esta persona ya pertenece a tu organización.');
+    const connection = await databasePool.getConnection();
+    try {
+      await connection.beginTransaction();
+      await connection.execute(
+        `INSERT INTO organization_users (organization_id,user_id,status,start_date) VALUES (?,?,'ACTIVE',CURRENT_DATE)
+        ON DUPLICATE KEY UPDATE status='ACTIVE',end_date=NULL`,
+        [context.organizationId, user.id],
+      );
+      const [memberships] = await connection.query<RowDataPacket[]>(
+        'SELECT id FROM organization_users WHERE organization_id=? AND user_id=? LIMIT 1',
+        [context.organizationId, user.id],
+      );
+      const membership = memberships[0];
+      if (!membership) throw new Error('No se pudo crear la membresía del colaborador.');
+      await connection.execute(
+        'INSERT IGNORE INTO user_roles (organization_user_id,role_id) VALUES (?,?)',
+        [membership.id, role.id],
+      );
+      await connection.execute(
+        'INSERT IGNORE INTO user_ranches (organization_user_id,ranch_id) VALUES (?,?)',
+        [membership.id, context.ranchId],
+      );
+      await connection.execute(
+        `INSERT INTO invitations (organization_id,ranch_id,invited_by,requested_role_id,email,token_hash,status,expires_at)
+        VALUES (?,?,?,?,?,SHA2(UUID(),256),'PENDING',DATE_ADD(NOW(),INTERVAL 7 DAY))`,
+        [context.organizationId, context.ranchId, inviterId, role.id, input.email],
+      );
+      await connection.commit();
+    } catch (error) {
+      await connection.rollback();
+      throw error;
+    } finally {
+      connection.release();
+    }
+    if (created) await deliverWelcomeCredentials(input.email, password, code);
+    else await deliverRanchInvitation(input.email, String(context.ranchName), roleName);
+    return {
+      message: created
+        ? 'Cuenta creada e invitación enviada con credenciales temporales.'
+        : 'Invitación enviada a la cuenta existente.',
+      role: roleName,
+    };
+  },
+};

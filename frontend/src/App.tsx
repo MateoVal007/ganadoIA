@@ -10,15 +10,12 @@ import { PlansPage } from './views/commerce/PlansPage';
 import { OnboardingPage } from './views/onboarding/OnboardingPage';
 import { OwnerDashboardPage } from './views/owner/OwnerDashboardPage';
 import { persistentSession } from './models/session.model';
+import { homeForRole } from './models/auth.model';
 
 function LandingRedirect() {
+  const user = persistentSession.user();
   return (
-    <Navigate
-      to={
-        persistentSession.token() && persistentSession.user() ? '/propietario/dashboard' : '/planes'
-      }
-      replace
-    />
+    <Navigate to={persistentSession.token() && user ? homeForRole(user) : '/planes'} replace />
   );
 }
 

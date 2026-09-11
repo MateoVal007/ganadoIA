@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from 'react';
 import { Navigate } from 'react-router-dom';
 import { authApi } from '../../controllers/auth.controller';
-import type { AuthUser } from '../../models/auth.model';
+import { homeForRole, type AuthUser } from '../../models/auth.model';
 import { persistentSession } from '../../models/session.model';
 import styles from './Auth.module.css';
 import { getFormError } from './form-error';
@@ -51,7 +51,11 @@ export function FirstAccessPage() {
       await authApi.changePassword(currentPassword, newPassword);
       const next = { ...user!, mustChangePassword: false };
       saveUser(next);
-      window.location.replace('/configuracion-inicial');
+      window.location.replace(
+        next.role === 'RANCH_OWNER' && !next.onboardingCompleted
+          ? '/configuracion-inicial'
+          : homeForRole(next),
+      );
     } catch (caught) {
       setError(getFormError(caught));
     }

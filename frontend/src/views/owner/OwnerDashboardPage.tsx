@@ -42,6 +42,8 @@ import {
 import { ownerDashboardApi, type OwnerData } from '../../controllers/owner-dashboard.controller';
 import { ownerNavigation, type OwnerSection } from '../../models/owner-dashboard.model';
 import { persistentSession } from '../../models/session.model';
+import type { AuthUser } from '../../models/auth.model';
+import { getFormError } from '../auth/form-error';
 import styles from './OwnerDashboard.module.css';
 
 const icons: Record<OwnerSection, LucideIcon> = {
@@ -823,7 +825,6 @@ function Pesajes({ data }: { data: OwnerData }) {
     : 0;
   return (
     <>
-      <Toolbar primary="Registrar pesaje" />
       <Metrics>
         <Metric label="PESAJES" value={String(data.weights.length)} Icon={Scale} />
         <Metric label="PESO PROMEDIO" value={`${avg.toFixed(1)} kg`} Icon={TrendingUp} />
@@ -847,7 +848,6 @@ function Pesajes({ data }: { data: OwnerData }) {
 function Veterinaria({ data }: { data: OwnerData }) {
   return (
     <>
-      <Toolbar primary="Registrar tratamiento" />
       <Metrics>
         <Metric label="TRATAMIENTOS" value={String(data.treatments.length)} Icon={HeartPulse} />
         <Metric label="VACUNACIONES" value={String(data.vaccinations.length)} Icon={Syringe} />
@@ -883,7 +883,6 @@ function Veterinaria({ data }: { data: OwnerData }) {
 function Alimentacion() {
   return (
     <>
-      <Toolbar primary="Registrar alimentación" />
       <Card>
         <Empty label="Las tablas de alimentación existen, pero todavía no tienen registros vinculados al rancho." />
       </Card>
@@ -894,7 +893,6 @@ function Inventario({ data }: { data: OwnerData }) {
   const low = data.inventory.filter((i) => num(i.quantity) < num(i.minimumStock)).length;
   return (
     <>
-      <Toolbar primary="Agregar producto" />
       <Metrics>
         <Metric label="PRODUCTOS" value={String(data.inventory.length)} Icon={Package} />
         <Metric label="BAJO STOCK" value={String(low)} Icon={AlertTriangle} />
@@ -928,7 +926,6 @@ function Finanzas({ data }: { data: OwnerData }) {
       .reduce((s, f) => s + num(f.amount), 0);
   return (
     <>
-      <Toolbar primary="Registrar movimiento" />
       <Metrics>
         <Metric label="INGRESOS" value={money(income)} Icon={TrendingUp} />
         <Metric label="GASTOS" value={money(expense)} Icon={DollarSign} />
@@ -1056,10 +1053,51 @@ function Notificaciones({ data, onRead }: { data: OwnerData; onRead: () => void 
     </>
   );
 }
-function Colaboradores({ data }: { data: OwnerData }) {
+function Colaboradores({
+  data,
+  canInvite,
+  onChanged,
+  notify,
+}: {
+  data: OwnerData;
+  canInvite: boolean;
+  onChanged: () => void;
+  notify: (toast: { kind: 'success' | 'error'; message: string }) => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const [saving, setSaving] = useState(false);
+
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const form = event.currentTarget;
+    const values = new FormData(form);
+    setSaving(true);
+    try {
+      const result = await ownerDashboardApi.inviteCollaborator({
+        email: String(values.get('email')),
+        role: String(values.get('role')),
+      });
+      notify({ kind: 'success', message: result.message });
+      form.reset();
+      setOpen(false);
+      onChanged();
+    } catch (error) {
+      notify({ kind: 'error', message: getFormError(error) });
+    } finally {
+      setSaving(false);
+    }
+  }
+
   return (
     <>
-      <Toolbar primary="Invitar colaborador" />
+      {canInvite && (
+        <div className={styles.actions}>
+          <button className={styles.primary} onClick={() => setOpen(true)}>
+            <UserPlus size={17} />
+            Invitar colaborador
+          </button>
+        </div>
+      )}
       <Card className={styles.tableCard}>
         <Table
           headers={['USUARIO', 'CORREO', 'ROL', 'ESTADO', 'ÚLTIMA ACTUALIZACIÓN']}
@@ -1072,6 +1110,56 @@ function Colaboradores({ data }: { data: OwnerData }) {
           ])}
         />
       </Card>
+      {open && (
+        <div className={styles.modalBackdrop} onMouseDown={() => !saving && setOpen(false)}>
+          <section
+            className={styles.modal}
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="invite-title"
+            onMouseDown={(event) => event.stopPropagation()}
+          >
+            <header>
+              <div>
+                <h2 id="invite-title">Invitar colaborador</h2>
+                <span className={styles.muted}>Enviaremos el acceso al correo indicado.</span>
+              </div>
+              <button type="button" aria-label="Cerrar" onClick={() => setOpen(false)}>
+                <X />
+              </button>
+            </header>
+            <form onSubmit={submit}>
+              <div className={styles.formGrid}>
+                <label>
+                  Correo electrónico
+                  <input name="email" type="email" autoComplete="email" required />
+                </label>
+                <label>
+                  Rol en el sistema
+                  <select name="role" required defaultValue="FIELD_COLLABORATOR">
+                    <option value="CO_OWNER">Co-Propietario</option>
+                    <option value="VETERINARIAN">Veterinario</option>
+                    <option value="FIELD_COLLABORATOR">Colaborador de campo</option>
+                    <option value="PARTNER">Socio</option>
+                  </select>
+                </label>
+              </div>
+              <p className={styles.muted}>
+                Si la persona ya tiene una cuenta, conservará el mismo rol en todos los ranchos.
+              </p>
+              <footer>
+                <button type="button" disabled={saving} onClick={() => setOpen(false)}>
+                  Cancelar
+                </button>
+                <button className={styles.primary} disabled={saving}>
+                  {saving ? <LoaderCircle className={styles.spin} size={17} /> : <Send size={17} />}
+                  {saving ? 'Enviando…' : 'Enviar invitación'}
+                </button>
+              </footer>
+            </form>
+          </section>
+        </div>
+      )}
     </>
   );
 }
@@ -1106,13 +1194,30 @@ function Suscripcion({ data, plans }: { data: OwnerData; plans: Array<Record<str
     </>
   );
 }
+const roleLabels: Record<AuthUser['role'], string> = {
+  PLATFORM_ADMIN: 'Administrador de plataforma',
+  RANCH_OWNER: 'Propietario',
+  CO_OWNER: 'Co-Propietario',
+  VETERINARIAN: 'Veterinario',
+  FIELD_COLLABORATOR: 'Colaborador de campo',
+  PARTNER: 'Socio',
+};
+const sectionsByRole: Record<AuthUser['role'], OwnerSection[]> = {
+  PLATFORM_ADMIN: ownerNavigation.map((item) => item.id),
+  RANCH_OWNER: ownerNavigation.map((item) => item.id),
+  CO_OWNER: ownerNavigation.map((item) => item.id),
+  VETERINARIAN: ['dashboard', 'ganado', 'pesajes', 'veterinaria', 'notificaciones'],
+  FIELD_COLLABORATOR: ['dashboard', 'ganado', 'movimientos', 'zonas', 'notificaciones'],
+  PARTNER: ['dashboard', 'finanzas', 'reportes', 'notificaciones'],
+};
 export function OwnerDashboardPage() {
   const { section = 'dashboard' } = useParams(),
     navigate = useNavigate();
-  const active = (
-    ownerNavigation.some((n) => n.id === section) ? section : 'dashboard'
-  ) as OwnerSection;
   const user = useMemo(() => persistentSession.user(), []);
+  const allowedSections = user ? sectionsByRole[user.role] : [];
+  const active = (
+    allowedSections.includes(section as OwnerSection) ? section : 'dashboard'
+  ) as OwnerSection;
   const [data, setData] = useState<OwnerData>(empty),
     [plans, setPlans] = useState<Array<Record<string, unknown>>>([]),
     [loading, setLoading] = useState(true),
@@ -1159,7 +1264,14 @@ export function OwnerDashboardPage() {
     reportes: <Reportes data={data} />,
     chat: <Chat data={data} />,
     notificaciones: <Notificaciones data={data} onRead={markRead} />,
-    colaboradores: <Colaboradores data={data} />,
+    colaboradores: (
+      <Colaboradores
+        data={data}
+        canInvite={user.role === 'RANCH_OWNER'}
+        onChanged={load}
+        notify={setToast}
+      />
+    ),
     suscripcion: <Suscripcion data={data} plans={plans} />,
   };
   const ranch = text(data.context?.ranchName, 'Mi Rancho');
@@ -1184,11 +1296,15 @@ export function OwnerDashboardPage() {
           </select>
         </label>
         <nav>
-          {[...new Set(ownerNavigation.map((n) => n.group))].map((g) => (
+          {[
+            ...new Set(
+              ownerNavigation.filter((n) => allowedSections.includes(n.id)).map((n) => n.group),
+            ),
+          ].map((g) => (
             <div key={g}>
               <small>{g}</small>
               {ownerNavigation
-                .filter((n) => n.group === g)
+                .filter((n) => n.group === g && allowedSections.includes(n.id))
                 .map((n) => {
                   const Icon = icons[n.id];
                   return (
@@ -1215,7 +1331,7 @@ export function OwnerDashboardPage() {
             <strong>
               {user.firstName} {user.lastName}
             </strong>
-            <span>Propietario</span>
+            <span>{roleLabels[user.role]}</span>
           </div>
         </div>
       </aside>

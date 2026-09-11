@@ -22,8 +22,14 @@ export const ownerDashboardRepository = {
       r.id ranchId, r.name ranchName, r.country, r.department, r.city,
       r.surface_hectares surface, r.production_type productionType
       FROM organizations o JOIN ranches r ON r.organization_id=o.id AND r.status='ACTIVE'
-      WHERE o.owner_user_id=? AND o.status='ACTIVE' ORDER BY r.id LIMIT 1`,
-      [userId],
+      WHERE o.status='ACTIVE' AND (
+        o.owner_user_id=? OR EXISTS (
+          SELECT 1 FROM organization_users ou
+          JOIN user_ranches ur ON ur.organization_user_id=ou.id AND ur.ranch_id=r.id
+          WHERE ou.organization_id=o.id AND ou.user_id=? AND ou.status='ACTIVE'
+        )
+      ) ORDER BY r.id LIMIT 1`,
+      [userId, userId],
     );
     const current = context[0];
     if (!current)
@@ -122,7 +128,9 @@ export const ownerDashboardRepository = {
       ),
       rows(
         `SELECT ou.id,CONCAT(u.first_name,' ',u.last_name) name,u.email,
-        COALESCE(GROUP_CONCAT(DISTINCT ro.name),'Colaborador') role,ou.status,u.updated_at lastAccess
+        COALESCE(GROUP_CONCAT(DISTINCT ro.name),'Colaborador') role,
+        CASE WHEN u.email_verified_at IS NULL THEN 'PENDING' ELSE ou.status END status,
+        u.updated_at lastAccess
         FROM organization_users ou JOIN users u ON u.id=ou.user_id
         LEFT JOIN user_roles ur ON ur.organization_user_id=ou.id LEFT JOIN roles ro ON ro.id=ur.role_id
         WHERE ou.organization_id=? GROUP BY ou.id ORDER BY u.first_name`,
@@ -180,8 +188,14 @@ export const ownerDashboardRepository = {
       const [context] = await connection.query<RowDataPacket[]>(
         `SELECT o.id organizationId,r.id ranchId FROM organizations o
          JOIN ranches r ON r.organization_id=o.id AND r.status='ACTIVE'
-         WHERE o.owner_user_id=? AND o.status='ACTIVE' ORDER BY r.id LIMIT 1`,
-        [userId],
+         WHERE o.status='ACTIVE' AND (o.owner_user_id=? OR EXISTS (
+           SELECT 1 FROM organization_users ou
+           JOIN user_roles ur ON ur.organization_user_id=ou.id
+           JOIN roles ro ON ro.id=ur.role_id AND ro.name='Co-Propietario'
+           JOIN user_ranches ux ON ux.organization_user_id=ou.id AND ux.ranch_id=r.id
+           WHERE ou.organization_id=o.id AND ou.user_id=? AND ou.status='ACTIVE'
+         )) ORDER BY r.id LIMIT 1`,
+        [userId, userId],
       );
       if (!context[0]) throw new OwnerDataError('El usuario no tiene un rancho activo.');
       let created = 0;
@@ -252,8 +266,14 @@ export const ownerDashboardRepository = {
   ) {
     const [context] = await databasePool.query<RowDataPacket[]>(
       `SELECT r.id ranchId FROM organizations o JOIN ranches r ON r.organization_id=o.id AND r.status='ACTIVE'
-       WHERE o.owner_user_id=? AND o.status='ACTIVE' ORDER BY r.id LIMIT 1`,
-      [userId],
+       WHERE o.status='ACTIVE' AND (o.owner_user_id=? OR EXISTS (
+         SELECT 1 FROM organization_users ou
+         JOIN user_roles ur ON ur.organization_user_id=ou.id
+         JOIN roles ro ON ro.id=ur.role_id AND ro.name='Co-Propietario'
+         JOIN user_ranches ux ON ux.organization_user_id=ou.id AND ux.ranch_id=r.id
+         WHERE ou.organization_id=o.id AND ou.user_id=? AND ou.status='ACTIVE'
+       )) ORDER BY r.id LIMIT 1`,
+      [userId, userId],
     );
     if (!context[0]) throw new OwnerDataError('El usuario no tiene un rancho activo.');
     const [duplicate] = await databasePool.query<RowDataPacket[]>(

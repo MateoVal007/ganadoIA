@@ -7,6 +7,29 @@ type UserRow = RowDataPacket & UserRecord;
 type CodeRow = RowDataPacket & AuthCodeRecord;
 
 export const authRepository = {
+  async findGlobalRole(userId: number) {
+    const [rows] = await databasePool.query<RowDataPacket[]>(
+      `SELECT CASE
+        WHEN EXISTS (SELECT 1 FROM organizations o WHERE o.owner_user_id=? AND o.status='ACTIVE') THEN 'RANCH_OWNER'
+        ELSE COALESCE((
+          SELECT CASE r.name
+            WHEN 'Propietario' THEN 'RANCH_OWNER'
+            WHEN 'Co-Propietario' THEN 'CO_OWNER'
+            WHEN 'Veterinario' THEN 'VETERINARIAN'
+            WHEN 'Socio' THEN 'PARTNER'
+            ELSE 'FIELD_COLLABORATOR'
+          END
+          FROM organization_users ou
+          JOIN user_roles ur ON ur.organization_user_id=ou.id
+          JOIN roles r ON r.id=ur.role_id
+          WHERE ou.user_id=? AND ou.status='ACTIVE'
+          ORDER BY FIELD(r.name,'Co-Propietario','Veterinario','Socio','Colaborador')
+          LIMIT 1
+        ), 'FIELD_COLLABORATOR') END role`,
+      [userId, userId],
+    );
+    return String(rows[0]?.role ?? 'FIELD_COLLABORATOR');
+  },
   async findUserByEmail(email: string): Promise<UserRecord | null> {
     const [rows] = await databasePool.query<UserRow[]>(
       'SELECT * FROM users WHERE email = ? AND deleted_at IS NULL LIMIT 1',
@@ -197,6 +220,11 @@ export const authRepository = {
       );
       const organizationUserId = membership.insertId || Number(membershipRows[0]?.id);
       if (!organizationUserId) throw new Error('No se pudo vincular el usuario a la organización.');
+      await connection.execute(
+        `INSERT IGNORE INTO user_roles (organization_user_id,role_id)
+         SELECT ?,id FROM roles WHERE name='Propietario' AND organization_id IS NULL LIMIT 1`,
+        [organizationUserId],
+      );
       await connection.execute(
         'INSERT IGNORE INTO user_ranches (organization_user_id,ranch_id) VALUES (?,?)',
         [organizationUserId, ranchId],

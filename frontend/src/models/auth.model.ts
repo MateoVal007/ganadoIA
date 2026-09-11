@@ -18,6 +18,13 @@ export interface AuthUser {
   status: 'ACTIVE' | 'INACTIVE' | 'SUSPENDED';
 }
 
+export function homeForRole(user: AuthUser) {
+  if (user.role === 'VETERINARIAN') return '/propietario/veterinaria';
+  if (user.role === 'FIELD_COLLABORATOR') return '/propietario/movimientos';
+  if (user.role === 'PARTNER') return '/propietario/finanzas';
+  return '/propietario/dashboard';
+}
+
 export interface RegisterUserInput {
   firstName: string;
   lastName: string;

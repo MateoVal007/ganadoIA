@@ -21,3 +21,8 @@ ownerDashboardRouter.post(
   authenticate,
   asyncHandler(ownerDashboardController.createZone),
 );
+ownerDashboardRouter.post(
+  '/collaborators/invite',
+  authenticate,
+  asyncHandler(ownerDashboardController.inviteCollaborator),
+);

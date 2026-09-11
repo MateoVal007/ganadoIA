@@ -3,6 +3,7 @@ import { AppError } from '../middleware/error-handler.js';
 import { OwnerDataError, ownerDashboardRepository } from '../models/owner-dashboard.model.js';
 import { jsonView } from '../views/json.view.js';
 import { z } from 'zod';
+import { collaboratorService } from '../services/collaborator.service.js';
 
 const animalSchema = z.object({
   code: z.string().trim().min(1).max(100),
@@ -20,6 +21,15 @@ const zoneSchema = z.object({
   zoneType: z.enum(['WATER', 'FEEDING', 'CORRAL', 'GRAZING', 'VETERINARY', 'ISOLATION', 'OTHER']),
   capacity: z.number().int().positive().max(100000).optional(),
   description: z.string().trim().max(1000).optional(),
+});
+const invitationSchema = z.object({
+  email: z
+    .string()
+    .trim()
+    .email()
+    .max(255)
+    .transform((value) => value.toLowerCase()),
+  role: z.enum(['CO_OWNER', 'VETERINARIAN', 'FIELD_COLLABORATOR', 'PARTNER']),
 });
 
 const userId = (request: Parameters<RequestHandler>[0]) => {
@@ -63,5 +73,12 @@ export const ownerDashboardController = {
       if (error instanceof OwnerDataError) throw new AppError(409, error.message);
       throw error;
     }
+  }) satisfies RequestHandler,
+  inviteCollaborator: (async (request, response) => {
+    jsonView(
+      response,
+      await collaboratorService.invite(userId(request), invitationSchema.parse(request.body)),
+      201,
+    );
   }) satisfies RequestHandler,
 };

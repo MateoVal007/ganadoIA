@@ -2,6 +2,7 @@ import { useState, type FormEvent } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { authApi } from '../../controllers/auth.controller';
 import { persistentSession } from '../../models/session.model';
+import { homeForRole } from '../../models/auth.model';
 import styles from './Auth.module.css';
 import { AuthShell } from './AuthShell';
 import { getFormError } from './form-error';
@@ -22,10 +23,10 @@ export function LoginPage() {
       persistentSession.save(result.accessToken, result.user);
       if (result.user.mustChangePassword || !result.user.emailVerified) {
         navigate('/primer-acceso');
-      } else if (!result.user.onboardingCompleted) {
+      } else if (result.user.role === 'RANCH_OWNER' && !result.user.onboardingCompleted) {
         navigate('/configuracion-inicial');
       } else {
-        navigate('/propietario/dashboard');
+        navigate(homeForRole(result.user));
       }
     } catch (caught) {
       setError(getFormError(caught));

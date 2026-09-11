@@ -13,7 +13,7 @@ import {
 
 const BCRYPT_ROUNDS = 12;
 
-const publicUser = (user: UserRecord) => ({
+const publicUser = async (user: UserRecord) => ({
   id: user.id,
   firstName: user.first_name,
   lastName: user.last_name,
@@ -23,7 +23,7 @@ const publicUser = (user: UserRecord) => ({
   emailVerified: Boolean(user.email_verified_at),
   mustChangePassword: Boolean(user.must_change_password),
   onboardingCompleted: Boolean(user.onboarding_completed),
-  role: 'RANCH_OWNER' as const,
+  role: await authRepository.findGlobalRole(user.id),
   status: user.status,
 });
 
@@ -127,7 +127,7 @@ export const authService = {
     if (!user.email_verified_at && !user.must_change_password)
       throw new AppError(403, 'Debes confirmar tu correo.');
     if (user.status !== 'ACTIVE') throw new AppError(403, 'Tu cuenta no está activa.');
-    return { accessToken: signAccessToken(user), user: publicUser(user) };
+    return { accessToken: signAccessToken(user), user: await publicUser(user) };
   },
 
   async requestPasswordReset(email: string) {

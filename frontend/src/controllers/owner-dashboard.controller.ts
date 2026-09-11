@@ -47,4 +47,13 @@ export const ownerDashboardApi = {
       await apiClient.post<{ id: number; message: string }>('/owner/zones', input, authenticated())
     ).data;
   },
+  async inviteCollaborator(input: { email: string; role: string }) {
+    return (
+      await apiClient.post<{ message: string; role: string }>(
+        '/owner/collaborators/invite',
+        input,
+        authenticated(),
+      )
+    ).data;
+  },
 };
