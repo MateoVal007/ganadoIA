@@ -147,6 +147,15 @@
   cursor: pointer;
   font-weight: 650;
 }
+.topbar button,
+.actions button,
+.reportGrid button,
+.chatInput button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+}
 .connected {
   color: #087b43;
 }
@@ -191,6 +200,9 @@
   background: #fff9e7;
   color: #a64b00;
   margin-bottom: 28px;
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
 }
 .metrics {
   display: grid;
@@ -278,6 +290,23 @@
   border-radius: 10px;
   font-size: 15px;
   background: #fff;
+}
+.search {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  border: 1px solid #ddd6cd;
+  border-radius: 10px;
+  padding: 0 0.9rem;
+}
+.search input {
+  width: 100%;
+  border: 0;
+  outline: 0;
+}
+.tableWrap {
+  width: 100%;
+  overflow: auto;
 }
 .tableCard {
   padding: 0;
@@ -458,6 +487,75 @@ th {
 }
 .read {
   opacity: 0.58;
+}
+.empty {
+  min-height: 150px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  gap: 0.55rem;
+  color: #756d65;
+}
+.empty svg {
+  width: 36px;
+  height: 36px;
+  color: #6a9c82;
+}
+.loading {
+  min-height: 300px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.75rem;
+  color: #176a42;
+  font-weight: 700;
+}
+.loading svg {
+  animation: spin 0.9s linear infinite;
+}
+.toast {
+  position: fixed;
+  right: 24px;
+  top: 78px;
+  z-index: 50;
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  max-width: 390px;
+  padding: 14px 18px;
+  color: #fff;
+  border-radius: 12px;
+  box-shadow: 0 14px 40px #12291f35;
+  animation: toastIn 0.28s ease-out;
+}
+.toastSuccess {
+  background: #137044;
+}
+.toastError {
+  background: #b42318;
+}
+@keyframes toastIn {
+  from {
+    opacity: 0;
+    transform: translateY(-12px) scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .toast,
+  .loading svg {
+    animation: none;
+  }
 }
 .planGrid {
   display: grid;

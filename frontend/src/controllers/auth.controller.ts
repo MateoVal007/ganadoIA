@@ -58,11 +58,11 @@ export const authApi = {
       )
     ).data;
   },
-  async completeOnboarding() {
+  async completeOnboarding(input: unknown) {
     return (
       await apiClient.post<{ message: string; onboardingCompleted: boolean }>(
         '/auth/onboarding/complete',
-        undefined,
+        input,
         authenticated(),
       )
     ).data;

@@ -188,3 +188,23 @@
     padding: 28px 16px;
   }
 }
+.error {
+  max-width: 720px;
+  margin: 0 auto 1.5rem;
+  padding: 0.9rem 1.1rem;
+  color: #9d1c13;
+  background: #fff0ee;
+  border: 1px solid #f3c0ba;
+  border-radius: 0.75rem;
+  animation: commerceNotice 0.28s ease-out;
+}
+@keyframes commerceNotice {
+  from {
+    opacity: 0;
+    transform: translateY(-8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}

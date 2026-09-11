@@ -214,10 +214,13 @@ export const authService = {
     return { message: 'Identidad verificada.', identityVerified: true };
   },
 
-  async completeOnboarding(userId: number) {
+  async completeOnboarding(
+    userId: number,
+    input: Parameters<typeof authRepository.saveOnboarding>[1],
+  ) {
     const user = await authRepository.findUserById(userId);
     if (!user) throw new AppError(404, 'Usuario no encontrado.');
-    await authRepository.completeOnboarding(userId);
+    await authRepository.saveOnboarding(userId, input);
     return { message: 'Configuración inicial completada.', onboardingCompleted: true };
   },
 };

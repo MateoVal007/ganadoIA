@@ -1,0 +1,39 @@
+import { apiClient } from '../infrastructure/api/client';
+import { persistentSession } from '../models/session.model';
+
+export interface OwnerData {
+  context: null | Record<string, unknown>;
+  animals: Array<Record<string, unknown>>;
+  zones: Array<Record<string, unknown>>;
+  weights: Array<Record<string, unknown>>;
+  movements: Array<Record<string, unknown>>;
+  treatments: Array<Record<string, unknown>>;
+  vaccinations: Array<Record<string, unknown>>;
+  inventory: Array<Record<string, unknown>>;
+  finances: Array<Record<string, unknown>>;
+  notifications: Array<Record<string, unknown>>;
+  collaborators: Array<Record<string, unknown>>;
+  subscription: null | Record<string, unknown>;
+}
+
+const authenticated = () => ({
+  headers: { Authorization: `Bearer ${persistentSession.token() ?? ''}` },
+});
+
+export const ownerDashboardApi = {
+  async plans() {
+    return (await apiClient.get<Array<Record<string, unknown>>>('/owner/plans')).data;
+  },
+  async data() {
+    return (await apiClient.get<OwnerData>('/owner/data', authenticated())).data;
+  },
+  async markNotificationsRead() {
+    return (
+      await apiClient.post<{ message: string }>(
+        '/owner/notifications/read',
+        undefined,
+        authenticated(),
+      )
+    ).data;
+  },
+};

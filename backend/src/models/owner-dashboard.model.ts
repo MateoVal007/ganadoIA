@@ -1,0 +1,159 @@
+import type { RowDataPacket } from 'mysql2';
+import { databasePool } from '../config/database.js';
+
+const rows = async (sql: string, values: unknown[] = []) => {
+  const [result] = await databasePool.query<RowDataPacket[]>(sql, values);
+  return result;
+};
+
+export const ownerDashboardRepository = {
+  plans: () =>
+    rows(`SELECT p.id, LOWER(p.code) code, p.name, p.description,
+      p.monthly_price price, p.annual_price annualPrice, p.currency,
+      p.trial_days trialDays, p.is_recommended popular,
+      JSON_OBJECTAGG(pl.limit_code, pl.limit_value) limits
+      FROM plans p LEFT JOIN plan_limits pl ON pl.plan_id=p.id
+      WHERE p.status='ACTIVE' GROUP BY p.id ORDER BY p.monthly_price`),
+
+  async data(userId: number) {
+    const context = await rows(
+      `SELECT o.id organizationId, o.name organizationName,
+      r.id ranchId, r.name ranchName, r.country, r.department, r.city,
+      r.surface_hectares surface, r.production_type productionType
+      FROM organizations o JOIN ranches r ON r.organization_id=o.id AND r.status='ACTIVE'
+      WHERE o.owner_user_id=? AND o.status='ACTIVE' ORDER BY r.id LIMIT 1`,
+      [userId],
+    );
+    const current = context[0];
+    if (!current)
+      return {
+        context: null,
+        animals: [],
+        zones: [],
+        weights: [],
+        movements: [],
+        treatments: [],
+        vaccinations: [],
+        inventory: [],
+        finances: [],
+        notifications: [],
+        collaborators: [],
+        subscription: null,
+      };
+    const organizationId = Number(current.organizationId);
+    const ranchId = Number(current.ranchId);
+    const [
+      animals,
+      zones,
+      weights,
+      movements,
+      treatments,
+      vaccinations,
+      inventory,
+      finances,
+      notifications,
+      collaborators,
+      subscription,
+    ] = await Promise.all([
+      rows(
+        `SELECT a.id, a.animal_code code, a.ear_tag earTag, a.name, a.sex,
+        b.name breed, a.birth_date birthDate, a.estimated_value estimatedValue,
+        a.health_status healthStatus, z.name zone,
+        (SELECT aw.weight_kg FROM animal_weights aw WHERE aw.animal_id=a.id ORDER BY aw.weighing_date DESC LIMIT 1) weight
+        FROM animals a LEFT JOIN breeds b ON b.id=a.breed_id LEFT JOIN zones z ON z.id=a.current_zone_id
+        WHERE a.ranch_id=? AND a.deleted_at IS NULL AND a.animal_status='ACTIVE' ORDER BY a.animal_code`,
+        [ranchId],
+      ),
+      rows(
+        `SELECT z.id,z.name,z.zone_type zoneType,z.capacity,COUNT(a.id) occupancy
+        FROM zones z LEFT JOIN animals a ON a.current_zone_id=z.id AND a.animal_status='ACTIVE'
+        WHERE z.ranch_id=? AND z.status='ACTIVE' GROUP BY z.id ORDER BY z.id`,
+        [ranchId],
+      ),
+      rows(
+        `SELECT aw.id,a.animal_code code,aw.weight_kg weight,aw.weighing_date weighingDate,
+        aw.method,CONCAT(u.first_name,' ',u.last_name) responsible
+        FROM animal_weights aw JOIN animals a ON a.id=aw.animal_id JOIN users u ON u.id=aw.registered_by
+        WHERE a.ranch_id=? ORDER BY aw.weighing_date DESC LIMIT 50`,
+        [ranchId],
+      ),
+      rows(
+        `SELECT am.id,a.animal_code code,oz.name origin,dz.name destination,
+        am.movement_date movementDate,am.reason,am.movement_type movementType
+        FROM animal_movements am JOIN animals a ON a.id=am.animal_id
+        LEFT JOIN zones oz ON oz.id=am.origin_zone_id LEFT JOIN zones dz ON dz.id=am.destination_zone_id
+        WHERE a.ranch_id=? ORDER BY am.movement_date DESC LIMIT 50`,
+        [ranchId],
+      ),
+      rows(
+        `SELECT t.id,a.animal_code code,t.name,t.description,t.start_date startDate,
+        t.expected_end_date expectedEndDate,t.treatment_status status
+        FROM treatments t JOIN animals a ON a.id=t.animal_id WHERE a.ranch_id=? ORDER BY t.start_date DESC`,
+        [ranchId],
+      ),
+      rows(
+        `SELECT va.id,a.animal_code code,v.name vaccine,va.application_date applicationDate,
+        va.next_dose_date nextDoseDate,va.dose,va.dose_unit doseUnit
+        FROM vaccinations va JOIN animals a ON a.id=va.animal_id JOIN vaccines v ON v.id=va.vaccine_id
+        WHERE a.ranch_id=? ORDER BY COALESCE(va.next_dose_date,va.application_date) DESC`,
+        [ranchId],
+      ),
+      rows(
+        `SELECT i.id,i.item_code code,i.name,i.category,i.unit,i.minimum_stock minimumStock,
+        i.unit_cost unitCost,COALESCE(SUM(b.quantity),0) quantity,MIN(b.expiration_date) expirationDate
+        FROM inventory_items i LEFT JOIN inventory_batches b ON b.inventory_item_id=i.id
+        WHERE i.organization_id=? AND i.is_active=1 GROUP BY i.id ORDER BY i.item_code`,
+        [organizationId],
+      ),
+      rows(
+        `SELECT ft.id,fc.name category,ft.transaction_type type,ft.amount,ft.currency,
+        ft.transaction_date transactionDate,ft.description
+        FROM financial_transactions ft JOIN financial_categories fc ON fc.id=ft.category_id
+        WHERE ft.organization_id=? ORDER BY ft.transaction_date DESC LIMIT 100`,
+        [organizationId],
+      ),
+      rows(
+        `SELECT id,title,body,notification_type type,is_read isRead,created_at createdAt
+        FROM notifications WHERE user_id=? ORDER BY created_at DESC LIMIT 50`,
+        [userId],
+      ),
+      rows(
+        `SELECT ou.id,CONCAT(u.first_name,' ',u.last_name) name,u.email,
+        COALESCE(GROUP_CONCAT(DISTINCT ro.name),'Colaborador') role,ou.status,u.updated_at lastAccess
+        FROM organization_users ou JOIN users u ON u.id=ou.user_id
+        LEFT JOIN user_roles ur ON ur.organization_user_id=ou.id LEFT JOIN roles ro ON ro.id=ur.role_id
+        WHERE ou.organization_id=? GROUP BY ou.id ORDER BY u.first_name`,
+        [organizationId],
+      ),
+      rows(
+        `SELECT s.id,p.name plan,p.code planCode,s.billing_period billingPeriod,s.start_date startDate,
+        s.end_date endDate,s.next_billing_date nextBillingDate,s.currency,s.status,
+        JSON_OBJECTAGG(pl.limit_code,pl.limit_value) limits
+        FROM subscriptions s JOIN plans p ON p.id=s.plan_id LEFT JOIN plan_limits pl ON pl.plan_id=p.id
+        WHERE s.organization_id=? AND s.status IN ('TRIAL','ACTIVE') GROUP BY s.id ORDER BY s.id DESC LIMIT 1`,
+        [organizationId],
+      ),
+    ]);
+    return {
+      context: current,
+      animals,
+      zones,
+      weights,
+      movements,
+      treatments,
+      vaccinations,
+      inventory,
+      finances,
+      notifications,
+      collaborators,
+      subscription: subscription[0] ?? null,
+    };
+  },
+
+  markNotificationsRead(userId: number) {
+    return databasePool.execute(
+      'UPDATE notifications SET is_read=1,read_at=NOW() WHERE user_id=? AND is_read=0',
+      [userId],
+    );
+  },
+};

@@ -1,567 +1,147 @@
-import { useMemo, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { Navigate, useNavigate, useParams } from 'react-router-dom';
 import {
-  cattleRows,
-  notificationRows,
-  ownerNavigation,
-  type OwnerSection,
-} from '../../models/owner-dashboard.model';
+  Activity,
+  AlertTriangle,
+  Bell,
+  Bot,
+  Boxes,
+  Building2,
+  CalendarDays,
+  CheckCircle2,
+  ClipboardList,
+  CreditCard,
+  DollarSign,
+  Download,
+  FileBarChart,
+  HeartPulse,
+  LayoutDashboard,
+  LoaderCircle,
+  LogOut,
+  Package,
+  PawPrint,
+  Scale,
+  Search,
+  Send,
+  Stethoscope,
+  Syringe,
+  TrendingUp,
+  UserPlus,
+  Users,
+  Warehouse,
+  Wheat,
+  XCircle,
+  type LucideIcon,
+} from 'lucide-react';
+import { ownerDashboardApi, type OwnerData } from '../../controllers/owner-dashboard.controller';
+import { ownerNavigation, type OwnerSection } from '../../models/owner-dashboard.model';
 import { persistentSession } from '../../models/session.model';
 import styles from './OwnerDashboard.module.css';
 
+const icons: Record<OwnerSection, LucideIcon> = {
+  dashboard: LayoutDashboard,
+  ganado: PawPrint,
+  movimientos: Activity,
+  pesajes: Scale,
+  veterinaria: Stethoscope,
+  alimentacion: Wheat,
+  inventario: Warehouse,
+  finanzas: DollarSign,
+  reportes: FileBarChart,
+  chat: Bot,
+  notificaciones: Bell,
+  colaboradores: Users,
+  suscripcion: CreditCard,
+};
 const titles: Record<OwnerSection, [string, string]> = {
   dashboard: ['Dashboard', 'Resumen general de tu operación ganadera'],
   ganado: ['Gestión de Ganado', 'Animales registrados en el rancho activo'],
   movimientos: ['Movimientos y Ubicación', 'Historial de traslados entre zonas y ranchos'],
-  pesajes: ['Control de Pesajes', 'Registro y seguimiento de peso por animal o lote'],
-  veterinaria: ['Módulo Veterinario', 'Control sanitario, vacunas, tratamientos y calendario'],
-  alimentacion: ['Alimentación', 'Registro de alimentos suministrados y costos'],
+  pesajes: ['Control de Pesajes', 'Seguimiento de peso por animal'],
+  veterinaria: ['Módulo Veterinario', 'Vacunas y tratamientos registrados'],
+  alimentacion: ['Alimentación', 'Planes y registros de alimentación'],
   inventario: ['Inventario', 'Alimentos, medicamentos, vacunas e insumos'],
   finanzas: ['Finanzas', 'Ingresos, gastos y resultados por rancho'],
-  reportes: ['Reportes', 'Genera, filtra y descarga reportes en PDF o Excel'],
-  chat: ['Chat de Consultas IA', 'Consulta información de tu rancho en lenguaje natural'],
-  notificaciones: ['Notificaciones', 'Avisos y tareas importantes de tu rancho'],
-  colaboradores: ['Colaboradores y Socios', 'Gestiona usuarios y accesos a tus ranchos'],
-  suscripcion: ['Mi Suscripción', 'Gestiona tu plan, pagos y método de facturación'],
+  reportes: ['Reportes', 'Información consolidada de los módulos'],
+  chat: ['Chat de Consultas IA', 'Consulta los datos disponibles de tu rancho'],
+  notificaciones: ['Notificaciones', 'Avisos importantes de tu rancho'],
+  colaboradores: ['Colaboradores y Socios', 'Usuarios vinculados a tu organización'],
+  suscripcion: ['Mi Suscripción', 'Plan activo y límites contratados'],
 };
-
+const empty: OwnerData = {
+  context: null,
+  animals: [],
+  zones: [],
+  weights: [],
+  movements: [],
+  treatments: [],
+  vaccinations: [],
+  inventory: [],
+  finances: [],
+  notifications: [],
+  collaborators: [],
+  subscription: null,
+};
+const text = (v: unknown, f = '—') => (v === null || v === undefined || v === '' ? f : String(v));
+const num = (v: unknown) => Number(v ?? 0);
+const date = (v: unknown) =>
+  v ? new Intl.DateTimeFormat('es-BO', { dateStyle: 'medium' }).format(new Date(String(v))) : '—';
+const money = (v: unknown, c = 'BOB') =>
+  new Intl.NumberFormat('es-BO', { style: 'currency', currency: c }).format(num(v));
 function Card({ children, className = '' }: { children: ReactNode; className?: string }) {
   return <section className={`${styles.card} ${className}`}>{children}</section>;
 }
 function Metric({
   label,
   value,
+  Icon,
   note,
-  icon,
 }: {
   label: string;
   value: string;
+  Icon: LucideIcon;
   note?: string;
-  icon: string;
 }) {
   return (
     <Card>
-      <div className={styles.metricIcon}>{icon}</div>
+      <Icon className={styles.metricIcon} />
       <small>{label}</small>
       <strong className={styles.metricValue}>{value}</strong>
       {note && <span className={styles.muted}>{note}</span>}
     </Card>
   );
 }
-function Metrics({ items }: { items: Array<[string, string, string, string?]> }) {
+function Metrics({ children }: { children: ReactNode }) {
+  return <div className={styles.metrics}>{children}</div>;
+}
+function Empty({ label }: { label: string }) {
   return (
-    <div className={styles.metrics}>
-      {items.map(([label, value, icon, note]) => (
-        <Metric key={label} label={label} value={value} icon={icon} note={note} />
-      ))}
+    <div className={styles.empty}>
+      <Boxes />
+      <strong>Sin registros</strong>
+      <span>{label}</span>
     </div>
   );
 }
-function Actions({ primary = '+ Registrar', excel = true }: { primary?: string; excel?: boolean }) {
+function Toolbar({ primary }: { primary: string }) {
   return (
     <div className={styles.actions}>
-      {excel && (
-        <>
-          <button>⬇ Descargar plantilla</button>
-          <button>📥 Importar Excel</button>
-          <button>📤 Exportar</button>
-        </>
-      )}
-      <button className={styles.primary}>{primary}</button>
+      <button>
+        <Download size={17} />
+        Exportar
+      </button>
+      <button className={styles.primary}>
+        <UserPlus size={17} />
+        {primary}
+      </button>
     </div>
   );
 }
-function Progress({ label, value, detail }: { label: string; value: number; detail: string }) {
+function Table({ headers, rows }: { headers: string[]; rows: ReactNode[][] }) {
+  if (!rows.length)
+    return <Empty label="Este módulo todavía no tiene información en la base de datos." />;
   return (
-    <div className={styles.progressRow}>
-      <div>
-        <span>{label}</span>
-        <span>{detail}</span>
-      </div>
-      <div className={styles.track}>
-        <i style={{ width: `${value}%` }} />
-      </div>
-    </div>
-  );
-}
-function Dashboard({ ranch }: { ranch: string }) {
-  return (
-    <>
-      <div className={styles.trial}>
-        ⚠️ <strong>Prueba gratuita:</strong> Te quedan 4 días de acceso. <u>Activar plan ahora →</u>
-      </div>
-      <Metrics
-        items={[
-          ['TOTAL ANIMALES', '12', '🐄', '6 machos · 6 hembras'],
-          ['EN TRATAMIENTO', '1', '🩺', 'Requiere atención veterinaria'],
-          ['GESTANTES', '2', '🧬', 'Partos próximos estimados'],
-          ['ALERTAS ACTIVAS', '3', '⚠️', '3 requieren atención'],
-        ]}
-      />
-      <div className={styles.twoColumns}>
-        <Card>
-          <h2>Mi rancho</h2>
-          <div className={styles.listRow}>
-            <div>
-              <strong>{ranch}</strong>
-              <span>Bolivia · Engorde · 850 ha</span>
-            </div>
-            <b>12 animales</b>
-          </div>
-          <h2>Animales recientes</h2>
-          {cattleRows.slice(0, 3).map((r) => (
-            <div className={styles.listRow} key={r[0]}>
-              <span>
-                🐄 Caravana {r[0]} · {r[2]}
-              </span>
-              <b>{r[4]}</b>
-            </div>
-          ))}
-        </Card>
-        <Card>
-          <h2>Alertas urgentes</h2>
-          {notificationRows.slice(0, 4).map((n) => (
-            <div className={styles.alert} key={n[1]}>
-              <strong>
-                {n[0]} {n[1]}
-              </strong>
-              <span>{n[2]}</span>
-            </div>
-          ))}
-        </Card>
-      </div>
-    </>
-  );
-}
-function Ganado() {
-  const [query, setQuery] = useState('');
-  const rows = cattleRows.filter((r) => r.join(' ').toLowerCase().includes(query.toLowerCase()));
-  return (
-    <>
-      <Actions primary="+ Registrar animal" />
-      <Card>
-        <div className={styles.filters}>
-          <input
-            placeholder="🔍 Buscar por caravana, código o raza…"
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-          />
-          <select>
-            <option>Todos los sexos</option>
-            <option>Hembra</option>
-            <option>Macho</option>
-          </select>
-          <select>
-            <option>Todas las razas</option>
-            <option>Angus</option>
-            <option>Brahman</option>
-          </select>
-        </div>
-      </Card>
-      <Card className={styles.tableCard}>
-        <table>
-          <thead>
-            <tr>
-              {['CARAVANA', 'SEXO', 'RAZA', 'EDAD', 'PESO', 'ZONA', 'CONDICIÓN'].map((h) => (
-                <th key={h}>{h}</th>
-              ))}
-            </tr>
-          </thead>
-          <tbody>
-            {rows.map((r) => (
-              <tr key={r[0]}>
-                {r.map((v, i) => (
-                  <td key={i}>
-                    {i === 0 ? `🐄 ${v}` : i === 6 ? <span className={styles.badge}>{v}</span> : v}
-                  </td>
-                ))}
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </Card>
-    </>
-  );
-}
-const zones = [
-  ['Potrero Norte', '67/80', 84],
-  ['Corral de Engorde A', '58/60', 97],
-  ['Zona Veterinaria', '4/20', 20],
-  ['Potrero Sur', '72/90', 80],
-  ['Corral de Aislamiento', '3/15', 20],
-  ['Comedero Central', '86/100', 86],
-] as const;
-function Movimientos() {
-  return (
-    <>
-      <Actions primary="+ Registrar movimiento" excel={false} />
-      <Metrics
-        items={[
-          ['MOVIMIENTOS (MES)', '12', '🔄'],
-          ['ANIMALES MOVIDOS', '28', '🐄'],
-          ['ZONAS ACTIVAS', '8', '🗺️'],
-          ['LOTES REGISTRADOS', '4', '📦'],
-        ]}
-      />
-      <Card>
-        <h2>Estado actual de zonas</h2>
-        <div className={styles.zoneGrid}>
-          {zones.map((z) => (
-            <div className={styles.zone} key={z[0]}>
-              <strong>{z[0]}</strong>
-              <b>{z[1]}</b>
-              <div className={styles.track}>
-                <i style={{ width: `${z[2]}%` }} />
-              </div>
-            </div>
-          ))}
-        </div>
-      </Card>
-      <SimpleTable
-        title="Historial de movimientos"
-        headers={['ANIMAL / LOTE', 'ORIGEN', 'DESTINO', 'FECHA', 'MOTIVO']}
-        rows={[
-          [
-            'Vaca 0004',
-            'Potrero Norte',
-            'Zona Veterinaria',
-            '2026-09-10 09:30',
-            'Tratamiento médico',
-          ],
-          ['Lote Engorde A', 'Potrero Este', 'Corral A', '2026-09-09 15:10', 'Pesaje'],
-        ]}
-      />
-    </>
-  );
-}
-function Pesajes() {
-  return (
-    <>
-      <Actions primary="+ Registrar pesaje" />
-      <Metrics
-        items={[
-          ['PESAJES (MES)', '25', '⚖️'],
-          ['PESO PROMEDIO', '432 kg', '📊'],
-          ['GANANCIA PROMEDIO', '+41 kg/mes', '📈'],
-          ['ANOMALÍAS', '1', '⚠️'],
-        ]}
-      />
-      <Card>
-        <h2>Evolución de peso — Caravana 0001</h2>
-        <div className={styles.chart}>
-          {[280, 310, 345, 380, 425, 485].map((v, i) => (
-            <div key={v}>
-              <i style={{ height: `${v / 2.5}px` }} />
-              <b>{v}</b>
-              <span>{['Mar', 'Abr', 'May', 'Jun', 'Jul', 'Ago'][i]}</span>
-            </div>
-          ))}
-        </div>
-      </Card>
-      <SimpleTable
-        title="Historial de pesajes"
-        headers={['CARAVANA', 'FECHA', 'PESO', 'MÉTODO', 'RESPONSABLE']}
-        rows={[
-          ['0001', '2026-09-10', '485 kg', 'Báscula electrónica', 'Luis Pérez'],
-          ['0005', '2026-09-09', '497 kg', 'Báscula electrónica', 'Luis Pérez'],
-        ]}
-      />
-    </>
-  );
-}
-function Veterinaria() {
-  return (
-    <>
-      <Actions primary="+ Registrar tratamiento" />
-      <div className={styles.tabs}>
-        Dashboard · Vacunas · Tratamientos · Enfermedades · Calendario
-      </div>
-      <Metrics
-        items={[
-          ['ANIMALES EN TRATAMIENTO', '2', '🩺'],
-          ['VACUNAS PENDIENTES', '2', '💉'],
-          ['VACUNAS APLICADAS', '2', '✅'],
-          ['ENFERMEDADES ACTIVAS', '2', '🦠'],
-        ]}
-      />
-      <div className={styles.twoColumns}>
-        <Card>
-          <h2>Tratamientos activos</h2>
-          {['Animal 0004 — Mastitis leve', 'Animal 0007 — Fiebre de transporte'].map((x) => (
-            <div className={styles.treatment} key={x}>
-              <strong>{x}</strong>
-              <span>Tratamiento activo · Revisión programada</span>
-            </div>
-          ))}
-        </Card>
-        <Card>
-          <h2>Próximas vacunas</h2>
-          {[
-            'Fiebre Aftosa — Animal 0004',
-            'Brucelosis — Animales 0006, 0010, 0012',
-            'Carbunco sintomático — Lote A',
-          ].map((x) => (
-            <div className={styles.listRow} key={x}>
-              <span>{x}</span>
-              <span className={styles.badge}>Pendiente</span>
-            </div>
-          ))}
-        </Card>
-      </div>
-    </>
-  );
-}
-function Alimentacion() {
-  return (
-    <>
-      <Actions primary="+ Registrar alimento" excel={false} />
-      <Metrics
-        items={[
-          ['COSTO TOTAL', '$7,004', '💰'],
-          ['COSTO ESTA SEMANA', '$3,264', '📅'],
-          ['TIPOS DE ALIMENTO', '4', '🌾'],
-          ['REGISTROS TOTALES', '6', '📋'],
-        ]}
-      />
-      <Card>
-        <h2>Costo por tipo de alimento</h2>
-        <Progress label="Maíz molido" value={40} detail="$2,790 (40%)" />
-        <Progress label="Sorgo forrajero" value={23} detail="$1,634 (23%)" />
-        <Progress label="Heno de alfalfa" value={21} detail="$1,440 (21%)" />
-        <Progress label="Pasta de soya" value={16} detail="$1,140 (16%)" />
-      </Card>
-      <SimpleTable
-        title="Registros de alimentación"
-        headers={['FECHA', 'ALIMENTO', 'CANTIDAD', 'COSTO UNITARIO', 'COSTO TOTAL']}
-        rows={[
-          ['2026-09-10', 'Maíz molido', '320 kg', '$4.50/kg', '$1,440'],
-          ['2026-09-09', 'Sorgo forrajero', '220 kg', '$3.80/kg', '$836'],
-        ]}
-      />
-    </>
-  );
-}
-function Inventario() {
-  return (
-    <>
-      <Actions primary="+ Agregar producto" />
-      <Metrics
-        items={[
-          ['TOTAL PRODUCTOS', '8', '📦'],
-          ['BAJO STOCK', '3', '⚠️'],
-          ['POR VENCER (30 DÍAS)', '1', '📅'],
-          ['CATEGORÍAS', '4', '🗂️'],
-        ]}
-      />
-      <SimpleTable
-        title="Inventario actual"
-        headers={['CÓDIGO', 'PRODUCTO', 'CATEGORÍA', 'CANTIDAD', 'MÍNIMO', 'PRECIO', 'ESTADO']}
-        rows={[
-          ['ALI-001', 'Maíz molido', 'Alimento', '4800 kg', '1000 kg', '$4.5/kg', 'OK'],
-          ['ALI-003', 'Pasta de soya', 'Alimento', '380 kg', '400 kg', '$12/kg', 'Bajo stock'],
-          ['MED-001', 'Oxitetraciclina 20%', 'Medicamento', '850 ml', '500 ml', '$0.85/ml', 'OK'],
-        ]}
-      />
-    </>
-  );
-}
-function Finanzas() {
-  return (
-    <>
-      <Actions primary="+ Registrar movimiento" excel={false} />
-      <div className={styles.tabs}>Resumen · Ingresos · Gastos · Comparación</div>
-      <Metrics
-        items={[
-          ['INGRESOS TOTALES', '$240,000', '📈'],
-          ['GASTOS TOTALES', '$62,950', '📉'],
-          ['RESULTADO NETO', '$177,050', '💰'],
-        ]}
-      />
-      <div className={styles.twoColumns}>
-        <Card>
-          <h2>Distribución de gastos</h2>
-          <Progress label="Nómina" value={67} detail="$42,000" />
-          <Progress label="Alimentación" value={14} detail="$9,000" />
-          <Progress label="Veterinaria" value={5} detail="$3,450" />
-        </Card>
-        <Card>
-          <h2>Ingresos por categoría</h2>
-          <Progress label="Venta ganado" value={95} detail="$228,000" />
-          <Progress label="Venta leche" value={5} detail="$12,000" />
-        </Card>
-      </div>
-    </>
-  );
-}
-const reports = [
-  'Inventario de animales',
-  'Control de peso',
-  'Movimientos',
-  'Vacunación',
-  'Enfermedades',
-  'Alimentación',
-  'Finanzas',
-  'Inventario',
-  'Reproducción',
-];
-function Reportes() {
-  return (
-    <div className={styles.reportGrid}>
-      {reports.map((r, i) => (
-        <Card key={r}>
-          <h2>
-            {['🐄', '⚖️', '🔄', '💉', '🦠', '🌾', '💰', '📦', '🧬'][i]} {r}
-          </h2>
-          <p className={styles.muted}>Información consolidada del rancho activo</p>
-          <div className={styles.reportButtons}>
-            <button>Vista previa</button>
-            <button>📄 PDF</button>
-            <button>📊 Excel</button>
-          </div>
-        </Card>
-      ))}
-    </div>
-  );
-}
-function Chat() {
-  const [messages, setMessages] = useState([
-    'Hola, puedo consultar la información registrada de tu rancho.',
-  ]);
-  const [text, setText] = useState('');
-  const send = () => {
-    if (!text.trim()) return;
-    setMessages([
-      ...messages,
-      text,
-      'Según los datos actuales del rancho, hay 12 animales registrados y 2 vacunas pendientes.',
-    ]);
-    setText('');
-  };
-  return (
-    <div className={styles.chatLayout}>
-      <Card className={styles.chat}>
-        <div className={styles.messages}>
-          {messages.map((m, i) => (
-            <div key={i} className={i % 3 === 1 ? styles.userMessage : styles.botMessage}>
-              {m}
-            </div>
-          ))}
-        </div>
-        <div className={styles.chatInput}>
-          <input
-            value={text}
-            onChange={(e) => setText(e.target.value)}
-            onKeyDown={(e) => e.key === 'Enter' && send()}
-            placeholder="Escribe tu consulta sobre el rancho…"
-          />
-          <button className={styles.primary} onClick={send}>
-            Enviar
-          </button>
-        </div>
-      </Card>
-      <Card>
-        <h2>Sugerencias</h2>
-        {[
-          '¿Cuántos animales tengo?',
-          '¿Qué vacunas están pendientes?',
-          '¿Dónde está el ganado?',
-        ].map((s) => (
-          <button className={styles.suggestion} onClick={() => setText(s)} key={s}>
-            {s}
-          </button>
-        ))}
-      </Card>
-    </div>
-  );
-}
-function Notificaciones() {
-  const [read, setRead] = useState<string[]>([]);
-  return (
-    <>
-      <div className={styles.actions}>
-        <button onClick={() => setRead(notificationRows.map((n) => n[1]))}>
-          Marcar todas como leídas
-        </button>
-      </div>
-      {notificationRows.map((n) => (
-        <Card className={read.includes(n[1]) ? styles.read : ''} key={n[1]}>
-          <div className={styles.notification}>
-            <span className={styles.bigIcon}>{n[0]}</span>
-            <div>
-              <strong>{n[1]}</strong>
-              <span>{n[2]}</span>
-            </div>
-            {n[3] && <span className={styles.urgent}>{n[3]}</span>}
-            <button onClick={() => setRead([...read, n[1]])}>Marcar leída</button>
-          </div>
-        </Card>
-      ))}
-    </>
-  );
-}
-function Colaboradores() {
-  return (
-    <>
-      <Actions primary="+ Invitar colaborador" excel={false} />
-      <SimpleTable
-        title="Equipo del rancho"
-        headers={['USUARIO', 'ROL', 'RANCHOS ASIGNADOS', 'ESTADO', 'ÚLTIMO ACCESO', 'ACCIONES']}
-        rows={[
-          ['Luis Pérez', 'Colaborador de campo', 'Mi Rancho', 'Activo', 'Hoy 08:45', 'Editar'],
-          ['Ana Torres', 'Co-Propietario', 'Mi Rancho', 'Activo', 'Hoy 07:30', 'Editar'],
-          ['Dr. Roberto Sánchez', 'Veterinario', 'Mi Rancho', 'Activo', 'Ayer 11:00', 'Editar'],
-          ['Pedro Ramírez', 'Socio', 'Mi Rancho', 'Activo', '25 Ago 10:30', 'Editar'],
-        ]}
-      />
-    </>
-  );
-}
-function Suscripcion() {
-  return (
-    <>
-      <Metrics
-        items={[
-          ['PLAN ACTUAL', 'Estándar', '💳'],
-          ['DÍAS RESTANTES', '4', '⏱️'],
-          ['PRÓXIMA RENOVACIÓN', '3 Oct 2026', '📅'],
-        ]}
-      />
-      <Card>
-        <h2>Uso de límites del plan</h2>
-        <Progress label="Animales" value={68} detail="342 / 500" />
-        <Progress label="Colaboradores" value={70} detail="7 / 10" />
-        <Progress label="Ranchos" value={60} detail="3 / 5" />
-        <Progress label="Consultas IA" value={25} detail="38 / 150" />
-      </Card>
-      <h2>Comparar planes</h2>
-      <div className={styles.planGrid}>
-        {['Básico $499', 'Estándar $899', 'Premium $1,499', 'Platinum $2,499'].map((p, i) => (
-          <Card key={p}>
-            <h2>{p}</h2>
-            <p>Facturación mensual</p>
-            <p>✓ Gestión de ganado</p>
-            <p>✓ Reportes y notificaciones</p>
-            <button className={i === 1 ? styles.primary : ''}>
-              {i === 1 ? 'Plan actual' : 'Seleccionar'}
-            </button>
-          </Card>
-        ))}
-      </div>
-    </>
-  );
-}
-function SimpleTable({
-  title,
-  headers,
-  rows,
-}: {
-  title: string;
-  headers: string[];
-  rows: string[][];
-}) {
-  return (
-    <Card className={styles.tableCard}>
-      <h2>{title}</h2>
+    <div className={styles.tableWrap}>
       <table>
         <thead>
           <tr>
@@ -573,87 +153,545 @@ function SimpleTable({
         <tbody>
           {rows.map((r, i) => (
             <tr key={i}>
-              {r.map((v, j) => (
-                <td key={j}>
-                  {j === r.length - 1 && ['OK', 'Activo'].includes(v) ? (
-                    <span className={styles.badge}>{v}</span>
-                  ) : (
-                    v
-                  )}
-                </td>
+              {r.map((c, j) => (
+                <td key={j}>{c}</td>
               ))}
             </tr>
           ))}
         </tbody>
       </table>
+    </div>
+  );
+}
+function Status({ children }: { children: ReactNode }) {
+  return <span className={styles.badge}>{children}</span>;
+}
+function Dashboard({ data }: { data: OwnerData }) {
+  const unread = data.notifications.filter((n) => !n.isRead).length,
+    active = data.treatments.filter((t) => t.status === 'ACTIVE').length;
+  return (
+    <>
+      <div className={styles.trial}>
+        <CheckCircle2 />
+        <span>
+          <strong>Datos en vivo:</strong> este panel se alimenta directamente desde MySQL.
+        </span>
+      </div>
+      <Metrics>
+        <Metric label="TOTAL ANIMALES" value={String(data.animals.length)} Icon={PawPrint} />
+        <Metric label="EN TRATAMIENTO" value={String(active)} Icon={HeartPulse} />
+        <Metric label="ZONAS ACTIVAS" value={String(data.zones.length)} Icon={Building2} />
+        <Metric label="ALERTAS SIN LEER" value={String(unread)} Icon={Bell} />
+      </Metrics>
+      <div className={styles.twoColumns}>
+        <Card>
+          <h2>Animales recientes</h2>
+          <Table
+            headers={['ARETE', 'RAZA', 'PESO', 'ZONA']}
+            rows={data.animals
+              .slice(0, 5)
+              .map((a) => [text(a.code), text(a.breed), `${text(a.weight, '0')} kg`, text(a.zone)])}
+          />
+        </Card>
+        <Card>
+          <h2>Alertas recientes</h2>
+          {data.notifications.length ? (
+            data.notifications.slice(0, 5).map((n) => (
+              <div className={styles.alert} key={text(n.id)}>
+                <Bell size={17} />
+                <div>
+                  <strong>{text(n.title)}</strong>
+                  <span>{text(n.body)}</span>
+                </div>
+              </div>
+            ))
+          ) : (
+            <Empty label="No existen alertas registradas." />
+          )}
+        </Card>
+      </div>
+    </>
+  );
+}
+function Ganado({ data }: { data: OwnerData }) {
+  const [q, setQ] = useState('');
+  const list = data.animals.filter((a) =>
+    Object.values(a).join(' ').toLowerCase().includes(q.toLowerCase()),
+  );
+  return (
+    <>
+      <Toolbar primary="Registrar animal" />
+      <Card>
+        <div className={styles.filters}>
+          <div className={styles.search}>
+            <Search />
+            <input
+              value={q}
+              onChange={(e) => setQ(e.target.value)}
+              placeholder="Buscar por arete, nombre, raza o zona"
+            />
+          </div>
+        </div>
+      </Card>
+      <Card className={styles.tableCard}>
+        <Table
+          headers={['ARETE', 'NOMBRE', 'SEXO', 'RAZA', 'PESO', 'ZONA', 'ESTADO']}
+          rows={list.map((a) => [
+            text(a.code),
+            text(a.name),
+            a.sex === 'MALE' ? 'Macho' : 'Hembra',
+            text(a.breed),
+            `${text(a.weight, '0')} kg`,
+            text(a.zone),
+            <Status>{text(a.healthStatus)}</Status>,
+          ])}
+        />
+      </Card>
+    </>
+  );
+}
+function Movimientos({ data }: { data: OwnerData }) {
+  return (
+    <>
+      <Toolbar primary="Registrar movimiento" />
+      <Metrics>
+        <Metric label="MOVIMIENTOS" value={String(data.movements.length)} Icon={Activity} />
+        <Metric label="ANIMALES" value={String(data.animals.length)} Icon={PawPrint} />
+        <Metric label="ZONAS" value={String(data.zones.length)} Icon={Building2} />
+      </Metrics>
+      <Card>
+        <h2>Ocupación de zonas</h2>
+        <div className={styles.zoneGrid}>
+          {data.zones.map((z) => {
+            const cap = num(z.capacity),
+              occ = num(z.occupancy);
+            return (
+              <div className={styles.zone} key={text(z.id)}>
+                <strong>{text(z.name)}</strong>
+                <b>
+                  {occ}/{cap || '—'}
+                </b>
+                <div className={styles.track}>
+                  <i style={{ width: `${cap ? Math.min(100, (occ / cap) * 100) : 0}%` }} />
+                </div>
+              </div>
+            );
+          })}
+        </div>
+        {!data.zones.length && <Empty label="No hay zonas registradas." />}
+      </Card>
+      <Card className={styles.tableCard}>
+        <h2>Historial</h2>
+        <Table
+          headers={['ANIMAL', 'ORIGEN', 'DESTINO', 'FECHA', 'MOTIVO']}
+          rows={data.movements.map((m) => [
+            text(m.code),
+            text(m.origin),
+            text(m.destination),
+            date(m.movementDate),
+            text(m.reason),
+          ])}
+        />
+      </Card>
+    </>
+  );
+}
+function Pesajes({ data }: { data: OwnerData }) {
+  const avg = data.weights.length
+    ? data.weights.reduce((s, w) => s + num(w.weight), 0) / data.weights.length
+    : 0;
+  return (
+    <>
+      <Toolbar primary="Registrar pesaje" />
+      <Metrics>
+        <Metric label="PESAJES" value={String(data.weights.length)} Icon={Scale} />
+        <Metric label="PESO PROMEDIO" value={`${avg.toFixed(1)} kg`} Icon={TrendingUp} />
+      </Metrics>
+      <Card className={styles.tableCard}>
+        <h2>Historial de pesajes</h2>
+        <Table
+          headers={['ARETE', 'FECHA', 'PESO', 'MÉTODO', 'RESPONSABLE']}
+          rows={data.weights.map((w) => [
+            text(w.code),
+            date(w.weighingDate),
+            `${text(w.weight)} kg`,
+            text(w.method),
+            text(w.responsible),
+          ])}
+        />
+      </Card>
+    </>
+  );
+}
+function Veterinaria({ data }: { data: OwnerData }) {
+  return (
+    <>
+      <Toolbar primary="Registrar tratamiento" />
+      <Metrics>
+        <Metric label="TRATAMIENTOS" value={String(data.treatments.length)} Icon={HeartPulse} />
+        <Metric label="VACUNACIONES" value={String(data.vaccinations.length)} Icon={Syringe} />
+      </Metrics>
+      <div className={styles.twoColumns}>
+        <Card>
+          <h2>Tratamientos</h2>
+          <Table
+            headers={['ANIMAL', 'TRATAMIENTO', 'INICIO', 'ESTADO']}
+            rows={data.treatments.map((t) => [
+              text(t.code),
+              text(t.name),
+              date(t.startDate),
+              <Status>{text(t.status)}</Status>,
+            ])}
+          />
+        </Card>
+        <Card>
+          <h2>Vacunas</h2>
+          <Table
+            headers={['ANIMAL', 'VACUNA', 'PRÓXIMA DOSIS']}
+            rows={data.vaccinations.map((v) => [
+              text(v.code),
+              text(v.vaccine),
+              date(v.nextDoseDate),
+            ])}
+          />
+        </Card>
+      </div>
+    </>
+  );
+}
+function Alimentacion() {
+  return (
+    <>
+      <Toolbar primary="Registrar alimentación" />
+      <Card>
+        <Empty label="Las tablas de alimentación existen, pero todavía no tienen registros vinculados al rancho." />
+      </Card>
+    </>
+  );
+}
+function Inventario({ data }: { data: OwnerData }) {
+  const low = data.inventory.filter((i) => num(i.quantity) < num(i.minimumStock)).length;
+  return (
+    <>
+      <Toolbar primary="Agregar producto" />
+      <Metrics>
+        <Metric label="PRODUCTOS" value={String(data.inventory.length)} Icon={Package} />
+        <Metric label="BAJO STOCK" value={String(low)} Icon={AlertTriangle} />
+      </Metrics>
+      <Card className={styles.tableCard}>
+        <Table
+          headers={['CÓDIGO', 'PRODUCTO', 'CATEGORÍA', 'CANTIDAD', 'MÍNIMO', 'COSTO', 'ESTADO']}
+          rows={data.inventory.map((i) => {
+            const isLow = num(i.quantity) < num(i.minimumStock);
+            return [
+              text(i.code),
+              text(i.name),
+              text(i.category),
+              `${text(i.quantity)} ${text(i.unit, '')}`,
+              text(i.minimumStock),
+              money(i.unitCost),
+              <Status>{isLow ? 'Bajo stock' : 'Disponible'}</Status>,
+            ];
+          })}
+        />
+      </Card>
+    </>
+  );
+}
+function Finanzas({ data }: { data: OwnerData }) {
+  const income = data.finances
+      .filter((f) => f.type === 'INCOME')
+      .reduce((s, f) => s + num(f.amount), 0),
+    expense = data.finances
+      .filter((f) => f.type === 'EXPENSE')
+      .reduce((s, f) => s + num(f.amount), 0);
+  return (
+    <>
+      <Toolbar primary="Registrar movimiento" />
+      <Metrics>
+        <Metric label="INGRESOS" value={money(income)} Icon={TrendingUp} />
+        <Metric label="GASTOS" value={money(expense)} Icon={DollarSign} />
+        <Metric label="RESULTADO NETO" value={money(income - expense)} Icon={Activity} />
+      </Metrics>
+      <Card className={styles.tableCard}>
+        <Table
+          headers={['FECHA', 'CATEGORÍA', 'TIPO', 'DESCRIPCIÓN', 'MONTO']}
+          rows={data.finances.map((f) => [
+            date(f.transactionDate),
+            text(f.category),
+            text(f.type),
+            text(f.description),
+            money(f.amount, text(f.currency, 'BOB')),
+          ])}
+        />
+      </Card>
+    </>
+  );
+}
+const reportNames = [
+  'Inventario de animales',
+  'Control de peso',
+  'Movimientos',
+  'Vacunación',
+  'Tratamientos',
+  'Alimentación',
+  'Finanzas',
+  'Inventario',
+];
+function Reportes({ data }: { data: OwnerData }) {
+  const counts = [
+    data.animals.length,
+    data.weights.length,
+    data.movements.length,
+    data.vaccinations.length,
+    data.treatments.length,
+    0,
+    data.finances.length,
+    data.inventory.length,
+  ];
+  return (
+    <div className={styles.reportGrid}>
+      {reportNames.map((name, i) => (
+        <Card key={name}>
+          <ClipboardList />
+          <h2>{name}</h2>
+          <p>{counts[i]} registro(s) disponibles</p>
+          <button>
+            <Download size={17} />
+            Exportar
+          </button>
+        </Card>
+      ))}
+    </div>
+  );
+}
+function Chat({ data }: { data: OwnerData }) {
+  const [msgs, setMsgs] = useState<string[]>([]),
+    [input, setInput] = useState('');
+  const send = () => {
+    if (!input.trim()) return;
+    setMsgs([
+      ...msgs,
+      input,
+      `La base registra ${data.animals.length} animales, ${data.zones.length} zonas y ${data.notifications.filter((n) => !n.isRead).length} alertas sin leer.`,
+    ]);
+    setInput('');
+  };
+  return (
+    <Card className={styles.chat}>
+      <div className={styles.messages}>
+        {msgs.length ? (
+          msgs.map((m, i) => (
+            <div className={i % 2 ? styles.botMessage : styles.userMessage} key={i}>
+              {m}
+            </div>
+          ))
+        ) : (
+          <Empty label="Pregunta por el resumen de los datos actuales del rancho." />
+        )}
+      </div>
+      <div className={styles.chatInput}>
+        <input
+          value={input}
+          onChange={(e) => setInput(e.target.value)}
+          onKeyDown={(e) => e.key === 'Enter' && send()}
+          placeholder="Escribe una consulta"
+        />
+        <button className={styles.primary} onClick={send}>
+          <Send size={18} />
+          Enviar
+        </button>
+      </div>
     </Card>
   );
 }
-
+function Notificaciones({ data, onRead }: { data: OwnerData; onRead: () => void }) {
+  return (
+    <>
+      <div className={styles.actions}>
+        <button onClick={onRead}>
+          <CheckCircle2 size={17} />
+          Marcar todas como leídas
+        </button>
+      </div>
+      {data.notifications.length ? (
+        data.notifications.map((n) => (
+          <Card className={n.isRead ? styles.read : ''} key={text(n.id)}>
+            <div className={styles.notification}>
+              <Bell />
+              <div>
+                <strong>{text(n.title)}</strong>
+                <span>{text(n.body)}</span>
+              </div>
+              {!n.isRead && <Status>Nueva</Status>}
+            </div>
+          </Card>
+        ))
+      ) : (
+        <Card>
+          <Empty label="No tienes notificaciones." />
+        </Card>
+      )}
+    </>
+  );
+}
+function Colaboradores({ data }: { data: OwnerData }) {
+  return (
+    <>
+      <Toolbar primary="Invitar colaborador" />
+      <Card className={styles.tableCard}>
+        <Table
+          headers={['USUARIO', 'CORREO', 'ROL', 'ESTADO', 'ÚLTIMA ACTUALIZACIÓN']}
+          rows={data.collaborators.map((c) => [
+            text(c.name),
+            text(c.email),
+            text(c.role),
+            <Status>{text(c.status)}</Status>,
+            date(c.lastAccess),
+          ])}
+        />
+      </Card>
+    </>
+  );
+}
+function Suscripcion({ data, plans }: { data: OwnerData; plans: Array<Record<string, unknown>> }) {
+  const s = data.subscription;
+  return (
+    <>
+      {s ? (
+        <Metrics>
+          <Metric label="PLAN ACTUAL" value={text(s.plan)} Icon={CreditCard} />
+          <Metric label="ESTADO" value={text(s.status)} Icon={CheckCircle2} />
+          <Metric label="FECHA FINAL" value={date(s.endDate)} Icon={CalendarDays} />
+        </Metrics>
+      ) : (
+        <Card>
+          <Empty label="No existe una suscripción activa para la organización." />
+        </Card>
+      )}
+      <h2>Planes disponibles</h2>
+      <div className={styles.planGrid}>
+        {plans.map((p) => (
+          <Card key={text(p.id)}>
+            <CreditCard />
+            <h2>{text(p.name)}</h2>
+            <strong className={styles.metricValue}>
+              {money(p.price, text(p.currency, 'MXN'))}
+            </strong>
+            <p>{text(p.description)}</p>
+          </Card>
+        ))}
+      </div>
+    </>
+  );
+}
 export function OwnerDashboardPage() {
-  const { section = 'dashboard' } = useParams();
-  const navigate = useNavigate();
-  const valid = ownerNavigation.some((n) => n.id === section);
-  const active = (valid ? section : 'dashboard') as OwnerSection;
+  const { section = 'dashboard' } = useParams(),
+    navigate = useNavigate();
+  const active = (
+    ownerNavigation.some((n) => n.id === section) ? section : 'dashboard'
+  ) as OwnerSection;
   const user = useMemo(() => persistentSession.user(), []);
-  const ranch = useMemo(() => persistentSession.ranch<{ ranchName?: string }>(), []);
+  const [data, setData] = useState<OwnerData>(empty),
+    [plans, setPlans] = useState<Array<Record<string, unknown>>>([]),
+    [loading, setLoading] = useState(true),
+    [toast, setToast] = useState<{ kind: 'success' | 'error'; message: string } | null>(null);
+  const load = () => {
+    setLoading(true);
+    Promise.all([ownerDashboardApi.data(), ownerDashboardApi.plans()])
+      .then(([d, p]) => {
+        setData(d);
+        setPlans(p);
+      })
+      .catch(() =>
+        setToast({ kind: 'error', message: 'No se pudieron recuperar los datos de la base.' }),
+      )
+      .finally(() => setLoading(false));
+  };
+  useEffect(load, []);
+  useEffect(() => {
+    if (!toast) return;
+    const id = setTimeout(() => setToast(null), 3500);
+    return () => clearTimeout(id);
+  }, [toast]);
   if (!persistentSession.token() || !user) return <Navigate to="/login" replace />;
-  const content: Record<OwnerSection, ReactNode> = {
-    dashboard: <Dashboard ranch={ranch?.ranchName || 'Mi Rancho'} />,
-    ganado: <Ganado />,
-    movimientos: <Movimientos />,
-    pesajes: <Pesajes />,
-    veterinaria: <Veterinaria />,
+  const markRead = () =>
+    ownerDashboardApi
+      .markNotificationsRead()
+      .then((r) => {
+        setToast({ kind: 'success', message: r.message });
+        load();
+      })
+      .catch(() =>
+        setToast({ kind: 'error', message: 'No se pudieron actualizar las notificaciones.' }),
+      );
+  const views: Record<OwnerSection, ReactNode> = {
+    dashboard: <Dashboard data={data} />,
+    ganado: <Ganado data={data} />,
+    movimientos: <Movimientos data={data} />,
+    pesajes: <Pesajes data={data} />,
+    veterinaria: <Veterinaria data={data} />,
     alimentacion: <Alimentacion />,
-    inventario: <Inventario />,
-    finanzas: <Finanzas />,
-    reportes: <Reportes />,
-    chat: <Chat />,
-    notificaciones: <Notificaciones />,
-    colaboradores: <Colaboradores />,
-    suscripcion: <Suscripcion />,
+    inventario: <Inventario data={data} />,
+    finanzas: <Finanzas data={data} />,
+    reportes: <Reportes data={data} />,
+    chat: <Chat data={data} />,
+    notificaciones: <Notificaciones data={data} onRead={markRead} />,
+    colaboradores: <Colaboradores data={data} />,
+    suscripcion: <Suscripcion data={data} plans={plans} />,
   };
-  const logout = () => {
-    persistentSession.clear();
-    navigate('/login');
-  };
+  const ranch = text(data.context?.ranchName, 'Mi Rancho');
   return (
     <div className={styles.shell}>
+      {toast && (
+        <div
+          className={`${styles.toast} ${toast.kind === 'error' ? styles.toastError : styles.toastSuccess}`}
+        >
+          {toast.kind === 'error' ? <XCircle /> : <CheckCircle2 />}
+          {toast.message}
+        </div>
+      )}
       <aside className={styles.sidebar}>
         <div className={styles.brand}>
-          <b>G</b> GanadoIA
+          <b>G</b>GanadoIA
         </div>
         <label>
           Rancho activo
-          <select>
-            <option>{ranch?.ranchName || 'Mi Rancho'}</option>
+          <select value={ranch} disabled>
+            <option>{ranch}</option>
           </select>
         </label>
         <nav>
-          {[...new Set(ownerNavigation.map((n) => n.group))].map((group) => (
-            <div key={group}>
-              <small>{group}</small>
+          {[...new Set(ownerNavigation.map((n) => n.group))].map((g) => (
+            <div key={g}>
+              <small>{g}</small>
               {ownerNavigation
-                .filter((n) => n.group === group)
-                .map((n) => (
-                  <button
-                    className={active === n.id ? styles.active : ''}
-                    onClick={() => navigate(`/propietario/${n.id}`)}
-                    key={n.id}
-                  >
-                    <span>{n.icon}</span>
-                    {n.label}
-                    {n.id === 'notificaciones' && <i>4</i>}
-                  </button>
-                ))}
+                .filter((n) => n.group === g)
+                .map((n) => {
+                  const Icon = icons[n.id];
+                  return (
+                    <button
+                      className={active === n.id ? styles.active : ''}
+                      onClick={() => navigate(`/propietario/${n.id}`)}
+                      key={n.id}
+                    >
+                      <Icon size={19} />
+                      {n.label}
+                      {n.id === 'notificaciones' &&
+                        data.notifications.filter((x) => !x.isRead).length > 0 && (
+                          <i>{data.notifications.filter((x) => !x.isRead).length}</i>
+                        )}
+                    </button>
+                  );
+                })}
             </div>
           ))}
         </nav>
         <div className={styles.profile}>
-          <b>{(user.firstName?.[0] || 'P').toUpperCase()}</b>
+          <b>{user.firstName[0]}</b>
           <div>
             <strong>
-              {user.firstName || 'Propietario'} {user.lastName || ''}
+              {user.firstName} {user.lastName}
             </strong>
             <span>Propietario</span>
           </div>
@@ -661,13 +699,21 @@ export function OwnerDashboardPage() {
       </aside>
       <div className={styles.workspace}>
         <header className={styles.topbar}>
-          <strong>{ranch?.ranchName || 'Mi Rancho'}</strong>
+          <strong>{ranch}</strong>
           <div>
-            <span className={styles.connected}>● Conectado</span>
-            <span>
-              🔔 <b>4</b>
+            <span className={styles.connected}>
+              <CheckCircle2 size={16} />
+              Conectado
             </span>
-            <button onClick={logout}>Salir</button>
+            <button
+              onClick={() => {
+                persistentSession.clear();
+                navigate('/login');
+              }}
+            >
+              <LogOut size={16} />
+              Salir
+            </button>
           </div>
         </header>
         <main className={styles.main}>
@@ -677,7 +723,18 @@ export function OwnerDashboardPage() {
               <p>{titles[active][1]}</p>
             </div>
           </div>
-          {content[active]}
+          {loading ? (
+            <div className={styles.loading}>
+              <LoaderCircle />
+              Cargando datos del rancho…
+            </div>
+          ) : data.context ? (
+            views[active]
+          ) : (
+            <Card>
+              <Empty label="Este usuario aún no tiene una organización y rancho relacionados en la base de datos." />
+            </Card>
+          )}
         </main>
       </div>
     </div>

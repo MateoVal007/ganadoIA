@@ -4,6 +4,7 @@ import {
   changePasswordSchema,
   emailSchema,
   identityCodeSchema,
+  onboardingSchema,
   loginSchema,
   registerSchema,
   resetPasswordSchema,
@@ -64,6 +65,9 @@ export const authController = {
     jsonView(response, await authService.verifyIdentity(userId(request), input.code));
   }) satisfies RequestHandler,
   completeOnboarding: (async (request, response) => {
-    jsonView(response, await authService.completeOnboarding(userId(request)));
+    jsonView(
+      response,
+      await authService.completeOnboarding(userId(request), onboardingSchema.parse(request.body)),
+    );
   }) satisfies RequestHandler,
 };

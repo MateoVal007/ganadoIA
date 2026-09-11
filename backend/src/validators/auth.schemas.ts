@@ -57,3 +57,30 @@ export const changePasswordSchema = z.object({
   newPassword: password,
 });
 export const identityCodeSchema = z.object({ code });
+export const onboardingSchema = z.object({
+  organizationName: z.string().trim().min(2).max(150),
+  ranchName: z.string().trim().min(2).max(150),
+  country: z.enum(['Bolivia', 'Argentina', 'México']),
+  city: z.string().trim().min(2).max(100),
+  surface: z.string().trim().max(40).optional().default(''),
+  productionType: z.string().trim().min(2).max(100),
+  planCode: z.string().trim().toUpperCase().default('STANDARD'),
+  zones: z
+    .array(
+      z.object({
+        zoneName: z.string().trim().min(1).max(150),
+        corralName: z.string().trim().min(1).max(150),
+      }),
+    )
+    .max(100),
+  animals: z
+    .array(
+      z.object({
+        tag: z.string().trim().min(1).max(100),
+        breed: z.string().trim().min(1).max(120),
+        sex: z.enum(['Hembra', 'Macho']),
+      }),
+    )
+    .max(1000),
+  collaborators: z.array(z.object({ email, role: z.string().trim().min(1).max(100) })).max(100),
+});

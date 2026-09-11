@@ -1,9 +1,32 @@
+import { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { plans } from '../../models/commerce.model';
+import { ownerDashboardApi } from '../../controllers/owner-dashboard.controller';
+import type { Plan } from '../../models/commerce.model';
 import styles from './Commerce.module.css';
 
 export function PlansPage() {
   const navigate = useNavigate();
+  const [plans, setPlans] = useState<Plan[]>([]);
+  const [error, setError] = useState('');
+  useEffect(() => {
+    ownerDashboardApi
+      .plans()
+      .then((rows) =>
+        setPlans(
+          rows.map((row) => ({
+            id: String(row.code) as Plan['id'],
+            name: String(row.name),
+            price: Number(row.price),
+            description: String(row.description ?? ''),
+            popular: Boolean(row.popular),
+            features: Object.entries((row.limits ?? {}) as Record<string, number>).map(
+              ([key, value]) => `${key}: ${value < 0 ? 'Sin límite' : value}`,
+            ),
+          })),
+        ),
+      )
+      .catch(() => setError('No se pudieron cargar los planes. Intenta nuevamente.'));
+  }, []);
   const choose = (planId: string) => {
     sessionStorage.setItem('selectedPlan', planId);
     navigate('/registro');
@@ -20,6 +43,7 @@ export function PlansPage() {
           Ya tengo una cuenta
         </Link>
       </header>
+      {error && <div className={styles.error}>{error}</div>}
       <section className={styles.plans}>
         {plans.map((plan) => (
           <article key={plan.id} className={`${styles.plan} ${plan.popular ? styles.popular : ''}`}>

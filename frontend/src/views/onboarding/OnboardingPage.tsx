@@ -125,7 +125,10 @@ export function OnboardingPage() {
     setSaving(true);
     setError('');
     try {
-      await authApi.completeOnboarding();
+      await authApi.completeOnboarding({
+        ...draft,
+        planCode: sessionStorage.getItem('selectedPlan') ?? 'standard',
+      });
       persistentSession.saveUser({ ...user, onboardingCompleted: true });
       persistentSession.saveRanch(draft);
       sessionStorage.removeItem('onboardingDraft');
