@@ -29,6 +29,7 @@ export const ownerDashboardRepository = {
     if (!current)
       return {
         context: null,
+        breeds: await rows('SELECT id,name FROM breeds WHERE is_active=1 ORDER BY name'),
         animals: [],
         zones: [],
         weights: [],
@@ -43,6 +44,7 @@ export const ownerDashboardRepository = {
       };
     const organizationId = Number(current.organizationId);
     const ranchId = Number(current.ranchId);
+    const breeds = await rows('SELECT id,name FROM breeds WHERE is_active=1 ORDER BY name');
     const [
       animals,
       zones,
@@ -137,6 +139,7 @@ export const ownerDashboardRepository = {
     ]);
     return {
       context: current,
+      breeds,
       animals,
       zones,
       weights,

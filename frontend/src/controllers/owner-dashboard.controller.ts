@@ -3,6 +3,7 @@ import { persistentSession } from '../models/session.model';
 
 export interface OwnerData {
   context: null | Record<string, unknown>;
+  breeds: Array<Record<string, unknown>>;
   animals: Array<Record<string, unknown>>;
   zones: Array<Record<string, unknown>>;
   weights: Array<Record<string, unknown>>;

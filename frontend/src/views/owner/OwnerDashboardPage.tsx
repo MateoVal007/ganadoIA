@@ -75,6 +75,7 @@ const titles: Record<OwnerSection, [string, string]> = {
 };
 const empty: OwnerData = {
   context: null,
+  breeds: [],
   animals: [],
   zones: [],
   weights: [],
@@ -262,7 +263,7 @@ function Ganado({
     [saving, setSaving] = useState(false),
     [selected, setSelected] = useState<number[]>([]);
   const file = useRef<HTMLInputElement>(null);
-  const breeds = [...new Set(data.animals.map((a) => text(a.breed, '')).filter(Boolean))].sort();
+  const breeds = data.breeds.map((item) => text(item.name, '')).filter(Boolean);
   const list = data.animals.filter(
     (a) =>
       (sex === 'ALL' || a.sex === sex) &&
@@ -534,12 +535,17 @@ function Ganado({
                   </select>
                 </label>
                 <label>
-                  Raza *<input name="breed" list="breed-list" required />
-                  <datalist id="breed-list">
+                  Raza *
+                  <select name="breed" required defaultValue="">
+                    <option value="" disabled>
+                      Selecciona una raza
+                    </option>
                     {breeds.map((item) => (
-                      <option key={item}>{item}</option>
+                      <option key={item} value={item}>
+                        {item}
+                      </option>
                     ))}
-                  </datalist>
+                  </select>
                 </label>
                 <label>
                   Fecha de nacimiento
