@@ -1,9 +1,9 @@
 import { Navigate, Route, Routes } from 'react-router-dom';
-import { LoginPage } from './pages/auth/LoginPage';
-import { FirstAccessPage } from './pages/auth/FirstAccessPage';
-import { RecoveryPage } from './pages/auth/RecoveryPage';
-import { RegisterPage } from './pages/auth/RegisterPage';
-import { SecurityPage } from './pages/auth/SecurityPage';
+import { LoginPage } from './views/auth/LoginPage';
+import { FirstAccessPage } from './views/auth/FirstAccessPage';
+import { RecoveryPage } from './views/auth/RecoveryPage';
+import { RegisterPage } from './views/auth/RegisterPage';
+import { SecurityPage } from './views/auth/SecurityPage';
 
 function App() {
   return (

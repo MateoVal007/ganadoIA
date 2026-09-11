@@ -1,7 +1,7 @@
 import { Router } from 'express';
-import { asyncHandler } from '../../middleware/async-handler.js';
-import { authenticate } from '../../middleware/authenticate.js';
-import { authController } from './auth.controller.js';
+import { asyncHandler } from '../middleware/async-handler.js';
+import { authenticate } from '../middleware/authenticate.js';
+import { authController } from '../controllers/auth.controller.js';
 
 export const authRouter = Router();
 

@@ -1,6 +1,6 @@
 import type { ResultSetHeader, RowDataPacket } from 'mysql2';
 import type { PoolConnection } from 'mysql2/promise';
-import { databasePool } from '../../config/database.js';
+import { databasePool } from '../config/database.js';
 import type { AuthCodePurpose, AuthCodeRecord, UserRecord } from './auth.types.js';
 
 type UserRow = RowDataPacket & UserRecord;
@@ -119,10 +119,9 @@ export const authRepository = {
     try {
       await connection.beginTransaction();
       await connection.execute(
-        'UPDATE users SET password_hash = ?, must_change_password = FALSE WHERE id = ?', [
-        passwordHash,
-        userId,
-      ]);
+        'UPDATE users SET password_hash = ?, must_change_password = FALSE WHERE id = ?',
+        [passwordHash, userId],
+      );
       if (codeId) await this.consumeCode(codeId, connection);
       await connection.commit();
     } catch (error) {

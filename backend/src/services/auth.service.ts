@@ -1,10 +1,10 @@
 import bcrypt from 'bcrypt';
 import crypto from 'node:crypto';
 import jwt, { type SignOptions } from 'jsonwebtoken';
-import { env } from '../../config/env.js';
-import { AppError } from '../../middleware/error-handler.js';
-import { authRepository } from './auth.repository.js';
-import type { AuthCodePurpose, AuthCodeRecord, UserRecord } from './auth.types.js';
+import { env } from '../config/env.js';
+import { AppError } from '../middleware/error-handler.js';
+import { authRepository } from '../models/auth.model.js';
+import type { AuthCodePurpose, AuthCodeRecord, UserRecord } from '../models/auth.types.js';
 import {
   assertMailConfigured,
   deliverAuthCode,
@@ -51,7 +51,10 @@ const validateCode = async (record: AuthCodeRecord | null, code: string) => {
 
 const temporaryPassword = (firstName: string, lastName: string, phone?: string) => {
   const clean = (value: string) =>
-    value.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-zA-Z]/g, '');
+    value
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .replace(/[^a-zA-Z]/g, '');
   const first = clean(firstName).slice(0, 3);
   const last = clean(lastName).slice(0, 3);
   const digits = (phone ?? '').replace(/\D/g, '').slice(-4).padStart(4, '0');

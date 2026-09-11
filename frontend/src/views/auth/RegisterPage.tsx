@@ -1,6 +1,6 @@
 import { useRef, useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
-import { authApi } from '../../services/auth/auth';
+import { authApi } from '../../controllers/auth.controller';
 import styles from './Auth.module.css';
 import { AuthShell } from './AuthShell';
 import { getFormError } from './form-error';

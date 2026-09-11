@@ -1,34 +1,59 @@
-# Arquitectura de GanadoIA
+# Arquitectura MVC de GanadoIA
 
-## Enfoque
+## Patrón adoptado
 
-GanadoIA usa un monorepo y una arquitectura modular por dominio. La meta es que cada equipo pueda modificar una capacidad sin acoplarla a las demás y que la estructura siga siendo comprensible para estudiantes.
+GanadoIA usa MVC en el backend y en la aplicación web. La lógica de negocio no vive en las vistas ni en las rutas. React continúa siendo la tecnología de interfaz y Express la API HTTP.
 
-Las aplicaciones web y Android son clientes independientes de una misma API. No comparten componentes visuales porque React DOM y React Native tienen primitivas distintas, pero sí siguen los mismos contratos HTTP y conceptos del dominio. Si se confirma una aplicación de escritorio, se añadirá como otro workspace consumidor de la API sin modificar el backend.
+El recorrido de una operación es:
+
+`Vista → Controlador → Ruta API → Controlador backend → Servicio → Modelo → MySQL`
+
+La respuesta vuelve mediante una vista JSON y actualiza la vista React.
 
 ## Backend
 
-El flujo previsto es `route → controller → service → repository`:
+```text
+backend/src/
+├── config/          # Configuración de entorno y MySQL
+├── controllers/     # Entrada HTTP y coordinación de respuestas
+├── middleware/      # Autenticación y tratamiento de errores
+├── models/          # Entidades, tipos y persistencia MySQL
+├── routes/          # Endpoints y middleware de cada endpoint
+├── services/        # Casos de uso y reglas de negocio
+├── validators/      # Contratos y validaciones de entrada
+└── views/           # Representación HTTP/JSON
+```
 
-- **Route:** URL, middleware y contrato HTTP.
-- **Controller:** traduce HTTP a una llamada de aplicación.
-- **Service:** coordina el caso de uso y sus reglas.
-- **Repository:** define el acceso a persistencia sin filtrar detalles de MySQL.
+- **Modelo:** representa los datos y concentra el acceso a Aiven/MySQL.
+- **Vista:** construye la representación JSON que recibe el cliente.
+- **Controlador:** transforma la petición HTTP, invoca el caso de uso y selecciona la vista.
+- **Servicio:** mantiene reglas como registro, primer acceso, códigos y contraseñas fuera del controlador.
 
-Los módulos iniciales son autenticación, usuarios, ranchos, ganado, veterinaria, colaboradores, suscripciones, invitaciones, reportes, archivos e IA. El módulo `ai` es únicamente una frontera reservada; no contiene IA todavía.
+## Frontend web
 
-## Frontend
+```text
+frontend/src/
+├── controllers/     # Acciones de autenticación y comunicación con la API
+├── infrastructure/  # Cliente HTTP y detalles externos
+├── models/          # Tipos y contratos del estado de la aplicación
+└── views/            # Páginas y componentes React
+    ├── auth/
+    └── home/
+```
 
-Las páginas se agrupan por capacidad y los elementos reutilizables por responsabilidad. `services/api` encapsula HTTP, mientras `geolocation` y `synchronization` son puntos de extensión. La futura sincronización deberá usar una cola local e identificadores idempotentes para evitar duplicados.
+- **Modelo:** contratos del usuario y de los formularios.
+- **Vista:** componentes React responsables únicamente de presentar y capturar datos.
+- **Controlador:** ejecuta las acciones solicitadas por la vista y comunica con la API.
 
 ## Aplicación móvil
 
-`mobile/` usa React Native con Expo. Las pantallas se agrupan por capacidad, `navigation/` queda preparada para el flujo de navegación y `storage/` junto con `services/synchronization/` delimitan el futuro soporte offline. La implementación offline se añadirá cuando se definan las operaciones que deben funcionar sin conexión.
+`mobile/` conserva pantallas, navegación y servicios separados. Consumirá los mismos controladores HTTP y modelos conceptuales de la web sin compartir componentes visuales, porque React Native utiliza primitivas diferentes.
 
-## Decisiones
+## Reglas de dependencia
 
-- La aplicación puede arrancar sin MySQL disponible. La conexión se realiza al ejecutar operaciones de repositorio.
-- Roles y permisos se modelarán como datos, no como condicionales rígidos, para permitir nuevos roles.
-- Suscripciones aplicarán límites mediante políticas configurables, no mediante valores repartidos en el código.
-- Fotos, correo, pagos e IA se integrarán detrás de interfaces (adaptadores).
-- Las capturas de Figma serán la fuente visual; esta base no anticipa un diseño final.
+1. Las vistas no acceden directamente a MySQL.
+2. Las rutas no contienen reglas de negocio.
+3. Los controladores no escriben consultas SQL.
+4. Los modelos no conocen React ni Express.
+5. Los servicios coordinan reglas y adaptadores, pero no presentan interfaz.
+6. Contraseñas, certificados y credenciales permanecen en `.env` y nunca se versionan.

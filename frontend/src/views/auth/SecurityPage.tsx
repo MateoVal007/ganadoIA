@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from 'react';
 import { Link, Navigate } from 'react-router-dom';
-import { authApi } from '../../services/auth/auth';
+import { authApi } from '../../controllers/auth.controller';
 import styles from './Auth.module.css';
 import { getFormError } from './form-error';
 import { PasswordInput } from './PasswordInput';
@@ -24,9 +24,7 @@ export function SecurityPage() {
     }
     try {
       setMessage(
-        (
-          await authApi.changePassword(String(data.get('currentPassword')), newPassword)
-        ).message,
+        (await authApi.changePassword(String(data.get('currentPassword')), newPassword)).message,
       );
       form.reset();
     } catch (caught) {

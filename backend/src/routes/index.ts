@@ -1,5 +1,5 @@
 import { Router } from 'express';
-import { authRouter } from '../modules/auth/auth.routes.js';
+import { authRouter } from './auth.routes.js';
 import { healthRouter } from '../modules/health/health.routes.js';
 
 export const apiRouter = Router();

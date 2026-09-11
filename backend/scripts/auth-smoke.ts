@@ -1,6 +1,6 @@
 import crypto from 'node:crypto';
 import { databasePool } from '../src/config/database.js';
-import { authService } from '../src/modules/auth/auth.service.js';
+import { authService } from '../src/services/auth.service.js';
 
 if (process.env.NODE_ENV === 'production') {
   throw new Error('La prueba de integración no puede ejecutarse en producción.');

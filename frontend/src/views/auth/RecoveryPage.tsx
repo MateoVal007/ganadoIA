@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
-import { authApi } from '../../services/auth/auth';
+import { authApi } from '../../controllers/auth.controller';
 import styles from './Auth.module.css';
 import { AuthShell } from './AuthShell';
 import { getFormError } from './form-error';
@@ -80,7 +80,12 @@ export function RecoveryPage() {
               </label>
               <label className={styles.field}>
                 Confirmar contraseña
-                <PasswordInput name="confirmation" autoComplete="new-password" minLength={8} required />
+                <PasswordInput
+                  name="confirmation"
+                  autoComplete="new-password"
+                  minLength={8}
+                  required
+                />
               </label>
             </>
           )}

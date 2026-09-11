@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from 'react';
 import { Navigate } from 'react-router-dom';
-import { authApi, type AuthUser } from '../../services/auth/auth';
+import { authApi } from '../../controllers/auth.controller';
+import type { AuthUser } from '../../models/auth.model';
 import styles from './Auth.module.css';
 import { getFormError } from './form-error';
 import { PasswordInput } from './PasswordInput';
@@ -21,8 +22,7 @@ export function FirstAccessPage() {
   const token = sessionStorage.getItem('accessToken');
 
   if (!token || !user) return <Navigate to="/login" replace />;
-  if (!user.mustChangePassword && user.emailVerified)
-    return <Navigate to="/security" replace />;
+  if (!user.mustChangePassword && user.emailVerified) return <Navigate to="/security" replace />;
 
   const saveUser = (next: AuthUser) => {
     sessionStorage.setItem('authUser', JSON.stringify(next));
@@ -103,14 +103,24 @@ export function FirstAccessPage() {
             </label>
             <label className={styles.field}>
               Contraseña nueva
-              <PasswordInput name="newPassword" autoComplete="new-password" minLength={8} required />
+              <PasswordInput
+                name="newPassword"
+                autoComplete="new-password"
+                minLength={8}
+                required
+              />
             </label>
             <small className={styles.help}>
               Mínimo 8 caracteres, con mayúscula, minúscula y número.
             </small>
             <label className={styles.field}>
               Confirmar contraseña nueva
-              <PasswordInput name="confirmation" autoComplete="new-password" minLength={8} required />
+              <PasswordInput
+                name="confirmation"
+                autoComplete="new-password"
+                minLength={8}
+                required
+              />
             </label>
             <button className={styles.button}>Guardar y continuar</button>
           </form>
