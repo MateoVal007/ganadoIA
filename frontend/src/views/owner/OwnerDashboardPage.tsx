@@ -6,6 +6,7 @@ import {
   ownerNavigation,
   type OwnerSection,
 } from '../../models/owner-dashboard.model';
+import { persistentSession } from '../../models/session.model';
 import styles from './OwnerDashboard.module.css';
 
 const titles: Record<OwnerSection, [string, string]> = {
@@ -594,21 +595,9 @@ export function OwnerDashboardPage() {
   const navigate = useNavigate();
   const valid = ownerNavigation.some((n) => n.id === section);
   const active = (valid ? section : 'dashboard') as OwnerSection;
-  const user = useMemo(() => {
-    try {
-      return JSON.parse(sessionStorage.getItem('authUser') || 'null');
-    } catch {
-      return null;
-    }
-  }, []);
-  const ranch = useMemo(() => {
-    try {
-      return JSON.parse(sessionStorage.getItem('ownerRanch') || 'null');
-    } catch {
-      return null;
-    }
-  }, []);
-  if (!sessionStorage.getItem('accessToken') || !user) return <Navigate to="/login" replace />;
+  const user = useMemo(() => persistentSession.user(), []);
+  const ranch = useMemo(() => persistentSession.ranch<{ ranchName?: string }>(), []);
+  if (!persistentSession.token() || !user) return <Navigate to="/login" replace />;
   const content: Record<OwnerSection, ReactNode> = {
     dashboard: <Dashboard ranch={ranch?.ranchName || 'Mi Rancho'} />,
     ganado: <Ganado />,
@@ -625,7 +614,7 @@ export function OwnerDashboardPage() {
     suscripcion: <Suscripcion />,
   };
   const logout = () => {
-    sessionStorage.clear();
+    persistentSession.clear();
     navigate('/login');
   };
   return (

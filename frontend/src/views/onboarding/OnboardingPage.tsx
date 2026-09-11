@@ -2,6 +2,7 @@ import { useEffect, useState, type FormEvent } from 'react';
 import { Navigate } from 'react-router-dom';
 import { authApi } from '../../controllers/auth.controller';
 import type { AuthUser } from '../../models/auth.model';
+import { persistentSession } from '../../models/session.model';
 import {
   cattleBreeds,
   collaboratorRoles,
@@ -52,8 +53,7 @@ function restoreDraft(country: string): OnboardingDraft {
 }
 
 export function OnboardingPage() {
-  const rawUser = sessionStorage.getItem('authUser');
-  const user = rawUser ? (JSON.parse(rawUser) as AuthUser) : null;
+  const user = persistentSession.user() as AuthUser | null;
   const [step, setStep] = useState(1);
   const [draft, setDraft] = useState(() => restoreDraft(user?.country ?? 'Bolivia'));
   const [error, setError] = useState('');
@@ -66,7 +66,7 @@ export function OnboardingPage() {
   const [collaboratorEmail, setCollaboratorEmail] = useState('');
   const [collaboratorRole, setCollaboratorRole] = useState('FIELD_COLLABORATOR');
 
-  if (!user || !sessionStorage.getItem('accessToken')) return <Navigate to="/login" replace />;
+  if (!user || !persistentSession.token()) return <Navigate to="/login" replace />;
   if (user.onboardingCompleted) return <DashboardRedirect />;
 
   const updateDraft = (next: OnboardingDraft) => {
@@ -126,8 +126,8 @@ export function OnboardingPage() {
     setError('');
     try {
       await authApi.completeOnboarding();
-      sessionStorage.setItem('authUser', JSON.stringify({ ...user, onboardingCompleted: true }));
-      sessionStorage.setItem('ownerRanch', JSON.stringify(draft));
+      persistentSession.saveUser({ ...user, onboardingCompleted: true });
+      persistentSession.saveRanch(draft);
       sessionStorage.removeItem('onboardingDraft');
       window.location.replace('/propietario/dashboard');
     } catch (caught) {

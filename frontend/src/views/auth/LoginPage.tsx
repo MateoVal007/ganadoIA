@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { authApi } from '../../controllers/auth.controller';
+import { persistentSession } from '../../models/session.model';
 import styles from './Auth.module.css';
 import { AuthShell } from './AuthShell';
 import { getFormError } from './form-error';
@@ -18,8 +19,7 @@ export function LoginPage() {
     const data = new FormData(event.currentTarget);
     try {
       const result = await authApi.login(String(data.get('email')), String(data.get('password')));
-      sessionStorage.setItem('accessToken', result.accessToken);
-      sessionStorage.setItem('authUser', JSON.stringify(result.user));
+      persistentSession.save(result.accessToken, result.user);
       if (result.user.mustChangePassword || !result.user.emailVerified) {
         navigate('/primer-acceso');
       } else if (!result.user.onboardingCompleted) {
