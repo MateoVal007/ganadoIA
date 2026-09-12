@@ -79,7 +79,7 @@ const treatmentSchema = z
   .object({
     ranchId,
     animalId: ranchId,
-    name: z.string().trim().min(2).max(150),
+    treatmentNames: z.array(z.string().trim().min(2).max(150)).min(1).max(20),
     description: z.string().trim().max(2000).optional(),
     startDate: z.string().date(),
     endDate: z.string().date().optional(),

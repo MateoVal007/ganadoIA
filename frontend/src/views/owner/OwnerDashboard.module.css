@@ -423,6 +423,45 @@
   gap: 0.45rem;
   font-weight: 700;
 }
+.choiceField {
+  grid-column: 1 / -1;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.choiceField legend {
+  margin-bottom: 0.65rem;
+  font-weight: 700;
+}
+.checkboxList {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.55rem;
+  max-height: 250px;
+  overflow: auto;
+  padding: 0.8rem;
+  border: 1px solid #d7d0c8;
+  border-radius: 0.7rem;
+  background: #faf9f7;
+}
+.checkboxList label {
+  flex-direction: row;
+  align-items: center;
+  padding: 0.55rem 0.65rem;
+  border-radius: 0.5rem;
+  background: #fff;
+  cursor: pointer;
+}
+.checkboxList input {
+  min-height: auto;
+  margin: 0;
+  accent-color: #087443;
+}
+@media (max-width: 640px) {
+  .checkboxList {
+    grid-template-columns: 1fr;
+  }
+}
 .fieldReportForm,
 .fieldReportForm label {
   display: flex;

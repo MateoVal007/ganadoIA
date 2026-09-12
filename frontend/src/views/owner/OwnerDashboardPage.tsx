@@ -149,12 +149,26 @@ type ActionField = {
   label: string;
   type?: string;
   required?: boolean;
-  options?: Array<{ value: string; label: string }>;
+  options?: Array<{ value: string; label: string; when?: string }>;
   value?: string;
   searchable?: boolean;
+  multiple?: boolean;
+  dependsOn?: string;
+  showWhen?: { field: string; value: string };
   step?: string;
   min?: string;
   max?: string;
+};
+const actionDefaults = (fields: ActionField[]) => {
+  const values: Record<string, string> = {};
+  for (const field of fields) {
+    if (!field.options || field.multiple) continue;
+    const options = field.dependsOn
+      ? field.options.filter((option) => !option.when || option.when === values[field.dependsOn!])
+      : field.options;
+    values[field.name] = field.value ?? options[0]?.value ?? '';
+  }
+  return values;
 };
 function RoleAction({
   title,
@@ -192,21 +206,9 @@ function RoleAction({
                 : Plus;
   const [open, setOpen] = useState(false),
     [saving, setSaving] = useState(false),
-    [selections, setSelections] = useState<Record<string, string>>(() =>
-      Object.fromEntries(
-        fields
-          .filter((field) => field.options)
-          .map((field) => [field.name, field.value ?? field.options?.[0]?.value ?? '']),
-      ),
-    );
+    [selections, setSelections] = useState<Record<string, string>>(() => actionDefaults(fields));
   const openForm = () => {
-    setSelections(
-      Object.fromEntries(
-        fields
-          .filter((field) => field.options)
-          .map((field) => [field.name, field.value ?? field.options?.[0]?.value ?? '']),
-      ),
-    );
+    setSelections(actionDefaults(fields));
     setOpen(true);
   };
   async function submit(event: FormEvent<HTMLFormElement>) {
@@ -214,6 +216,16 @@ function RoleAction({
     const values = new FormData(event.currentTarget);
     const input: Record<string, unknown> = { ranchId };
     for (const field of fields) {
+      if (field.showWhen && selections[field.showWhen.field] !== field.showWhen.value) continue;
+      if (field.multiple) {
+        const selected = values.getAll(field.name).map(String).filter(Boolean);
+        if (field.required && !selected.length) {
+          notify({ kind: 'error', message: `Selecciona al menos una opción en ${field.label}.` });
+          return;
+        }
+        input[field.name] = selected;
+        continue;
+      }
       const value = String(values.get(field.name) ?? '');
       if (!value) continue;
       input[field.name] =
@@ -222,6 +234,10 @@ function RoleAction({
           : field.type === 'datetime-local'
             ? new Date(value).toISOString()
             : value;
+    }
+    if (input.category === '__OTHER__') {
+      input.category = String(input.categoryCustom ?? '').trim();
+      delete input.categoryCustom;
     }
     setSaving(true);
     try {
@@ -259,7 +275,30 @@ function RoleAction({
             </header>
             <form onSubmit={submit}>
               <div className={styles.formGrid}>
-                {fields.map((field) => (
+                {fields.map((field) => {
+                  if (field.showWhen && selections[field.showWhen.field] !== field.showWhen.value)
+                    return null;
+                  const availableOptions = field.dependsOn
+                    ? (field.options ?? []).filter(
+                        (option) =>
+                          !option.when || option.when === selections[field.dependsOn as string],
+                      )
+                    : (field.options ?? []);
+                  if (field.multiple)
+                    return (
+                      <fieldset className={styles.choiceField} key={field.name}>
+                        <legend>{field.label}</legend>
+                        <div className={styles.checkboxList}>
+                          {availableOptions.map((option) => (
+                            <label key={option.value}>
+                              <input type="checkbox" name={field.name} value={option.value} />
+                              <span>{option.label}</span>
+                            </label>
+                          ))}
+                        </div>
+                      </fieldset>
+                    );
+                  return (
                   <label key={field.name}>
                     {field.label}
                     {field.options ? (
@@ -272,7 +311,7 @@ function RoleAction({
                               placeholder="Buscar por código o nombre"
                               onChange={(event) => {
                                 const query = event.target.value.toLowerCase().trim();
-                                const match = field.options?.find((option) =>
+                                const match = availableOptions.find((option) =>
                                   option.label.toLowerCase().includes(query),
                                 );
                                 if (match)
@@ -288,17 +327,26 @@ function RoleAction({
                           name={field.name}
                           required={field.required}
                           value={selections[field.name] ?? ''}
-                          onChange={(event) =>
-                            setSelections((current) => ({
-                              ...current,
-                              [field.name]: event.target.value,
-                            }))
-                          }
+                          onChange={(event) => {
+                            const value = event.target.value;
+                            setSelections((current) => {
+                              const next = { ...current, [field.name]: value };
+                              for (const dependent of fields.filter(
+                                (candidate) => candidate.dependsOn === field.name,
+                              )) {
+                                const options = (dependent.options ?? []).filter(
+                                  (option) => !option.when || option.when === value,
+                                );
+                                next[dependent.name] = options[0]?.value ?? '';
+                              }
+                              return next;
+                            });
+                          }}
                         >
-                          {!field.options.length && (
+                          {!availableOptions.length && (
                             <option value="">No hay opciones disponibles</option>
                           )}
-                          {field.options.map((option) => (
+                          {availableOptions.map((option) => (
                             <option value={option.value} key={option.value}>
                               {option.label}
                             </option>
@@ -317,7 +365,8 @@ function RoleAction({
                       />
                     )}
                   </label>
-                ))}
+                  );
+                })}
               </div>
               <footer>
                 <button type="button" onClick={() => setOpen(false)}>
@@ -1211,9 +1260,10 @@ function Veterinaria({ data, canWrite, onChanged, notify }: ModuleActionProps) {
                   options: animalOptions(data),
                 },
                 {
-                  name: 'name',
-                  label: 'Tipo de tratamiento',
+                  name: 'treatmentNames',
+                  label: 'Tipos de tratamiento (puedes elegir varios)',
                   required: true,
+                  multiple: true,
                   options: treatmentTypes.map((name) => ({ value: name, label: name })),
                 },
                 { name: 'startDate', label: 'Fecha inicial', type: 'date', required: true },
@@ -1345,7 +1395,21 @@ function Inventario({ data, canWrite, onChanged, notify }: ModuleActionProps) {
                 { value: 'OTHER', label: 'Otro' },
               ],
             },
-            { name: 'unit', label: 'Unidad', required: true },
+            {
+              name: 'unit',
+              label: 'Unidad',
+              required: true,
+              options: [
+                ['kg', 'Kilogramo (kg)'], ['g', 'Gramo (g)'], ['mg', 'Miligramo (mg)'],
+                ['t', 'Tonelada (t)'], ['L', 'Litro (L)'], ['mL', 'Mililitro (mL)'],
+                ['m', 'Metro (m)'], ['cm', 'Centímetro (cm)'], ['m²', 'Metro cuadrado (m²)'],
+                ['m³', 'Metro cúbico (m³)'], ['unidad', 'Unidad'], ['dosis', 'Dosis'],
+                ['tableta', 'Tableta'], ['cápsula', 'Cápsula'], ['ampolla', 'Ampolla'],
+                ['vial', 'Vial'], ['frasco', 'Frasco'], ['bolsa', 'Bolsa'], ['saco', 'Saco'],
+                ['paquete', 'Paquete'], ['caja', 'Caja'], ['rollo', 'Rollo'], ['par', 'Par'],
+                ['gal', 'Galón (gal)'],
+              ].map(([value, label]) => ({ value, label })),
+            },
             { name: 'quantity', label: 'Cantidad', type: 'number', required: true },
             { name: 'minimumStock', label: 'Stock mínimo', type: 'number' },
             { name: 'unitCost', label: 'Costo unitario', type: 'number' },
@@ -1382,7 +1446,22 @@ function Finanzas({ data, canWrite, onChanged, notify }: ModuleActionProps) {
       .reduce((s, f) => s + num(f.amount), 0),
     expense = data.finances
       .filter((f) => f.type === 'EXPENSE')
-      .reduce((s, f) => s + num(f.amount), 0);
+      .reduce((s, f) => s + num(f.amount), 0),
+    standardCategories = [
+      ...['Venta de ganado', 'Venta de leche', 'Venta de productos', 'Servicios prestados', 'Subsidios y apoyos', 'Reembolsos', 'Otros ingresos'].map((label) => ({ value: label, label, when: 'INCOME' })),
+      ...['Alimentación', 'Veterinaria y medicamentos', 'Nómina', 'Transporte', 'Mantenimiento', 'Infraestructura', 'Servicios', 'Compra de ganado', 'Seguros', 'Impuestos', 'Equipamiento', 'Otros gastos'].map((label) => ({ value: label, label, when: 'EXPENSE' })),
+    ],
+    existingCategories = data.financialCategories.map((category) => ({
+      value: text(category.name),
+      label: text(category.name),
+      when: text(category.type),
+    })),
+    categoryOptions = [...existingCategories, ...standardCategories]
+      .filter((option, index, all) => all.findIndex((item) => item.value.toLocaleLowerCase() === option.value.toLocaleLowerCase() && item.when === option.when) === index)
+      .concat([
+        { value: '__OTHER__', label: 'Otros (escribir nueva categoría)', when: 'INCOME' },
+        { value: '__OTHER__', label: 'Otros (escribir nueva categoría)', when: 'EXPENSE' },
+      ]);
   return (
     <>
       {canWrite && (
@@ -1402,7 +1481,19 @@ function Finanzas({ data, canWrite, onChanged, notify }: ModuleActionProps) {
                 { value: 'EXPENSE', label: 'Gasto' },
               ],
             },
-            { name: 'category', label: 'Categoría', required: true },
+            {
+              name: 'category',
+              label: 'Categoría',
+              required: true,
+              dependsOn: 'type',
+              options: categoryOptions,
+            },
+            {
+              name: 'categoryCustom',
+              label: 'Nueva categoría',
+              required: true,
+              showWhen: { field: 'category', value: '__OTHER__' },
+            },
             { name: 'amount', label: 'Monto', type: 'number', required: true },
             {
               name: 'currency',

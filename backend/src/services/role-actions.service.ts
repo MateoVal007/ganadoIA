@@ -180,7 +180,7 @@ export const roleActionsService = {
     input: {
       ranchId: number;
       animalId: number;
-      name: string;
+      treatmentNames: string[];
       description?: string;
       startDate: string;
       endDate?: string;
@@ -189,31 +189,38 @@ export const roleActionsService = {
     },
   ) {
     const context = await access(userId, input.ranchId, ['Veterinario']);
-    const [result] = await databasePool.execute<ResultSetHeader>(
-      `INSERT INTO treatments (animal_id,name,description,start_date,expected_end_date,treatment_status,veterinarian_id,observations) SELECT id,?,?,?,?,?,?,? FROM animals WHERE id=? AND ranch_id=? AND deleted_at IS NULL`,
-      [
-        input.name,
-        input.description ?? null,
-        input.startDate,
-        input.endDate ?? null,
-        input.status,
-        userId,
-        input.observations ?? null,
-        input.animalId,
-        input.ranchId,
-      ],
-    );
-    if (!result.affectedRows)
-      throw new AppError(400, 'El animal no pertenece al rancho seleccionado.');
+    const connection = await databasePool.getConnection();
+    const ids: number[] = [];
+    try {
+      await connection.beginTransaction();
+      const [animals] = await connection.query<RowDataPacket[]>(
+        'SELECT id FROM animals WHERE id=? AND ranch_id=? AND deleted_at IS NULL LIMIT 1',
+        [input.animalId, input.ranchId],
+      );
+      if (!animals[0]) throw new AppError(400, 'El animal no pertenece al rancho seleccionado.');
+      for (const treatmentName of input.treatmentNames) {
+        const [result] = await connection.execute<ResultSetHeader>(
+          `INSERT INTO treatments (animal_id,name,description,start_date,expected_end_date,treatment_status,veterinarian_id,observations) VALUES (?,?,?,?,?,?,?,?)`,
+          [input.animalId, treatmentName, input.description ?? null, input.startDate, input.endDate ?? null, input.status, userId, input.observations ?? null],
+        );
+        ids.push(result.insertId);
+      }
+      await connection.commit();
+    } catch (error) {
+      await connection.rollback();
+      throw error;
+    } finally {
+      connection.release();
+    }
     await notifyManagers(
       Number(context.organizationId),
       userId,
       'Nuevo tratamiento registrado',
-      `El veterinario registró el tratamiento ${input.name}.`,
+      `El veterinario registró ${input.treatmentNames.length} tratamiento(s): ${input.treatmentNames.join(', ')}.`,
       'TREATMENT',
-      result.insertId,
+      ids[0]!,
     );
-    return { id: result.insertId, message: 'Tratamiento registrado correctamente.' };
+    return { ids, message: `${ids.length} tratamiento(s) registrado(s) correctamente.` };
   },
   async createFinance(
     userId: number,
