@@ -15,7 +15,7 @@ const planSchema = z.object({
   description: z.string().trim().max(2000).optional(),
   monthlyPrice: z.number().nonnegative(),
   annualPrice: z.number().nonnegative(),
-  currency: z.enum(['BOB', 'MXN', 'USD', 'ARS']),
+  currency: z.literal('USD'),
   trialDays: z.number().int().nonnegative().max(365),
   recommended: z.boolean(),
   limits: z.object({

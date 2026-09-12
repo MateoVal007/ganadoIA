@@ -1,5 +1,6 @@
 import type { ResultSetHeader, RowDataPacket } from 'mysql2';
 import { databasePool } from '../config/database.js';
+import { currencyService } from '../services/currency.service.js';
 
 const rows = async (sql: string, values: unknown[] = []) => {
   const [result] = await databasePool.query<RowDataPacket[]>(sql, values);
@@ -8,13 +9,25 @@ const rows = async (sql: string, values: unknown[] = []) => {
 export class OwnerDataError extends Error {}
 
 export const ownerDashboardRepository = {
-  plans: () =>
-    rows(`SELECT p.id, LOWER(p.code) code, p.name, p.description,
+  async plans(country?: string) {
+    const plans = await rows(`SELECT p.id, LOWER(p.code) code, p.name, p.description,
       p.monthly_price price, p.annual_price annualPrice, p.currency,
       p.trial_days trialDays, p.is_recommended popular,
       JSON_OBJECTAGG(pl.limit_code, pl.limit_value) limits
       FROM plans p LEFT JOIN plan_limits pl ON pl.plan_id=p.id
-      WHERE p.status='ACTIVE' GROUP BY p.id ORDER BY p.monthly_price`),
+      WHERE p.status='ACTIVE' GROUP BY p.id ORDER BY p.monthly_price`);
+    const quote = await currencyService.quote(country);
+    return plans.map((plan) => ({
+      ...plan,
+      priceUsd: Number(plan.price),
+      annualPriceUsd: Number(plan.annualPrice),
+      price: Number((Number(plan.price) * quote.rate).toFixed(2)),
+      annualPrice: Number((Number(plan.annualPrice) * quote.rate).toFixed(2)),
+      currency: quote.currency,
+      country: quote.country,
+      exchangeRate: quote.rate,
+    }));
+  },
 
   async data(userId: number, selectedRanchId?: number) {
     const ranches = await rows(
@@ -210,7 +223,12 @@ export const ownerDashboardRepository = {
     );
   },
 
-  async changePlan(userId: number, planCode: string, billingPeriod: 'MONTHLY' | 'ANNUAL') {
+  async changePlan(
+    userId: number,
+    planCode: string,
+    billingPeriod: 'MONTHLY' | 'ANNUAL',
+    ranchId: number,
+  ) {
     const connection = await databasePool.getConnection();
     try {
       await connection.beginTransaction();
@@ -220,6 +238,11 @@ export const ownerDashboardRepository = {
       );
       const organizationId = Number(organizations[0]?.id);
       if (!organizationId) throw new OwnerDataError('Solo el propietario puede cambiar el plan.');
+      const [ranches] = await connection.query<RowDataPacket[]>(
+        "SELECT country FROM ranches WHERE id=? AND organization_id=? AND status='ACTIVE' AND deleted_at IS NULL LIMIT 1",
+        [ranchId, organizationId],
+      );
+      if (!ranches[0]) throw new OwnerDataError('El rancho seleccionado no es válido.');
       const [plans] = await connection.query<RowDataPacket[]>(
         "SELECT id,monthly_price monthlyPrice,annual_price annualPrice,currency FROM plans WHERE code=? AND status='ACTIVE' LIMIT 1",
         [planCode],
@@ -230,12 +253,14 @@ export const ownerDashboardRepository = {
         "UPDATE subscriptions SET status='CANCELLED',cancelled_at=NOW() WHERE organization_id=? AND status IN ('TRIAL','ACTIVE','PAYMENT_PENDING')",
         [organizationId],
       );
-      const amount = Number(billingPeriod === 'ANNUAL' ? plan.annualPrice : plan.monthlyPrice);
+      const quote = await currencyService.quote(String(ranches[0].country));
+      const usdAmount = Number(billingPeriod === 'ANNUAL' ? plan.annualPrice : plan.monthlyPrice);
+      const amount = Number((usdAmount * quote.rate).toFixed(2));
       const interval = billingPeriod === 'ANNUAL' ? 'YEAR' : 'MONTH';
       const [subscription] = await connection.execute<ResultSetHeader>(
         `INSERT INTO subscriptions (organization_id,plan_id,billing_period,start_date,end_date,next_billing_date,agreed_price,currency,auto_renew,status)
          VALUES (?,?,?,NOW(),DATE_ADD(NOW(),INTERVAL 1 ${interval}),DATE_ADD(NOW(),INTERVAL 1 ${interval}),?,?,1,'ACTIVE')`,
-        [organizationId, plan.id, billingPeriod, amount, plan.currency],
+        [organizationId, plan.id, billingPeriod, amount, quote.currency],
       );
       await connection.execute(
         `INSERT INTO payments (subscription_id,organization_id,provider,external_transaction_id,amount,currency,payment_date,status,is_simulation,registered_by)
@@ -245,7 +270,7 @@ export const ownerDashboardRepository = {
           organizationId,
           `SIM-${Date.now()}-${organizationId}`,
           amount,
-          plan.currency,
+          quote.currency,
           userId,
         ],
       );

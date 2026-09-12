@@ -23,7 +23,11 @@ export function ChangePlanPaymentPage() {
     setLoading(true);
     setError('');
     try {
-      const result = await ownerDashboardApi.changePlan(String(plan.code).toUpperCase(), period);
+      const result = await ownerDashboardApi.changePlan(
+        String(plan.code).toUpperCase(),
+        period,
+        Number(plan.ranchId),
+      );
       sessionStorage.removeItem('changePlan');
       setSuccess(result.message);
       setTimeout(() => navigate('/propietario/suscripcion', { replace: true }), 1200);

@@ -1,8 +1,8 @@
-export type CountryCode = 'BO' | 'AR' | 'MX';
+export type CountryCode = 'BO' | 'AR' | 'MX' | 'CL';
 
 export interface CountryOption {
   code: CountryCode;
-  name: 'Bolivia' | 'Argentina' | 'México';
+  name: 'Bolivia' | 'Argentina' | 'México' | 'Chile';
   dialCode: string;
   flag: string;
 }
@@ -14,12 +14,14 @@ export interface Plan {
   description: string;
   features: string[];
   popular?: boolean;
+  currency?: 'BOB' | 'ARS' | 'MXN' | 'CLP';
 }
 
 export const countries: CountryOption[] = [
   { code: 'BO', name: 'Bolivia', dialCode: '+591', flag: '🇧🇴' },
   { code: 'AR', name: 'Argentina', dialCode: '+54', flag: '🇦🇷' },
   { code: 'MX', name: 'México', dialCode: '+52', flag: '🇲🇽' },
+  { code: 'CL', name: 'Chile', dialCode: '+56', flag: '🇨🇱' },
 ];
 
 export const plans: Plan[] = [

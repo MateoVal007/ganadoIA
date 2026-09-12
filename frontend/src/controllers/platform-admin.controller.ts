@@ -14,7 +14,7 @@ export type PlanInput = {
   description?: string;
   monthlyPrice: number;
   annualPrice: number;
-  currency: 'BOB' | 'MXN' | 'USD' | 'ARS';
+  currency: 'USD';
   trialDays: number;
   recommended: boolean;
   limits: { MEMBERS: number; RANCHES: number; ANIMALS: number; AI_QUERIES: number };

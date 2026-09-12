@@ -95,7 +95,7 @@ const financeSchema = z.object({
   type: z.enum(['INCOME', 'EXPENSE']),
   category: z.string().trim().min(2).max(120),
   amount: z.number().positive(),
-  currency: z.enum(['BOB', 'ARS', 'MXN', 'USD']),
+  currency: z.enum(['BOB', 'ARS', 'MXN', 'CLP', 'USD']),
   date: z.string().datetime(),
   description: z.string().trim().max(255).optional(),
 });
@@ -152,7 +152,9 @@ const feedingPlanSchema = z.object({
 const planChangeSchema = z.object({
   planCode: z.enum(['BASIC', 'STANDARD', 'PREMIUM', 'PLATINUM']),
   billingPeriod: z.enum(['MONTHLY', 'ANNUAL']),
+  ranchId,
 });
+const planCountrySchema = z.enum(['Bolivia', 'Argentina', 'México', 'Mexico', 'Chile']).optional();
 
 const userId = (request: Parameters<RequestHandler>[0]) => {
   if (!request.auth?.sub) throw new AppError(401, 'Debes iniciar sesión.');
@@ -160,8 +162,11 @@ const userId = (request: Parameters<RequestHandler>[0]) => {
 };
 
 export const ownerDashboardController = {
-  plans: (async (_request, response) =>
-    jsonView(response, await ownerDashboardRepository.plans())) satisfies RequestHandler,
+  plans: (async (request, response) =>
+    jsonView(
+      response,
+      await ownerDashboardRepository.plans(planCountrySchema.parse(request.query.country)),
+    )) satisfies RequestHandler,
   data: (async (request, response) =>
     jsonView(
       response,
@@ -183,6 +188,7 @@ export const ownerDashboardController = {
           userId(request),
           input.planCode,
           input.billingPeriod,
+          input.ranchId,
         ),
       );
     } catch (error) {

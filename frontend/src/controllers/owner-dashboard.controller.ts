@@ -28,8 +28,10 @@ const authenticated = () => ({
 });
 
 export const ownerDashboardApi = {
-  async plans() {
-    return (await apiClient.get<Array<Record<string, unknown>>>('/owner/plans')).data;
+  async plans(country = 'Bolivia') {
+    return (
+      await apiClient.get<Array<Record<string, unknown>>>('/owner/plans', { params: { country } })
+    ).data;
   },
   async data(ranchId?: number) {
     return (
@@ -48,11 +50,11 @@ export const ownerDashboardApi = {
       )
     ).data;
   },
-  async changePlan(planCode: string, billingPeriod: 'MONTHLY' | 'ANNUAL') {
+  async changePlan(planCode: string, billingPeriod: 'MONTHLY' | 'ANNUAL', ranchId: number) {
     return (
       await apiClient.post<{ message: string }>(
         '/owner/subscription/change',
-        { planCode, billingPeriod },
+        { planCode, billingPeriod, ranchId },
         authenticated(),
       )
     ).data;

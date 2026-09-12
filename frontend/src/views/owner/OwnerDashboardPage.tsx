@@ -1606,6 +1606,7 @@ function Finanzas({ data, canWrite, onChanged, notify }: ModuleActionProps) {
                 { value: 'BOB', label: 'BOB' },
                 { value: 'ARS', label: 'ARS' },
                 { value: 'MXN', label: 'MXN' },
+                { value: 'CLP', label: 'CLP' },
                 { value: 'USD', label: 'USD' },
               ],
             },
@@ -2116,7 +2117,15 @@ function Ranchos({ data, onChanged, notify }: Omit<ModuleActionProps, 'canWrite'
           disabled={atLimit}
           fields={[
             { name: 'name', label: 'Nombre del rancho', required: true },
-            { name: 'country', label: 'País', required: true, value: 'Bolivia' },
+            {
+              name: 'country',
+              label: 'País',
+              required: true,
+              options: ['Bolivia', 'Argentina', 'México', 'Chile'].map((value) => ({
+                value,
+                label: value,
+              })),
+            },
             { name: 'department', label: 'Departamento' },
             { name: 'city', label: 'Ciudad o municipio' },
             {
@@ -2173,7 +2182,10 @@ function Suscripcion({ data, plans }: { data: OwnerData; plans: Array<Record<str
     ['Ranchos', data.ranches.length, currentLimits.RANCHES],
   ] as Array<[string, number, number]>;
   const choosePlan = (plan: Record<string, unknown>) => {
-    sessionStorage.setItem('changePlan', JSON.stringify(plan));
+    sessionStorage.setItem(
+      'changePlan',
+      JSON.stringify({ ...plan, ranchId: num(data.context?.ranchId) }),
+    );
     navigate('/cambiar-plan');
   };
   return (
@@ -2253,6 +2265,9 @@ function Suscripcion({ data, plans }: { data: OwnerData; plans: Array<Record<str
               >
                 {isCurrent ? 'Plan actual' : 'Cambiar a este plan'}
               </button>
+              <small className={styles.muted}>
+                Convertido desde USD para {text(p.country)} · tipo de cambio referencial
+              </small>
             </Card>
           );
         })}
@@ -2300,7 +2315,12 @@ export function OwnerDashboardPage() {
     [toast, setToast] = useState<{ kind: 'success' | 'error'; message: string } | null>(null);
   const load = (ranchId = selectedRanch) => {
     setLoading(true);
-    Promise.all([ownerDashboardApi.data(ranchId), ownerDashboardApi.plans()])
+    ownerDashboardApi
+      .data(ranchId)
+      .then(
+        async (d) =>
+          [d, await ownerDashboardApi.plans(text(d.context?.country, 'Bolivia'))] as const,
+      )
       .then(([d, p]) => {
         setData(d);
         setPlans(p);

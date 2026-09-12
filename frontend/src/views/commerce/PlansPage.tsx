@@ -7,10 +7,11 @@ import styles from './Commerce.module.css';
 export function PlansPage() {
   const navigate = useNavigate();
   const [plans, setPlans] = useState<Plan[]>([]);
+  const [country, setCountry] = useState('Bolivia');
   const [error, setError] = useState('');
   useEffect(() => {
     ownerDashboardApi
-      .plans()
+      .plans(country)
       .then((rows) =>
         setPlans(
           rows.map((row) => ({
@@ -19,6 +20,7 @@ export function PlansPage() {
             price: Number(row.price),
             description: String(row.description ?? ''),
             popular: Boolean(row.popular),
+            currency: String(row.currency) as Plan['currency'],
             features: Object.entries((row.limits ?? {}) as Record<string, number>).map(
               ([key, value]) => `${key}: ${value < 0 ? 'Sin límite' : value}`,
             ),
@@ -26,7 +28,7 @@ export function PlansPage() {
         ),
       )
       .catch(() => setError('No se pudieron cargar los planes. Intenta nuevamente.'));
-  }, []);
+  }, [country]);
   const choose = (planId: string) => {
     sessionStorage.setItem('selectedPlan', planId);
     navigate('/registro');
@@ -44,6 +46,14 @@ export function PlansPage() {
         </Link>
       </header>
       {error && <div className={styles.error}>{error}</div>}
+      <label className={styles.field}>
+        País del rancho
+        <select value={country} onChange={(event) => setCountry(event.target.value)}>
+          {['Bolivia', 'Argentina', 'México', 'Chile'].map((value) => (
+            <option key={value}>{value}</option>
+          ))}
+        </select>
+      </label>
       <section className={styles.plans}>
         {plans.map((plan) => (
           <article key={plan.id} className={`${styles.plan} ${plan.popular ? styles.popular : ''}`}>
@@ -51,7 +61,11 @@ export function PlansPage() {
             <h2>{plan.name}</h2>
             <p>{plan.description}</p>
             <div className={styles.price}>
-              ${plan.price.toLocaleString()} <small>MXN/mes</small>
+              {new Intl.NumberFormat('es', {
+                style: 'currency',
+                currency: plan.currency ?? 'BOB',
+              }).format(plan.price)}{' '}
+              <small>{plan.currency}/mes</small>
             </div>
             <ul className={styles.features}>
               {plan.features.map((feature) => (

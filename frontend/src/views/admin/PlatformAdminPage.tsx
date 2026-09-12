@@ -268,7 +268,7 @@ const blankPlan: PlanInput = {
   description: '',
   monthlyPrice: 0,
   annualPrice: 0,
-  currency: 'MXN',
+  currency: 'USD',
   trialDays: 10,
   recommended: false,
   limits: { MEMBERS: 3, RANCHES: 1, ANIMALS: 200, AI_QUERIES: 20 },
@@ -292,7 +292,7 @@ function Plans({
       description: text(p.description, ''),
       monthlyPrice: num(p.monthlyPrice),
       annualPrice: num(p.annualPrice),
-      currency: text(p.currency, 'MXN') as PlanInput['currency'],
+      currency: 'USD',
       trialDays: num(p.trialDays),
       recommended: Boolean(p.recommended),
       limits: {
@@ -417,24 +417,8 @@ function Plans({
                   </label>
                 ))}
                 <label>
-                  Moneda
-                  <select
-                    value={editing.input.currency}
-                    onChange={(e) =>
-                      setEditing({
-                        ...editing,
-                        input: {
-                          ...editing.input,
-                          currency: e.target.value as PlanInput['currency'],
-                        },
-                      })
-                    }
-                  >
-                    <option>MXN</option>
-                    <option>BOB</option>
-                    <option>USD</option>
-                    <option>ARS</option>
-                  </select>
+                  Moneda base
+                  <input value="USD" readOnly aria-readonly="true" />
                 </label>
                 <label className={styles.full}>
                   Descripción
