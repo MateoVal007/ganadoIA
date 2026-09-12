@@ -121,7 +121,7 @@ export const ownerDashboardRepository = {
         [ranchId],
       ),
       rows(
-        `SELECT i.id,i.item_code code,i.name,i.category,i.unit,i.minimum_stock minimumStock,
+        `SELECT i.id,i.item_code code,i.name,CASE WHEN i.category='OTHER' THEN COALESCE(i.custom_category,'Otro') ELSE i.category END category,i.unit,i.minimum_stock minimumStock,
         i.unit_cost unitCost,COALESCE(SUM(b.quantity),0) quantity,MIN(b.expiration_date) expirationDate
         FROM inventory_items i LEFT JOIN inventory_batches b ON b.inventory_item_id=i.id
         LEFT JOIN warehouses w ON w.id=b.warehouse_id

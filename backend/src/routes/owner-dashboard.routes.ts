@@ -42,6 +42,11 @@ ownerDashboardRouter.post(
   asyncHandler(ownerDashboardController.createInventory),
 );
 ownerDashboardRouter.post(
+  '/ranches',
+  authenticate,
+  asyncHandler(ownerDashboardController.createRanch),
+);
+ownerDashboardRouter.post(
   '/field-reports',
   authenticate,
   asyncHandler(ownerDashboardController.createFieldReport),

@@ -60,6 +60,74 @@ async function access(userId: number, ranchId: number, roles: RoleName[]) {
 }
 
 export const roleActionsService = {
+  async createRanch(
+    userId: number,
+    input: {
+      name: string;
+      country: string;
+      department?: string;
+      city?: string;
+      surface?: number;
+      productionType: string;
+    },
+  ) {
+    const connection = await databasePool.getConnection();
+    try {
+      await connection.beginTransaction();
+      const [organizations] = await connection.query<RowDataPacket[]>(
+        `SELECT o.id,
+          COALESCE((SELECT pl.limit_value FROM subscriptions s
+            JOIN plan_limits pl ON pl.plan_id=s.plan_id AND pl.limit_code='RANCHES'
+            WHERE s.organization_id=o.id AND s.status IN ('ACTIVE','TRIAL')
+            ORDER BY s.id DESC LIMIT 1),0) ranchLimit,
+          (SELECT COUNT(*) FROM ranches r WHERE r.organization_id=o.id AND r.status='ACTIVE' AND r.deleted_at IS NULL) ranchCount
+         FROM organizations o WHERE o.owner_user_id=? AND o.status='ACTIVE' LIMIT 1 FOR UPDATE`,
+        [userId],
+      );
+      const organization = organizations[0];
+      if (!organization) throw new AppError(403, 'Solo el propietario puede crear ranchos.');
+      const limit = Number(organization.ranchLimit);
+      const count = Number(organization.ranchCount);
+      if (limit === 0)
+        throw new AppError(409, 'Tu organización no tiene un plan activo con ranchos disponibles.');
+      if (limit > 0 && count >= limit)
+        throw new AppError(409, `Tu plan permite un máximo de ${limit} rancho(s).`);
+      const [duplicate] = await connection.query<RowDataPacket[]>(
+        'SELECT id FROM ranches WHERE organization_id=? AND LOWER(name)=LOWER(?) AND deleted_at IS NULL LIMIT 1',
+        [organization.id, input.name],
+      );
+      if (duplicate[0]) throw new AppError(409, 'Ya existe un rancho con ese nombre.');
+      const [result] = await connection.execute<ResultSetHeader>(
+        `INSERT INTO ranches (organization_id,name,country,department,city,surface_hectares,production_type,status)
+         VALUES (?,?,?,?,?,?,?,'ACTIVE')`,
+        [
+          organization.id,
+          input.name,
+          input.country,
+          input.department ?? null,
+          input.city ?? null,
+          input.surface ?? null,
+          input.productionType,
+        ],
+      );
+      const [memberships] = await connection.query<RowDataPacket[]>(
+        "SELECT id FROM organization_users WHERE organization_id=? AND user_id=? AND status='ACTIVE' LIMIT 1",
+        [organization.id, userId],
+      );
+      if (memberships[0])
+        await connection.execute(
+          'INSERT IGNORE INTO user_ranches (organization_user_id,ranch_id) VALUES (?,?)',
+          [memberships[0].id, result.insertId],
+        );
+      await connection.commit();
+      return { id: result.insertId, message: 'Rancho registrado correctamente.' };
+    } catch (error) {
+      await connection.rollback();
+      throw error;
+    } finally {
+      connection.release();
+    }
+  },
   async createWeight(
     userId: number,
     input: {
@@ -201,7 +269,16 @@ export const roleActionsService = {
       for (const treatmentName of input.treatmentNames) {
         const [result] = await connection.execute<ResultSetHeader>(
           `INSERT INTO treatments (animal_id,name,description,start_date,expected_end_date,treatment_status,veterinarian_id,observations) VALUES (?,?,?,?,?,?,?,?)`,
-          [input.animalId, treatmentName, input.description ?? null, input.startDate, input.endDate ?? null, input.status, userId, input.observations ?? null],
+          [
+            input.animalId,
+            treatmentName,
+            input.description ?? null,
+            input.startDate,
+            input.endDate ?? null,
+            input.status,
+            userId,
+            input.observations ?? null,
+          ],
         );
         ids.push(result.insertId);
       }
@@ -266,6 +343,7 @@ export const roleActionsService = {
       code: string;
       name: string;
       category: string;
+      customCategory?: string;
       unit: string;
       quantity: number;
       minimumStock?: number;
@@ -278,12 +356,13 @@ export const roleActionsService = {
     try {
       await connection.beginTransaction();
       const [item] = await connection.execute<ResultSetHeader>(
-        `INSERT INTO inventory_items (organization_id,item_code,name,category,unit,minimum_stock,unit_cost,description,is_active) VALUES (?,?,?,?,?,?,?,?,1)`,
+        `INSERT INTO inventory_items (organization_id,item_code,name,category,custom_category,unit,minimum_stock,unit_cost,description,is_active) VALUES (?,?,?,?,?,?,?,?,?,1)`,
         [
           context.organizationId,
           input.code,
           input.name,
           input.category,
+          input.customCategory ?? null,
           input.unit,
           input.minimumStock ?? null,
           input.unitCost ?? null,

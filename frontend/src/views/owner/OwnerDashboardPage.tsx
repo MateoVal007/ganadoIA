@@ -64,6 +64,7 @@ const icons: Record<OwnerSection, LucideIcon> = {
   colaboradores: Users,
   campo: ClipboardList,
   suscripcion: CreditCard,
+  ranchos: Building2,
 };
 const titles: Record<OwnerSection, [string, string]> = {
   dashboard: ['Dashboard', 'Resumen general de tu operación ganadera'],
@@ -81,6 +82,7 @@ const titles: Record<OwnerSection, [string, string]> = {
   colaboradores: ['Colaboradores y Socios', 'Usuarios vinculados a tu organización'],
   campo: ['Reportes de campo', 'Novedades enviadas desde el rancho'],
   suscripcion: ['Mi Suscripción', 'Plan activo y límites contratados'],
+  ranchos: ['Mis ranchos', 'Administra los ranchos permitidos por tu plan'],
 };
 const empty: OwnerData = {
   context: null,
@@ -154,7 +156,7 @@ type ActionField = {
   searchable?: boolean;
   multiple?: boolean;
   dependsOn?: string;
-  showWhen?: { field: string; value: string };
+  showWhen?: { field: string; value: string; mode?: 'equals' | 'includes' };
   step?: string;
   min?: string;
   max?: string;
@@ -179,6 +181,7 @@ function RoleAction({
   onChanged,
   method = 'post',
   inline = false,
+  disabled = false,
 }: {
   title: string;
   path: string;
@@ -188,6 +191,7 @@ function RoleAction({
   onChanged: () => void;
   method?: 'post' | 'put';
   inline?: boolean;
+  disabled?: boolean;
 }) {
   const ActionIcon = title.startsWith('Editar')
     ? Pencil
@@ -203,20 +207,30 @@ function RoleAction({
               ? Package
               : title.toLowerCase().includes('colaborador')
                 ? UserPlus
-                : Plus;
+                : title.toLowerCase().includes('rancho')
+                  ? Building2
+                  : Plus;
   const [open, setOpen] = useState(false),
     [saving, setSaving] = useState(false),
-    [selections, setSelections] = useState<Record<string, string>>(() => actionDefaults(fields));
+    [selections, setSelections] = useState<Record<string, string>>(() => actionDefaults(fields)),
+    [multiSelections, setMultiSelections] = useState<Record<string, string[]>>({});
   const openForm = () => {
     setSelections(actionDefaults(fields));
+    setMultiSelections({});
     setOpen(true);
+  };
+  const isVisible = (field: ActionField) => {
+    if (!field.showWhen) return true;
+    return field.showWhen.mode === 'includes'
+      ? (multiSelections[field.showWhen.field] ?? []).includes(field.showWhen.value)
+      : selections[field.showWhen.field] === field.showWhen.value;
   };
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const values = new FormData(event.currentTarget);
     const input: Record<string, unknown> = { ranchId };
     for (const field of fields) {
-      if (field.showWhen && selections[field.showWhen.field] !== field.showWhen.value) continue;
+      if (!isVisible(field)) continue;
       if (field.multiple) {
         const selected = values.getAll(field.name).map(String).filter(Boolean);
         if (field.required && !selected.length) {
@@ -239,6 +253,17 @@ function RoleAction({
       input.category = String(input.categoryCustom ?? '').trim();
       delete input.categoryCustom;
     }
+    if (path === 'inventory' && input.category === 'OTHER') {
+      input.customCategory = String(input.categoryCustom ?? '').trim();
+      delete input.categoryCustom;
+    }
+    if (Array.isArray(input.treatmentNames)) {
+      const custom = String(input.customTreatmentName ?? '').trim();
+      input.treatmentNames = input.treatmentNames.map((name) =>
+        name === '__OTHER_TREATMENT__' ? custom : name,
+      );
+      delete input.customTreatmentName;
+    }
     setSaving(true);
     try {
       const result = await ownerDashboardApi.createRoleRecord(path, input, method);
@@ -254,7 +279,7 @@ function RoleAction({
   return (
     <>
       <div className={inline ? styles.inlineAction : styles.actions}>
-        <button className={styles.primary} onClick={openForm}>
+        <button className={styles.primary} onClick={openForm} disabled={disabled}>
           <ActionIcon size={17} />
           {title}
         </button>
@@ -276,8 +301,7 @@ function RoleAction({
             <form onSubmit={submit}>
               <div className={styles.formGrid}>
                 {fields.map((field) => {
-                  if (field.showWhen && selections[field.showWhen.field] !== field.showWhen.value)
-                    return null;
+                  if (!isVisible(field)) return null;
                   const availableOptions = field.dependsOn
                     ? (field.options ?? []).filter(
                         (option) =>
@@ -291,7 +315,23 @@ function RoleAction({
                         <div className={styles.checkboxList}>
                           {availableOptions.map((option) => (
                             <label key={option.value}>
-                              <input type="checkbox" name={field.name} value={option.value} />
+                              <input
+                                type="checkbox"
+                                name={field.name}
+                                value={option.value}
+                                checked={(multiSelections[field.name] ?? []).includes(option.value)}
+                                onChange={(event) =>
+                                  setMultiSelections((current) => {
+                                    const selected = current[field.name] ?? [];
+                                    return {
+                                      ...current,
+                                      [field.name]: event.target.checked
+                                        ? [...selected, option.value]
+                                        : selected.filter((value) => value !== option.value),
+                                    };
+                                  })
+                                }
+                              />
                               <span>{option.label}</span>
                             </label>
                           ))}
@@ -299,72 +339,72 @@ function RoleAction({
                       </fieldset>
                     );
                   return (
-                  <label key={field.name}>
-                    {field.label}
-                    {field.options ? (
-                      <>
-                        {field.searchable && (
-                          <div className={styles.search}>
-                            <Search size={17} />
-                            <input
-                              type="search"
-                              placeholder="Buscar por código o nombre"
-                              onChange={(event) => {
-                                const query = event.target.value.toLowerCase().trim();
-                                const match = availableOptions.find((option) =>
-                                  option.label.toLowerCase().includes(query),
-                                );
-                                if (match)
-                                  setSelections((current) => ({
-                                    ...current,
-                                    [field.name]: match.value,
-                                  }));
-                              }}
-                            />
-                          </div>
-                        )}
-                        <select
-                          name={field.name}
-                          required={field.required}
-                          value={selections[field.name] ?? ''}
-                          onChange={(event) => {
-                            const value = event.target.value;
-                            setSelections((current) => {
-                              const next = { ...current, [field.name]: value };
-                              for (const dependent of fields.filter(
-                                (candidate) => candidate.dependsOn === field.name,
-                              )) {
-                                const options = (dependent.options ?? []).filter(
-                                  (option) => !option.when || option.when === value,
-                                );
-                                next[dependent.name] = options[0]?.value ?? '';
-                              }
-                              return next;
-                            });
-                          }}
-                        >
-                          {!availableOptions.length && (
-                            <option value="">No hay opciones disponibles</option>
+                    <label key={field.name}>
+                      {field.label}
+                      {field.options ? (
+                        <>
+                          {field.searchable && (
+                            <div className={styles.search}>
+                              <Search size={17} />
+                              <input
+                                type="search"
+                                placeholder="Buscar por código o nombre"
+                                onChange={(event) => {
+                                  const query = event.target.value.toLowerCase().trim();
+                                  const match = availableOptions.find((option) =>
+                                    option.label.toLowerCase().includes(query),
+                                  );
+                                  if (match)
+                                    setSelections((current) => ({
+                                      ...current,
+                                      [field.name]: match.value,
+                                    }));
+                                }}
+                              />
+                            </div>
                           )}
-                          {availableOptions.map((option) => (
-                            <option value={option.value} key={option.value}>
-                              {option.label}
-                            </option>
-                          ))}
-                        </select>
-                      </>
-                    ) : (
-                      <input
-                        name={field.name}
-                        type={field.type ?? 'text'}
-                        required={field.required}
-                        defaultValue={field.value}
-                        step={field.step}
-                        min={field.min}
-                        max={field.max}
-                      />
-                    )}
-                  </label>
+                          <select
+                            name={field.name}
+                            required={field.required}
+                            value={selections[field.name] ?? ''}
+                            onChange={(event) => {
+                              const value = event.target.value;
+                              setSelections((current) => {
+                                const next = { ...current, [field.name]: value };
+                                for (const dependent of fields.filter(
+                                  (candidate) => candidate.dependsOn === field.name,
+                                )) {
+                                  const options = (dependent.options ?? []).filter(
+                                    (option) => !option.when || option.when === value,
+                                  );
+                                  next[dependent.name] = options[0]?.value ?? '';
+                                }
+                                return next;
+                              });
+                            }}
+                          >
+                            {!availableOptions.length && (
+                              <option value="">No hay opciones disponibles</option>
+                            )}
+                            {availableOptions.map((option) => (
+                              <option value={option.value} key={option.value}>
+                                {option.label}
+                              </option>
+                            ))}
+                          </select>
+                        </>
+                      ) : (
+                        <input
+                          name={field.name}
+                          type={field.type ?? 'text'}
+                          required={field.required}
+                          defaultValue={field.value}
+                          step={field.step}
+                          min={field.min}
+                          max={field.max}
+                        />
+                      )}
+                    </label>
                   );
                 })}
               </div>
@@ -1264,7 +1304,20 @@ function Veterinaria({ data, canWrite, onChanged, notify }: ModuleActionProps) {
                   label: 'Tipos de tratamiento (puedes elegir varios)',
                   required: true,
                   multiple: true,
-                  options: treatmentTypes.map((name) => ({ value: name, label: name })),
+                  options: treatmentTypes.map((name) => ({
+                    value: name === 'Otro tratamiento veterinario' ? '__OTHER_TREATMENT__' : name,
+                    label: name,
+                  })),
+                },
+                {
+                  name: 'customTreatmentName',
+                  label: 'Especifica el otro tratamiento',
+                  required: true,
+                  showWhen: {
+                    field: 'treatmentNames',
+                    value: '__OTHER_TREATMENT__',
+                    mode: 'includes',
+                  },
                 },
                 { name: 'startDate', label: 'Fecha inicial', type: 'date', required: true },
                 { name: 'endDate', label: 'Fecha final', type: 'date' },
@@ -1396,17 +1449,39 @@ function Inventario({ data, canWrite, onChanged, notify }: ModuleActionProps) {
               ],
             },
             {
+              name: 'categoryCustom',
+              label: 'Especifica la otra categoría',
+              required: true,
+              showWhen: { field: 'category', value: 'OTHER' },
+            },
+            {
               name: 'unit',
               label: 'Unidad',
               required: true,
               options: [
-                ['kg', 'Kilogramo (kg)'], ['g', 'Gramo (g)'], ['mg', 'Miligramo (mg)'],
-                ['t', 'Tonelada (t)'], ['L', 'Litro (L)'], ['mL', 'Mililitro (mL)'],
-                ['m', 'Metro (m)'], ['cm', 'Centímetro (cm)'], ['m²', 'Metro cuadrado (m²)'],
-                ['m³', 'Metro cúbico (m³)'], ['unidad', 'Unidad'], ['dosis', 'Dosis'],
-                ['tableta', 'Tableta'], ['cápsula', 'Cápsula'], ['ampolla', 'Ampolla'],
-                ['vial', 'Vial'], ['frasco', 'Frasco'], ['bolsa', 'Bolsa'], ['saco', 'Saco'],
-                ['paquete', 'Paquete'], ['caja', 'Caja'], ['rollo', 'Rollo'], ['par', 'Par'],
+                ['kg', 'Kilogramo (kg)'],
+                ['g', 'Gramo (g)'],
+                ['mg', 'Miligramo (mg)'],
+                ['t', 'Tonelada (t)'],
+                ['L', 'Litro (L)'],
+                ['mL', 'Mililitro (mL)'],
+                ['m', 'Metro (m)'],
+                ['cm', 'Centímetro (cm)'],
+                ['m²', 'Metro cuadrado (m²)'],
+                ['m³', 'Metro cúbico (m³)'],
+                ['unidad', 'Unidad'],
+                ['dosis', 'Dosis'],
+                ['tableta', 'Tableta'],
+                ['cápsula', 'Cápsula'],
+                ['ampolla', 'Ampolla'],
+                ['vial', 'Vial'],
+                ['frasco', 'Frasco'],
+                ['bolsa', 'Bolsa'],
+                ['saco', 'Saco'],
+                ['paquete', 'Paquete'],
+                ['caja', 'Caja'],
+                ['rollo', 'Rollo'],
+                ['par', 'Par'],
                 ['gal', 'Galón (gal)'],
               ].map(([value, label]) => ({ value, label })),
             },
@@ -1448,8 +1523,29 @@ function Finanzas({ data, canWrite, onChanged, notify }: ModuleActionProps) {
       .filter((f) => f.type === 'EXPENSE')
       .reduce((s, f) => s + num(f.amount), 0),
     standardCategories = [
-      ...['Venta de ganado', 'Venta de leche', 'Venta de productos', 'Servicios prestados', 'Subsidios y apoyos', 'Reembolsos', 'Otros ingresos'].map((label) => ({ value: label, label, when: 'INCOME' })),
-      ...['Alimentación', 'Veterinaria y medicamentos', 'Nómina', 'Transporte', 'Mantenimiento', 'Infraestructura', 'Servicios', 'Compra de ganado', 'Seguros', 'Impuestos', 'Equipamiento', 'Otros gastos'].map((label) => ({ value: label, label, when: 'EXPENSE' })),
+      ...[
+        'Venta de ganado',
+        'Venta de leche',
+        'Venta de productos',
+        'Servicios prestados',
+        'Subsidios y apoyos',
+        'Reembolsos',
+        'Otros ingresos',
+      ].map((label) => ({ value: label, label, when: 'INCOME' })),
+      ...[
+        'Alimentación',
+        'Veterinaria y medicamentos',
+        'Nómina',
+        'Transporte',
+        'Mantenimiento',
+        'Infraestructura',
+        'Servicios',
+        'Compra de ganado',
+        'Seguros',
+        'Impuestos',
+        'Equipamiento',
+        'Otros gastos',
+      ].map((label) => ({ value: label, label, when: 'EXPENSE' })),
     ],
     existingCategories = data.financialCategories.map((category) => ({
       value: text(category.name),
@@ -1457,7 +1553,14 @@ function Finanzas({ data, canWrite, onChanged, notify }: ModuleActionProps) {
       when: text(category.type),
     })),
     categoryOptions = [...existingCategories, ...standardCategories]
-      .filter((option, index, all) => all.findIndex((item) => item.value.toLocaleLowerCase() === option.value.toLocaleLowerCase() && item.when === option.when) === index)
+      .filter(
+        (option, index, all) =>
+          all.findIndex(
+            (item) =>
+              item.value.toLocaleLowerCase() === option.value.toLocaleLowerCase() &&
+              item.when === option.when,
+          ) === index,
+      )
       .concat([
         { value: '__OTHER__', label: 'Otros (escribir nueva categoría)', when: 'INCOME' },
         { value: '__OTHER__', label: 'Otros (escribir nueva categoría)', when: 'EXPENSE' },
@@ -1982,6 +2085,78 @@ function Colaboradores({
     </>
   );
 }
+function Ranchos({ data, onChanged, notify }: Omit<ModuleActionProps, 'canWrite'>) {
+  const limits = (
+    typeof data.subscription?.limits === 'string'
+      ? JSON.parse(data.subscription.limits)
+      : (data.subscription?.limits ?? {})
+  ) as Record<string, number>;
+  const limit = Number(limits.RANCHES ?? 0);
+  const atLimit = limit === 0 || (limit > 0 && data.ranches.length >= limit);
+  return (
+    <>
+      <div className={styles.moduleToolbar}>
+        <div>
+          <strong>
+            {data.ranches.length} de {limit < 0 ? 'ranchos ilimitados' : `${limit} ranchos`}
+          </strong>
+          <span className={styles.muted}>
+            {atLimit
+              ? 'Alcanzaste el límite de tu plan. Puedes ampliarlo desde Mi suscripción.'
+              : 'Puedes registrar otro rancho con tu plan actual.'}
+          </span>
+        </div>
+        <RoleAction
+          inline
+          title="Registrar rancho"
+          path="ranches"
+          ranchId={num(data.context?.ranchId)}
+          notify={notify}
+          onChanged={onChanged}
+          disabled={atLimit}
+          fields={[
+            { name: 'name', label: 'Nombre del rancho', required: true },
+            { name: 'country', label: 'País', required: true, value: 'Bolivia' },
+            { name: 'department', label: 'Departamento' },
+            { name: 'city', label: 'Ciudad o municipio' },
+            {
+              name: 'surface',
+              label: 'Superficie (hectáreas)',
+              type: 'number',
+              step: '0.01',
+              min: '0.01',
+            },
+            {
+              name: 'productionType',
+              label: 'Tipo de producción',
+              required: true,
+              options: ['Cría', 'Leche', 'Engorde', 'Doble propósito', 'Mixto', 'Otro'].map(
+                (value) => ({ value, label: value }),
+              ),
+            },
+          ]}
+        />
+      </div>
+      <div className={styles.zoneGrid}>
+        {data.ranches.map((ranch) => (
+          <Card key={text(ranch.ranchId)}>
+            <Building2 className={styles.metricIcon} />
+            <h2>{text(ranch.ranchName)}</h2>
+            <p>
+              {[text(ranch.city, ''), text(ranch.department, ''), text(ranch.country, '')]
+                .filter(Boolean)
+                .join(', ')}
+            </p>
+            <span className={styles.muted}>
+              {text(ranch.productionType, 'Producción no especificada')}
+              {ranch.surface ? ` · ${text(ranch.surface)} ha` : ''}
+            </span>
+          </Card>
+        ))}
+      </div>
+    </>
+  );
+}
 function Suscripcion({ data, plans }: { data: OwnerData; plans: Array<Record<string, unknown>> }) {
   const s = data.subscription;
   const navigate = useNavigate();
@@ -2096,7 +2271,7 @@ const roleLabels: Record<AuthUser['role'], string> = {
 const sectionsByRole: Record<AuthUser['role'], OwnerSection[]> = {
   PLATFORM_ADMIN: ownerNavigation.map((item) => item.id),
   RANCH_OWNER: ownerNavigation.map((item) => item.id),
-  CO_OWNER: ownerNavigation.map((item) => item.id),
+  CO_OWNER: ownerNavigation.filter((item) => item.id !== 'ranchos').map((item) => item.id),
   VETERINARIAN: ['dashboard', 'pesajes', 'veterinaria', 'notificaciones'],
   FIELD_COLLABORATOR: [
     'dashboard',
@@ -2229,6 +2404,7 @@ export function OwnerDashboardPage() {
       />
     ),
     suscripcion: <Suscripcion data={data} plans={plans} />,
+    ranchos: <Ranchos data={data} onChanged={load} notify={setToast} />,
   };
   const ranch = text(data.context?.ranchName, 'Mi Rancho');
   return (

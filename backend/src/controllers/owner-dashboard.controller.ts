@@ -99,16 +99,30 @@ const financeSchema = z.object({
   date: z.string().datetime(),
   description: z.string().trim().max(255).optional(),
 });
-const inventorySchema = z.object({
-  ranchId,
-  code: z.string().trim().min(1).max(100),
+const inventorySchema = z
+  .object({
+    ranchId,
+    code: z.string().trim().min(1).max(100),
+    name: z.string().trim().min(2).max(150),
+    category: z.enum(['FOOD', 'MEDICATION', 'VACCINE', 'TOOL', 'SUPPLY', 'OTHER']),
+    customCategory: z.string().trim().min(2).max(80).optional(),
+    unit: z.string().trim().min(1).max(30),
+    quantity: z.number().nonnegative(),
+    minimumStock: z.number().nonnegative().optional(),
+    unitCost: z.number().nonnegative().optional(),
+    description: z.string().trim().max(2000).optional(),
+  })
+  .refine((input) => input.category !== 'OTHER' || Boolean(input.customCategory), {
+    path: ['customCategory'],
+    message: 'Especifica la categoría del producto.',
+  });
+const ranchSchema = z.object({
   name: z.string().trim().min(2).max(150),
-  category: z.enum(['FOOD', 'MEDICATION', 'VACCINE', 'TOOL', 'SUPPLY', 'OTHER']),
-  unit: z.string().trim().min(1).max(30),
-  quantity: z.number().nonnegative(),
-  minimumStock: z.number().nonnegative().optional(),
-  unitCost: z.number().nonnegative().optional(),
-  description: z.string().trim().max(2000).optional(),
+  country: z.string().trim().min(2).max(100),
+  department: z.string().trim().max(100).optional(),
+  city: z.string().trim().max(100).optional(),
+  surface: z.number().positive().max(100_000_000).optional(),
+  productionType: z.enum(['Cría', 'Leche', 'Engorde', 'Doble propósito', 'Mixto', 'Otro']),
 });
 const fieldReportSchema = z.object({
   ranchId,
@@ -254,6 +268,12 @@ export const ownerDashboardController = {
         userId(request),
         inventorySchema.parse(request.body),
       ),
+      201,
+    )) satisfies RequestHandler,
+  createRanch: (async (request, response) =>
+    jsonView(
+      response,
+      await roleActionsService.createRanch(userId(request), ranchSchema.parse(request.body)),
       201,
     )) satisfies RequestHandler,
   createFieldReport: (async (request, response) =>
