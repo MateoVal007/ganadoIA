@@ -834,6 +834,18 @@ th {
   box-shadow: 0 14px 40px #12291f35;
   animation: toastIn 0.28s ease-out;
 }
+:global(:root[data-theme='dark']) .zone {
+  border-color: var(--border);
+  background: #172820;
+  color: var(--text);
+}
+:global(:root[data-theme='dark']) .zone strong,
+:global(:root[data-theme='dark']) .zone b {
+  color: #eef9f3;
+}
+:global(:root[data-theme='dark']) .zone span {
+  color: #afc0b7;
+}
 .toastSuccess {
   background: #137044;
 }
@@ -1239,5 +1251,124 @@ tbody tr:hover {
   .botMessage,
   .userMessage {
     max-width: 92%;
+  }
+}
+
+/* Dark-mode contrast is intentionally scoped to the owner workspace. */
+:global(:root[data-theme='dark']) .search {
+  border-color: #b8c8c0;
+  background: #fff !important;
+  color: #10251c !important;
+}
+:global(:root[data-theme='dark']) .search input {
+  background: #fff !important;
+  color: #10251c !important;
+  caret-color: #14683f;
+}
+:global(:root[data-theme='dark']) .search input::placeholder {
+  color: #617168 !important;
+  opacity: 1;
+}
+:global(:root[data-theme='dark']) .search svg {
+  color: #14683f !important;
+}
+
+:global(:root[data-theme='dark']) .actions button,
+:global(:root[data-theme='dark']) .reportGrid button,
+:global(:root[data-theme='dark']) .reportHeader button,
+:global(:root[data-theme='dark']) .reportButtons button,
+:global(:root[data-theme='dark']) .notification button {
+  border: 0 !important;
+  border-radius: 12px;
+  background: linear-gradient(135deg, #198653, #0f6840) !important;
+  color: #fff !important;
+  box-shadow: 0 8px 20px rgb(4 24 16 / 28%);
+}
+:global(:root[data-theme='dark']) .actions button svg,
+:global(:root[data-theme='dark']) .reportGrid button svg,
+:global(:root[data-theme='dark']) .reportHeader button svg,
+:global(:root[data-theme='dark']) .reportButtons button svg,
+:global(:root[data-theme='dark']) .notification button svg {
+  color: #fff !important;
+  stroke: currentColor;
+}
+
+:global(:root[data-theme='dark']) .segmentedControl {
+  border-color: #355448;
+  background: #172820 !important;
+}
+:global(:root[data-theme='dark']) .segmentedControl button {
+  color: #c7d8cf !important;
+}
+:global(:root[data-theme='dark']) .segmentedControl button:hover {
+  background: #213b30 !important;
+  color: #fff !important;
+}
+:global(:root[data-theme='dark']) .segmentedControl .selectedAction {
+  border: 0 !important;
+  background: linear-gradient(135deg, #198653, #0f6840) !important;
+  color: #fff !important;
+  box-shadow: 0 5px 14px rgb(4 24 16 / 25%);
+}
+
+:global(:root[data-theme='dark']) .reportHeader {
+  border-color: #d9e1dc;
+  background: #fff !important;
+  color: #10251c !important;
+}
+:global(:root[data-theme='dark']) .reportHeader p {
+  color: #53645b !important;
+}
+:global(:root[data-theme='dark']) .reportGrid .card p {
+  color: #b9cbc1 !important;
+}
+
+:global(:root[data-theme='dark']) .alert {
+  border-color: #f3bcbc;
+  background: #fff0f0 !important;
+  color: #a20f18 !important;
+}
+:global(:root[data-theme='dark']) .alert strong {
+  color: #8d1018 !important;
+}
+:global(:root[data-theme='dark']) .alert span {
+  color: #70484a !important;
+}
+:global(:root[data-theme='dark']) .notification {
+  color: #eef9f3 !important;
+}
+:global(:root[data-theme='dark']) .notification strong {
+  color: #eef9f3 !important;
+}
+:global(:root[data-theme='dark']) .notification div span {
+  color: #b8cbc1 !important;
+}
+:global(:root[data-theme='dark']) .notification > svg {
+  color: #75d7a3 !important;
+}
+:global(:root[data-theme='dark']) .read {
+  opacity: 0.76;
+}
+
+.modal {
+  width: min(820px, calc(100vw - 2rem));
+}
+.modal footer {
+  flex-wrap: wrap;
+}
+.modal footer button {
+  min-width: 0;
+  max-width: 100%;
+  white-space: normal;
+}
+
+@media (max-width: 720px) {
+  .modal {
+    width: 100%;
+    max-height: calc(100dvh - 0.5rem);
+  }
+  .modal footer button {
+    flex: 1 1 130px;
+    padding-inline: 0.75rem;
   }
 }

@@ -90,20 +90,20 @@ body {
 :root[data-theme='dark'] [class*='_reportCard_'],
 :root[data-theme='dark'] [class*='_panel_'] {
   border-color: var(--border);
-  background: var(--surface);
-  color: var(--text);
+  background: var(--surface) !important;
+  color: var(--text) !important;
 }
 :root[data-theme='dark'] h1,
 :root[data-theme='dark'] h2,
 :root[data-theme='dark'] h3,
 :root[data-theme='dark'] strong,
 :root[data-theme='dark'] label {
-  color: var(--text);
+  color: var(--text) !important;
 }
 :root[data-theme='dark'] p,
 :root[data-theme='dark'] [class*='_muted_'],
 :root[data-theme='dark'] [class*='_subtitle_'] {
-  color: var(--muted);
+  color: var(--muted) !important;
 }
 :root[data-theme='dark'] input,
 :root[data-theme='dark'] select,
@@ -133,6 +133,53 @@ body {
 }
 :root[data-theme='dark'] nav button {
   color: #bdcbc5;
+}
+:root[data-theme='dark'] [class*='_card_'] :is(h1, h2, h3, strong, b) {
+  color: #f1faf5 !important;
+}
+:root[data-theme='dark'] [class*='_card_'] :is(p, span, small) {
+  color: #b7c6bf;
+}
+:root[data-theme='dark'] [class*='_metricIcon_'] {
+  background: #213a2f !important;
+  color: #8be0b2 !important;
+}
+:root[data-theme='dark'] [class*='_metricValue_'] {
+  color: #83dda9 !important;
+}
+:root[data-theme='dark'] .theme-toggle {
+  border-color: #49665a !important;
+  background: #1c3027 !important;
+  color: #ffd66b !important;
+  box-shadow: 0 6px 18px rgb(0 0 0 / 22%);
+}
+:root[data-theme='dark'] .theme-toggle svg {
+  color: #ffd66b !important;
+  stroke-width: 2.5;
+  filter: drop-shadow(0 0 5px rgb(255 214 107 / 28%));
+}
+:root[data-theme='dark'] .theme-toggle:hover {
+  border-color: #d5ad4f !important;
+  background: #273d33 !important;
+  color: #ffe39a !important;
+}
+:root[data-theme='dark'] [class*='_topbar_'] button:not(.theme-toggle) {
+  border-color: var(--border) !important;
+  background: #1b2d25 !important;
+  color: #edf7f1 !important;
+}
+:root[data-theme='dark'] [class*='_topbar_'] strong,
+:root[data-theme='dark'] [class*='_brand_'] {
+  color: #eef8f3 !important;
+}
+:root[data-theme='dark'] [class*='_connected_'] {
+  color: #68d99d !important;
+}
+:root[data-theme='dark'] [class*='_track_'] {
+  background: #304139 !important;
+}
+:root[data-theme='dark'] [class*='_primary_'] {
+  color: #fff !important;
 }
 :root[data-theme='dark'] [class*='_active_'] {
   background: #203a2f !important;
