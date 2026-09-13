@@ -34,7 +34,9 @@ import {
   Save,
   Stethoscope,
   Syringe,
+  Trash2,
   TrendingUp,
+  UserMinus,
   UserPlus,
   Users,
   Warehouse,
@@ -109,6 +111,7 @@ const empty: OwnerData = {
   financialCategories: [],
   fieldReports: [],
   feedingPlans: [],
+  pendingInvitations: [],
   subscription: null,
 };
 const text = (v: unknown, f = '—') => (v === null || v === undefined || v === '' ? f : String(v));
@@ -194,6 +197,7 @@ function RoleAction({
   method = 'post',
   inline = false,
   disabled = false,
+  iconOnly = false,
 }: {
   title: string;
   path: string;
@@ -204,6 +208,7 @@ function RoleAction({
   method?: 'post' | 'put';
   inline?: boolean;
   disabled?: boolean;
+  iconOnly?: boolean;
 }) {
   const ActionIcon = title.startsWith('Editar')
     ? Pencil
@@ -291,9 +296,15 @@ function RoleAction({
   return (
     <>
       <div className={inline ? styles.inlineAction : styles.actions}>
-        <button className={styles.primary} onClick={openForm} disabled={disabled}>
+        <button
+          className={`${styles.primary} ${iconOnly ? styles.iconOnly : ''}`}
+          onClick={openForm}
+          disabled={disabled}
+          aria-label={iconOnly ? title : undefined}
+          title={iconOnly ? title : undefined}
+        >
           <ActionIcon size={17} />
-          {title}
+          {!iconOnly && title}
         </button>
       </div>
       {open && (
@@ -461,22 +472,115 @@ function Table({ headers, rows }: { headers: string[]; rows: ReactNode[][] }) {
     </div>
   );
 }
+const statusLabels: Record<string, string> = {
+  ACTIVE: 'Activo',
+  INACTIVE: 'Inactivo',
+  PENDING: 'Pendiente',
+  TRIAL: 'Prueba',
+  HEALTHY: 'Sana',
+  SICK: 'Enferma',
+  IN_TREATMENT: 'En tratamiento',
+  OBSERVATION: 'En observación',
+  SOLD: 'Vendida',
+  DEAD: 'Fallecida',
+  TRANSFERRED: 'Transferida',
+  MISSING: 'Extraviada',
+  PLANNED: 'Planificado',
+  COMPLETED: 'Completado',
+  CANCELLED: 'Cancelado',
+  APPROVED: 'Aprobado',
+  REJECTED: 'Rechazado',
+  EXPIRED: 'Vencido',
+  AVAILABLE: 'Disponible',
+  LOW_STOCK: 'Bajo stock',
+  NEW: 'Nueva',
+};
+const statusTone: Record<string, string> = {
+  ACTIVE: 'statusSuccess',
+  HEALTHY: 'statusSuccess',
+  COMPLETED: 'statusSuccess',
+  APPROVED: 'statusSuccess',
+  AVAILABLE: 'statusSuccess',
+  DISPONIBLE: 'statusSuccess',
+  TRIAL: 'statusInfo',
+  IN_TREATMENT: 'statusInfo',
+  TRANSFERRED: 'statusInfo',
+  NEW: 'statusInfo',
+  NUEVA: 'statusInfo',
+  PENDING: 'statusWarning',
+  PLANNED: 'statusWarning',
+  OBSERVATION: 'statusWarning',
+  LOW_STOCK: 'statusWarning',
+  'BAJO STOCK': 'statusWarning',
+  SICK: 'statusDanger',
+  DEAD: 'statusDanger',
+  MISSING: 'statusDanger',
+  REJECTED: 'statusDanger',
+  EXPIRED: 'statusDanger',
+  VENCIDO: 'statusDanger',
+  CANCELLED: 'statusNeutral',
+  INACTIVE: 'statusNeutral',
+  SOLD: 'statusNeutral',
+};
 function Status({ children }: { children: ReactNode }) {
-  return <span className={styles.badge}>{children}</span>;
+  const raw = typeof children === 'string' ? children : String(children ?? '');
+  const key = raw.trim().toUpperCase();
+  return (
+    <span className={`${styles.badge} ${styles[statusTone[key] ?? 'statusNeutral']}`}>
+      {statusLabels[key] ?? raw}
+    </span>
+  );
 }
 function Dashboard({
   data,
   role,
   onSelect,
+  onInvitationRespond,
 }: {
   data: OwnerData;
   role: AuthUser['role'];
   onSelect: (id: number) => void;
+  onInvitationRespond: (id: number, accept: boolean) => void;
 }) {
   const unread = data.notifications.filter((n) => !n.isRead).length,
     active = data.treatments.filter((t) => t.status === 'ACTIVE').length;
   return (
     <>
+      {data.pendingInvitations.length > 0 && (
+        <Card>
+          <h2>Invitaciones pendientes</h2>
+          <p className={styles.muted}>Confirma si deseas participar en estos ranchos.</p>
+          <div className={styles.invitationList}>
+            {data.pendingInvitations.map((invitation) => (
+              <div className={styles.invitationRow} key={text(invitation.id)}>
+                <div>
+                  <strong>{text(invitation.ranchName)}</strong>
+                  <span>
+                    {text(invitation.organizationName)} · {text(invitation.role)}
+                  </span>
+                </div>
+                <div className={styles.invitationActions}>
+                  <button
+                    type="button"
+                    className={styles.rejectInvitation}
+                    onClick={() => onInvitationRespond(num(invitation.id), false)}
+                  >
+                    Rechazar
+                  </button>
+                  <button
+                    type="button"
+                    className={styles.primary}
+                    onClick={() => onInvitationRespond(num(invitation.id), true)}
+                  >
+                    <CheckCircle2 size={17} />
+                    Aceptar invitación
+                  </button>
+                </div>
+              </div>
+            ))}
+          </div>
+        </Card>
+      )}
       {role !== 'RANCH_OWNER' && role !== 'CO_OWNER' && (
         <Card>
           <h2>Ranchos asignados</h2>
@@ -509,10 +613,16 @@ function Dashboard({
         <Card>
           <h2>Animales recientes</h2>
           <Table
-            headers={['ARETE', 'RAZA', 'PESO', 'ZONA']}
+            headers={['CÓDIGO', 'CARAVANA', 'RAZA', 'PESO', 'ZONA']}
             rows={data.animals
               .slice(0, 5)
-              .map((a) => [text(a.code), text(a.breed), `${text(a.weight, '0')} kg`, text(a.zone)])}
+              .map((a) => [
+                text(a.code),
+                text(a.earTag),
+                text(a.breed),
+                `${text(a.weight, '0')} kg`,
+                text(a.zone),
+              ])}
           />
         </Card>
         <Card>
@@ -538,7 +648,7 @@ function Dashboard({
 type Notice = { kind: 'success' | 'error'; message: string };
 type AnimalInput = {
   code: string;
-  name?: string;
+  earTag: string;
   sex: 'MALE' | 'FEMALE';
   breed: string;
   birthDate?: string;
@@ -547,8 +657,8 @@ type AnimalInput = {
   estimatedValue?: number;
 };
 const excelHeaders = [
+  'Código',
   'Caravana',
-  'Nombre',
   'Sexo',
   'Raza',
   'FechaNacimiento',
@@ -566,11 +676,13 @@ async function saveWorkbook(rows: Record<string, unknown>[], name: string) {
 function Ganado({
   data,
   canWrite,
+  canManage,
   onChanged,
   notify,
 }: {
   data: OwnerData;
   canWrite: boolean;
+  canManage: boolean;
   onChanged: () => void;
   notify: (notice: Notice) => void;
 }) {
@@ -579,7 +691,9 @@ function Ganado({
     [breed, setBreed] = useState('ALL'),
     [open, setOpen] = useState(false),
     [saving, setSaving] = useState(false),
-    [selected, setSelected] = useState<number[]>([]);
+    [selected, setSelected] = useState<number[]>([]),
+    [animalToRemove, setAnimalToRemove] = useState<null | { id: number; code: string }>(null),
+    [removing, setRemoving] = useState(false);
   const file = useRef<HTMLInputElement>(null);
   const breeds = data.breeds.map((item) => text(item.name, '')).filter(Boolean);
   const list = data.animals.filter(
@@ -592,8 +706,8 @@ function Ganado({
     saveWorkbook(
       [
         {
-          Caravana: '0013',
-          Nombre: '',
+          Código: '0013',
+          Caravana: 'CAR-0013',
           Sexo: 'Macho',
           Raza: 'Angus',
           FechaNacimiento: '2023-01-15',
@@ -607,8 +721,8 @@ function Ganado({
   const exportExcel = () =>
     saveWorkbook(
       list.map((a) => ({
-        Caravana: a.code,
-        Nombre: a.name,
+        Código: a.code,
+        Caravana: a.earTag,
         Sexo: a.sex === 'MALE' ? 'Macho' : 'Hembra',
         Raza: a.breed,
         FechaNacimiento: a.birthDate,
@@ -642,7 +756,7 @@ function Ganado({
     create([
       {
         code: text(form.get('code'), ''),
-        name: text(form.get('name'), '') || undefined,
+        earTag: text(form.get('earTag'), ''),
         sex: text(form.get('sex')) as AnimalInput['sex'],
         breed: text(form.get('breed'), ''),
         birthDate: text(form.get('birthDate'), '') || undefined,
@@ -663,11 +777,12 @@ function Ganado({
       const rows = XLSX.utils.sheet_to_json<Record<string, unknown>>(sheet, { defval: '' });
       if (!rows.length) throw new Error('La plantilla está vacía.');
       const animals = rows.map((row, index) => {
-        const code = text(row.Caravana, '').trim(),
+        const code = text(row.Código, '').trim(),
+          earTag = text(row.Caravana, '').trim(),
           breedName = text(row.Raza, '').trim(),
           sexName = text(row.Sexo, '').trim().toLowerCase();
-        if (!code || !breedName || !['macho', 'hembra'].includes(sexName))
-          throw new Error(`Fila ${index + 2}: revisa Caravana, Sexo y Raza.`);
+        if (!code || !earTag || !breedName || !['macho', 'hembra'].includes(sexName))
+          throw new Error(`Fila ${index + 2}: revisa Código, Caravana, Sexo y Raza.`);
         const zone = data.zones.find(
           (z) => text(z.name, '').toLowerCase() === text(row.Zona, '').trim().toLowerCase(),
         );
@@ -675,7 +790,7 @@ function Ganado({
           throw new Error(`Fila ${index + 2}: la zona no existe en el rancho.`);
         return {
           code,
-          name: text(row.Nombre, '') || undefined,
+          earTag,
           sex: sexName === 'macho' ? 'MALE' : 'FEMALE',
           breed: breedName,
           birthDate: text(row.FechaNacimiento, '') || undefined,
@@ -692,6 +807,25 @@ function Ganado({
       });
     } finally {
       event.target.value = '';
+    }
+  };
+  const removeAnimal = async (mode: 'delete' | 'sold') => {
+    if (!animalToRemove) return;
+    setRemoving(true);
+    try {
+      const ranchId = num(data.context?.ranchId);
+      const result =
+        mode === 'sold'
+          ? await ownerDashboardApi.markAnimalSold(animalToRemove.id, ranchId)
+          : await ownerDashboardApi.deleteAnimal(animalToRemove.id, ranchId);
+      notify({ kind: 'success', message: result.message });
+      setAnimalToRemove(null);
+      setSelected((current) => current.filter((id) => id !== animalToRemove.id));
+      onChanged();
+    } catch (error) {
+      notify({ kind: 'error', message: getFormError(error) });
+    } finally {
+      setRemoving(false);
     }
   };
   return (
@@ -728,7 +862,7 @@ function Ganado({
             <input
               value={q}
               onChange={(e) => setQ(e.target.value)}
-              placeholder="Buscar por caravana, nombre o raza"
+              placeholder="Buscar por código, caravana o raza"
             />
           </div>
           <select value={sex} onChange={(e) => setSex(e.target.value)}>
@@ -761,8 +895,8 @@ function Ganado({
                     />
                   </th>
                   {[
+                    'CÓDIGO',
                     'CARAVANA',
-                    'NOMBRE',
                     'SEXO',
                     'RAZA',
                     'EDAD',
@@ -802,9 +936,8 @@ function Ganado({
                       </td>
                       <td>
                         <strong>{text(a.code)}</strong>
-                        <span className={styles.cellSecondary}>{text(a.earTag)}</span>
                       </td>
-                      <td>{text(a.name)}</td>
+                      <td>{text(a.earTag)}</td>
                       <td>{a.sex === 'MALE' ? 'Macho' : 'Hembra'}</td>
                       <td>{text(a.breed)}</td>
                       <td>{age === null ? '—' : `${age} años`}</td>
@@ -816,62 +949,83 @@ function Ganado({
                       <td>{money(a.estimatedValue)}</td>
                       {canWrite && (
                         <td>
-                          <RoleAction
-                            inline
-                            title="Editar animal"
-                            path={`records/animals/${text(a.id)}`}
-                            method="put"
-                            ranchId={num(data.context?.ranchId)}
-                            notify={notify}
-                            onChanged={onChanged}
-                            fields={[
-                              {
-                                name: 'code',
-                                label: 'Caravana',
-                                required: true,
-                                value: text(a.code),
-                              },
-                              { name: 'name', label: 'Nombre', value: text(a.name, '') },
-                              {
-                                name: 'sex',
-                                label: 'Sexo',
-                                required: true,
-                                value: text(a.sex),
-                                options: [
-                                  { value: 'MALE', label: 'Macho' },
-                                  { value: 'FEMALE', label: 'Hembra' },
-                                ],
-                              },
-                              {
-                                name: 'breed',
-                                label: 'Raza',
-                                required: true,
-                                value: text(a.breed),
-                                options: breeds.map((value) => ({ value, label: value })),
-                              },
-                              {
-                                name: 'birthDate',
-                                label: 'Fecha de nacimiento',
-                                type: 'date',
-                                value: String(a.birthDate ?? '').slice(0, 10),
-                              },
-                              {
-                                name: 'zoneId',
-                                label: 'Zona',
-                                value: text(data.zones.find((z) => z.name === a.zone)?.id, ''),
-                                options: data.zones.map((z) => ({
-                                  value: text(z.id),
-                                  label: text(z.name),
-                                })),
-                              },
-                              {
-                                name: 'estimatedValue',
-                                label: 'Valor estimado',
-                                type: 'number',
-                                value: text(a.estimatedValue, '0'),
-                              },
-                            ]}
-                          />
+                          <div className={styles.rowActions}>
+                            <RoleAction
+                              inline
+                              iconOnly
+                              title="Editar animal"
+                              path={`records/animals/${text(a.id)}`}
+                              method="put"
+                              ranchId={num(data.context?.ranchId)}
+                              notify={notify}
+                              onChanged={onChanged}
+                              fields={[
+                                {
+                                  name: 'code',
+                                  label: 'Código',
+                                  required: true,
+                                  value: text(a.code),
+                                },
+                                {
+                                  name: 'earTag',
+                                  label: 'Caravana',
+                                  required: true,
+                                  value: text(a.earTag),
+                                },
+                                {
+                                  name: 'sex',
+                                  label: 'Sexo',
+                                  required: true,
+                                  value: text(a.sex),
+                                  options: [
+                                    { value: 'MALE', label: 'Macho' },
+                                    { value: 'FEMALE', label: 'Hembra' },
+                                  ],
+                                },
+                                {
+                                  name: 'breed',
+                                  label: 'Raza',
+                                  required: true,
+                                  value: text(a.breed),
+                                  options: breeds.map((value) => ({ value, label: value })),
+                                },
+                                {
+                                  name: 'birthDate',
+                                  label: 'Fecha de nacimiento',
+                                  type: 'date',
+                                  value: String(a.birthDate ?? '').slice(0, 10),
+                                },
+                                {
+                                  name: 'zoneId',
+                                  label: 'Zona',
+                                  value: text(data.zones.find((z) => z.name === a.zone)?.id, ''),
+                                  options: data.zones.map((z) => ({
+                                    value: text(z.id),
+                                    label: text(z.name),
+                                  })),
+                                },
+                                {
+                                  name: 'estimatedValue',
+                                  label: 'Valor estimado',
+                                  type: 'number',
+                                  value: text(a.estimatedValue, '0'),
+                                },
+                              ]}
+                            />
+                            {canManage && (
+                              <button
+                                className={styles.deleteIconButton}
+                                type="button"
+                                title="Eliminar o marcar como vendido"
+                                aria-label={`Eliminar o marcar como vendido el animal ${text(a.code)}`}
+                                onClick={() =>
+                                  setAnimalToRemove({ id: num(a.id), code: text(a.code) })
+                                }
+                              >
+                                <Trash2 size={18} />
+                              </button>
+                            )}
+                          </div>
                         </td>
                       )}
                     </tr>
@@ -884,6 +1038,60 @@ function Ganado({
           <Empty label="No hay animales que coincidan con los filtros." />
         )}
       </Card>
+      {animalToRemove && (
+        <div
+          className={styles.modalBackdrop}
+          onMouseDown={() => !removing && setAnimalToRemove(null)}
+        >
+          <section
+            className={`${styles.modal} ${styles.confirmModal}`}
+            role="alertdialog"
+            aria-modal="true"
+            aria-labelledby="remove-animal-title"
+            onMouseDown={(event) => event.stopPropagation()}
+          >
+            <header>
+              <h2 id="remove-animal-title">Gestionar animal {animalToRemove.code}</h2>
+              <button
+                aria-label="Cerrar"
+                onClick={() => setAnimalToRemove(null)}
+                disabled={removing}
+              >
+                <X />
+              </button>
+            </header>
+            <div className={styles.confirmCopy}>
+              <strong>¿Seguro que deseas eliminar este registro de animal?</strong>
+              <p>
+                También puedes marcarlo como vendido. En ese caso, su valor estimado se registrará
+                automáticamente como ingreso en Finanzas.
+              </p>
+            </div>
+            <footer>
+              <button type="button" onClick={() => setAnimalToRemove(null)} disabled={removing}>
+                Cancelar
+              </button>
+              <button
+                className={styles.saleButton}
+                type="button"
+                onClick={() => removeAnimal('sold')}
+                disabled={removing}
+              >
+                Marcar como vendido
+              </button>
+              <button
+                className={styles.dangerButton}
+                type="button"
+                onClick={() => removeAnimal('delete')}
+                disabled={removing}
+              >
+                {removing ? <LoaderCircle className={styles.spin} /> : <Trash2 size={17} />}
+                Sí, eliminar
+              </button>
+            </footer>
+          </section>
+        </div>
+      )}
       {open && (
         <div
           className={styles.modalBackdrop}
@@ -906,11 +1114,10 @@ function Ganado({
             <form onSubmit={submit}>
               <div className={styles.formGrid}>
                 <label>
-                  Número de caravana *<input name="code" required maxLength={100} />
+                  Código del animal *<input name="code" required maxLength={100} />
                 </label>
                 <label>
-                  Nombre
-                  <input name="name" maxLength={100} />
+                  Caravana *<input name="earTag" required maxLength={100} />
                 </label>
                 <label>
                   Sexo *
@@ -1233,7 +1440,7 @@ type ModuleActionProps = {
 const animalOptions = (data: OwnerData) =>
   data.animals.map((a) => ({
     value: text(a.id),
-    label: `${text(a.code)}${a.name ? ` · ${text(a.name)}` : ''}`,
+    label: `${text(a.code)} · Caravana ${text(a.earTag)}`,
   }));
 function Pesajes({ data, canWrite, onChanged, notify }: ModuleActionProps) {
   const currentUserId = persistentSession.user()?.id;
@@ -1250,7 +1457,7 @@ function Pesajes({ data, canWrite, onChanged, notify }: ModuleActionProps) {
         <h2>Historial de pesajes</h2>
         <Table
           headers={[
-            'ARETE',
+            'CÓDIGO',
             'FECHA',
             'PESO',
             'MÉTODO',
@@ -2085,10 +2292,10 @@ function Reportes({ data }: { data: OwnerData }) {
   const sections: ReportSection[] = [
     {
       title: 'Ganado',
-      headers: ['Código', 'Nombre', 'Sexo', 'Raza', 'Peso', 'Zona', 'Estado'],
+      headers: ['Código', 'Caravana', 'Sexo', 'Raza', 'Peso', 'Zona', 'Estado'],
       rows: data.animals.map((a) => [
         text(a.code),
-        text(a.name),
+        text(a.earTag),
         text(a.sex),
         text(a.breed),
         `${text(a.weight)} kg`,
@@ -2423,6 +2630,11 @@ function Colaboradores({
 }) {
   const [open, setOpen] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [memberToRemove, setMemberToRemove] = useState<null | {
+    id: number;
+    name: string;
+    stage: 1 | 2;
+  }>(null);
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -2445,6 +2657,21 @@ function Colaboradores({
     }
   }
 
+  async function removeMember() {
+    if (!memberToRemove) return;
+    setSaving(true);
+    try {
+      const result = await ownerDashboardApi.removeCollaborator(memberToRemove.id);
+      notify({ kind: 'success', message: result.message });
+      setMemberToRemove(null);
+      onChanged();
+    } catch (error) {
+      notify({ kind: 'error', message: getFormError(error) });
+    } finally {
+      setSaving(false);
+    }
+  }
+
   return (
     <>
       {canInvite && (
@@ -2457,16 +2684,101 @@ function Colaboradores({
       )}
       <Card className={styles.tableCard}>
         <Table
-          headers={['USUARIO', 'CORREO', 'ROL', 'ESTADO', 'ÚLTIMA ACTUALIZACIÓN']}
-          rows={data.collaborators.map((c) => [
-            text(c.name),
-            text(c.email),
-            text(c.role),
-            <Status>{text(c.status)}</Status>,
-            date(c.lastAccess),
-          ])}
+          headers={[
+            'USUARIO',
+            'CORREO',
+            'ROL',
+            'ESTADO',
+            'ÚLTIMA ACTUALIZACIÓN',
+            ...(canInvite ? ['ACCIÓN'] : []),
+          ]}
+          rows={data.collaborators.map((c) => {
+            const row: ReactNode[] = [
+              text(c.name),
+              text(c.email),
+              text(c.role),
+              <Status>{text(c.status)}</Status>,
+              date(c.lastAccess),
+            ];
+            if (canInvite)
+              row.push(
+                text(c.role) === 'Propietario' ? (
+                  '—'
+                ) : (
+                  <button
+                    className={styles.removeMemberButton}
+                    type="button"
+                    onClick={() =>
+                      setMemberToRemove({ id: num(c.id), name: text(c.name), stage: 1 })
+                    }
+                  >
+                    <UserMinus size={17} />
+                    Expulsar
+                  </button>
+                ),
+              );
+            return row;
+          })}
         />
       </Card>
+      {memberToRemove && (
+        <div
+          className={styles.modalBackdrop}
+          onMouseDown={() => !saving && setMemberToRemove(null)}
+        >
+          <section
+            className={`${styles.modal} ${styles.confirmModal}`}
+            role="alertdialog"
+            aria-modal="true"
+            aria-labelledby="remove-member-title"
+            onMouseDown={(event) => event.stopPropagation()}
+          >
+            <header>
+              <h2 id="remove-member-title">
+                {memberToRemove.stage === 1 ? 'Expulsar miembro' : 'Confirmación final'}
+              </h2>
+              <button aria-label="Cerrar" onClick={() => setMemberToRemove(null)} disabled={saving}>
+                <X />
+              </button>
+            </header>
+            <div className={styles.confirmCopy}>
+              <strong>
+                {memberToRemove.stage === 1
+                  ? `¿Deseas expulsar a ${memberToRemove.name} del rancho?`
+                  : `¿Confirmas definitivamente la expulsión de ${memberToRemove.name}?`}
+              </strong>
+              <p>
+                Se revocarán sus accesos y el espacio ocupado volverá a estar disponible para una
+                nueva invitación.
+              </p>
+            </div>
+            <footer>
+              <button type="button" onClick={() => setMemberToRemove(null)} disabled={saving}>
+                Cancelar
+              </button>
+              {memberToRemove.stage === 1 ? (
+                <button
+                  className={styles.dangerButton}
+                  type="button"
+                  onClick={() => setMemberToRemove({ ...memberToRemove, stage: 2 })}
+                >
+                  Continuar
+                </button>
+              ) : (
+                <button
+                  className={styles.dangerButton}
+                  type="button"
+                  onClick={removeMember}
+                  disabled={saving}
+                >
+                  {saving ? <LoaderCircle className={styles.spin} /> : <UserMinus size={17} />}
+                  Sí, expulsar
+                </button>
+              )}
+            </footer>
+          </section>
+        </div>
+      )}
       {open && (
         <div className={styles.modalBackdrop} onMouseDown={() => !saving && setOpen(false)}>
           <section
@@ -2832,12 +3144,28 @@ export function OwnerDashboardPage() {
       .catch(() =>
         setToast({ kind: 'error', message: 'No se pudieron actualizar las notificaciones.' }),
       );
+  const respondInvitation = (invitationId: number, accept: boolean) =>
+    ownerDashboardApi
+      .respondInvitation(invitationId, accept)
+      .then((result) => {
+        setToast({ kind: 'success', message: result.message });
+        load();
+      })
+      .catch((error) => setToast({ kind: 'error', message: getFormError(error) }));
   const views: Record<OwnerSection, ReactNode> = {
-    dashboard: <Dashboard data={data} role={user.role} onSelect={selectRanch} />,
+    dashboard: (
+      <Dashboard
+        data={data}
+        role={user.role}
+        onSelect={selectRanch}
+        onInvitationRespond={respondInvitation}
+      />
+    ),
     ganado: (
       <Ganado
         data={data}
         canWrite={['RANCH_OWNER', 'CO_OWNER', 'FIELD_COLLABORATOR'].includes(user.role)}
+        canManage={['RANCH_OWNER', 'CO_OWNER'].includes(user.role)}
         onChanged={load}
         notify={setToast}
       />

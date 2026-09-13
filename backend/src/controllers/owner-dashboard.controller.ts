@@ -8,7 +8,7 @@ import { roleActionsService } from '../services/role-actions.service.js';
 
 const animalSchema = z.object({
   code: z.string().trim().min(1).max(100),
-  name: z.string().trim().max(100).optional(),
+  earTag: z.string().trim().min(1).max(100),
   sex: z.enum(['MALE', 'FEMALE']),
   breed: z.string().trim().min(1).max(120),
   birthDate: z.string().date().optional(),
@@ -36,6 +36,8 @@ const invitationSchema = z.object({
   role: z.enum(['CO_OWNER', 'VETERINARIAN', 'FIELD_COLLABORATOR', 'PARTNER']),
 });
 const ranchId = z.coerce.number().int().positive();
+const animalLifecycleSchema = z.object({ ranchId });
+const invitationResponseSchema = z.object({ accept: z.boolean() });
 const weightSchema = z
   .object({
     ranchId,
@@ -309,6 +311,28 @@ export const ownerDashboardController = {
       throw error;
     }
   }) satisfies RequestHandler,
+  deleteAnimal: (async (request, response) => {
+    const input = animalLifecycleSchema.parse(request.body);
+    jsonView(
+      response,
+      await roleActionsService.deleteAnimal(
+        userId(request),
+        ranchId.parse(request.params.id),
+        input.ranchId,
+      ),
+    );
+  }) satisfies RequestHandler,
+  markAnimalSold: (async (request, response) => {
+    const input = animalLifecycleSchema.parse(request.body);
+    jsonView(
+      response,
+      await roleActionsService.markAnimalSold(
+        userId(request),
+        ranchId.parse(request.params.id),
+        input.ranchId,
+      ),
+    );
+  }) satisfies RequestHandler,
   createZone: (async (request, response) => {
     try {
       jsonView(
@@ -326,6 +350,23 @@ export const ownerDashboardController = {
       response,
       await collaboratorService.invite(userId(request), invitationSchema.parse(request.body)),
       201,
+    );
+  }) satisfies RequestHandler,
+  removeCollaborator: (async (request, response) => {
+    jsonView(
+      response,
+      await collaboratorService.remove(userId(request), ranchId.parse(request.params.id)),
+    );
+  }) satisfies RequestHandler,
+  respondInvitation: (async (request, response) => {
+    const input = invitationResponseSchema.parse(request.body);
+    jsonView(
+      response,
+      await collaboratorService.respond(
+        userId(request),
+        ranchId.parse(request.params.id),
+        input.accept,
+      ),
     );
   }) satisfies RequestHandler,
   createWeight: (async (request, response) =>

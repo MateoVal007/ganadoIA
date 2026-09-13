@@ -72,6 +72,16 @@ ownerDashboardRouter.post(
   asyncHandler(ownerDashboardController.createAnimals),
 );
 ownerDashboardRouter.post(
+  '/animals/:id/delete',
+  authenticate,
+  asyncHandler(ownerDashboardController.deleteAnimal),
+);
+ownerDashboardRouter.post(
+  '/animals/:id/mark-sold',
+  authenticate,
+  asyncHandler(ownerDashboardController.markAnimalSold),
+);
+ownerDashboardRouter.post(
   '/zones',
   authenticate,
   asyncHandler(ownerDashboardController.createZone),
@@ -80,4 +90,14 @@ ownerDashboardRouter.post(
   '/collaborators/invite',
   authenticate,
   asyncHandler(ownerDashboardController.inviteCollaborator),
+);
+ownerDashboardRouter.post(
+  '/collaborators/:id/remove',
+  authenticate,
+  asyncHandler(ownerDashboardController.removeCollaborator),
+);
+ownerDashboardRouter.post(
+  '/invitations/:id/respond',
+  authenticate,
+  asyncHandler(ownerDashboardController.respondInvitation),
 );

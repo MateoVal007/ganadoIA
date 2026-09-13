@@ -278,7 +278,7 @@ export const authRepository = {
         );
         if (!breed[0]) throw new Error('No se pudo registrar la raza seleccionada.');
         await connection.execute(
-          "INSERT INTO animals (organization_id,ranch_id,breed_id,animal_code,ear_tag,sex,health_status,animal_status) VALUES (?,?,?,?,?,?,'HEALTHY','ACTIVE')",
+          "INSERT INTO animals (organization_id,ranch_id,breed_id,code,ear_tag,sex,health_status,animal_status) VALUES (?,?,?,?,?,?,'HEALTHY','ACTIVE')",
           [
             organizationId,
             ranchId,
