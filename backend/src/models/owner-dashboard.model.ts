@@ -34,6 +34,8 @@ export const ownerDashboardRepository = {
       `SELECT i.id,o.name organizationName,r.name ranchName,ro.name role,i.expires_at expiresAt
        FROM invitations i
        JOIN users u ON LOWER(u.email)=LOWER(i.email) AND u.id=?
+       JOIN organization_users ou ON ou.organization_id=i.organization_id
+         AND ou.user_id=u.id AND ou.status='INVITED'
        JOIN organizations o ON o.id=i.organization_id
        LEFT JOIN ranches r ON r.id=i.ranch_id
        LEFT JOIN roles ro ON ro.id=i.requested_role_id
@@ -42,10 +44,12 @@ export const ownerDashboardRepository = {
       [userId],
     );
     const ranches = await rows(
-      `SELECT o.id organizationId, o.name organizationName,
+      `SELECT o.id organizationId, o.name organizationName,o.owner_user_id ownerUserId,
+      CONCAT(owner.first_name,' ',owner.last_name) ownerName,
       r.id ranchId, r.name ranchName, r.country, r.department, r.city,
       r.surface_hectares surface, r.production_type productionType
-      FROM organizations o JOIN ranches r ON r.organization_id=o.id AND r.status='ACTIVE'
+      FROM organizations o JOIN users owner ON owner.id=o.owner_user_id
+      JOIN ranches r ON r.organization_id=o.id AND r.status='ACTIVE'
       WHERE o.status='ACTIVE' AND (
         o.owner_user_id=? OR EXISTS (
           SELECT 1 FROM organization_users ou
@@ -174,7 +178,8 @@ export const ownerDashboardRepository = {
         u.updated_at lastAccess
         FROM organization_users ou JOIN users u ON u.id=ou.user_id
         LEFT JOIN user_roles ur ON ur.organization_user_id=ou.id LEFT JOIN roles ro ON ro.id=ur.role_id
-        WHERE ou.organization_id=? AND ou.status='ACTIVE' GROUP BY ou.id ORDER BY u.first_name`,
+        WHERE ou.organization_id=? AND ou.status IN ('ACTIVE','INVITED')
+        GROUP BY ou.id ORDER BY FIELD(ou.status,'INVITED','ACTIVE'),u.first_name`,
         [organizationId],
       ),
       rows(
