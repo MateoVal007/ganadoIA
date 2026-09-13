@@ -337,6 +337,42 @@
 .listRow div span {
   margin-top: 4px;
 }
+.invitationList {
+  display: grid;
+  gap: 0.75rem;
+  margin-top: 1rem;
+}
+.invitationRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 1rem;
+  border: 1px solid #d9e5de;
+  border-radius: 14px;
+  background: #f6fbf8;
+}
+.invitationRow span {
+  display: block;
+  margin-top: 0.3rem;
+  color: #625b53;
+}
+.invitationActions {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+}
+.rejectInvitation {
+  min-height: 46px;
+  padding: 0 1rem;
+  border: 1px solid #d6a9ac;
+  border-radius: 12px;
+  background: #fff;
+  color: #a22129;
+  font: inherit;
+  font-weight: 750;
+  cursor: pointer;
+}
 .alert {
   background: #fff0f0;
   border: 1px solid #ffd0d0;
@@ -586,6 +622,101 @@ th {
   padding: 4px 10px;
   font-size: 12px;
   white-space: nowrap;
+}
+.statusSuccess {
+  background: #d8f7e5 !important;
+  color: #08743d !important;
+}
+.statusInfo {
+  background: #dcecff !important;
+  color: #175ea8 !important;
+}
+.statusWarning {
+  background: #fff0c9 !important;
+  color: #956000 !important;
+}
+.statusDanger {
+  background: #ffe0e2 !important;
+  color: #b4232c !important;
+}
+.statusNeutral {
+  background: #e9ecea !important;
+  color: #4f5b55 !important;
+}
+.rowActions {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  white-space: nowrap;
+}
+.iconOnly,
+.deleteIconButton {
+  width: 42px;
+  min-width: 42px;
+  min-height: 42px;
+  padding: 0 !important;
+}
+.deleteIconButton {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 0;
+  border-radius: 12px;
+  background: #b4232c;
+  color: #fff;
+  cursor: pointer;
+  box-shadow: 0 6px 16px rgb(125 18 27 / 18%);
+}
+.deleteIconButton:hover {
+  background: #941b23;
+}
+.confirmModal {
+  width: min(620px, calc(100vw - 2rem));
+}
+.confirmCopy {
+  padding: 1.35rem;
+}
+.confirmCopy strong {
+  display: block;
+  margin-bottom: 0.55rem;
+  font-size: 1.05rem;
+}
+.confirmCopy p {
+  margin: 0;
+  color: #625b53;
+  line-height: 1.55;
+}
+.confirmModal footer {
+  margin: 0;
+}
+.dangerButton,
+.saleButton {
+  border: 0 !important;
+  color: #fff !important;
+}
+.dangerButton {
+  background: #b4232c !important;
+}
+.saleButton {
+  background: #9a6510 !important;
+}
+.removeMemberButton {
+  display: inline-flex;
+  min-height: 40px;
+  padding: 0.6rem 0.85rem;
+  align-items: center;
+  justify-content: center;
+  gap: 0.45rem;
+  border: 0;
+  border-radius: 11px;
+  background: #b4232c;
+  color: #fff;
+  font: inherit;
+  font-weight: 750;
+  cursor: pointer;
+}
+.removeMemberButton:hover {
+  background: #941b23;
 }
 .zoneGrid {
   display: grid;
@@ -1346,8 +1477,31 @@ tbody tr:hover {
 :global(:root[data-theme='dark']) .notification > svg {
   color: #75d7a3 !important;
 }
+:global(:root[data-theme='dark']) .invitationRow {
+  border-color: #355448;
+  background: #172820;
+}
+:global(:root[data-theme='dark']) .invitationRow strong {
+  color: #eef9f3 !important;
+}
+:global(:root[data-theme='dark']) .invitationRow span {
+  color: #b8cbc1 !important;
+}
+:global(:root[data-theme='dark']) .rejectInvitation {
+  border-color: #e09ba0;
+  background: #fff !important;
+  color: #a22129 !important;
+}
 :global(:root[data-theme='dark']) .read {
   opacity: 0.76;
+}
+:global(:root[data-theme='dark'])
+  .modal
+  footer
+  button:not(.primary):not(.dangerButton):not(.saleButton) {
+  border-color: #d7d0c8 !important;
+  background: #fff !important;
+  color: #10251c !important;
 }
 
 .modal {
@@ -1370,5 +1524,13 @@ tbody tr:hover {
   .modal footer button {
     flex: 1 1 130px;
     padding-inline: 0.75rem;
+  }
+  .invitationRow,
+  .invitationActions {
+    align-items: stretch;
+    flex-direction: column;
+  }
+  .invitationActions button {
+    width: 100%;
   }
 }

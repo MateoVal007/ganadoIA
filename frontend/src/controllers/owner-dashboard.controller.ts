@@ -20,6 +20,7 @@ export interface OwnerData {
   financialCategories: Array<Record<string, unknown>>;
   fieldReports: Array<Record<string, unknown>>;
   feedingPlans: Array<Record<string, unknown>>;
+  pendingInvitations: Array<Record<string, unknown>>;
   subscription: null | Record<string, unknown>;
 }
 
@@ -77,6 +78,24 @@ export const ownerDashboardApi = {
       )
     ).data;
   },
+  async deleteAnimal(animalId: number, ranchId: number) {
+    return (
+      await apiClient.post<{ message: string }>(
+        `/owner/animals/${animalId}/delete`,
+        { ranchId },
+        authenticated(),
+      )
+    ).data;
+  },
+  async markAnimalSold(animalId: number, ranchId: number) {
+    return (
+      await apiClient.post<{ message: string }>(
+        `/owner/animals/${animalId}/mark-sold`,
+        { ranchId },
+        authenticated(),
+      )
+    ).data;
+  },
   async createZone(input: Record<string, unknown>) {
     return (
       await apiClient.post<{ id: number; message: string }>('/owner/zones', input, authenticated())
@@ -87,6 +106,24 @@ export const ownerDashboardApi = {
       await apiClient.post<{ message: string; role: string }>(
         '/owner/collaborators/invite',
         input,
+        authenticated(),
+      )
+    ).data;
+  },
+  async removeCollaborator(membershipId: number) {
+    return (
+      await apiClient.post<{ message: string }>(
+        `/owner/collaborators/${membershipId}/remove`,
+        undefined,
+        authenticated(),
+      )
+    ).data;
+  },
+  async respondInvitation(invitationId: number, accept: boolean) {
+    return (
+      await apiClient.post<{ message: string }>(
+        `/owner/invitations/${invitationId}/respond`,
+        { accept },
         authenticated(),
       )
     ).data;

@@ -30,6 +30,17 @@ export const ownerDashboardRepository = {
   },
 
   async data(userId: number, selectedRanchId?: number) {
+    const pendingInvitations = await rows(
+      `SELECT i.id,o.name organizationName,r.name ranchName,ro.name role,i.expires_at expiresAt
+       FROM invitations i
+       JOIN users u ON LOWER(u.email)=LOWER(i.email) AND u.id=?
+       JOIN organizations o ON o.id=i.organization_id
+       LEFT JOIN ranches r ON r.id=i.ranch_id
+       LEFT JOIN roles ro ON ro.id=i.requested_role_id
+       WHERE i.status='PENDING' AND i.expires_at>NOW()
+       ORDER BY i.created_at DESC`,
+      [userId],
+    );
     const ranches = await rows(
       `SELECT o.id organizationId, o.name organizationName,
       r.id ranchId, r.name ranchName, r.country, r.department, r.city,
@@ -67,6 +78,7 @@ export const ownerDashboardRepository = {
         financialCategories: [],
         fieldReports: [],
         feedingPlans: [],
+        pendingInvitations,
         subscription: null,
       };
     const organizationId = Number(current.organizationId);
@@ -91,12 +103,12 @@ export const ownerDashboardRepository = {
       feedingPlans,
     ] = await Promise.all([
       rows(
-        `SELECT a.id, a.animal_code code, a.ear_tag earTag, a.name, a.sex,
+        `SELECT a.id, a.code, a.ear_tag earTag, a.sex,
         b.name breed, a.birth_date birthDate, a.estimated_value estimatedValue,
         a.health_status healthStatus,a.created_by createdBy,z.name zone,
         (SELECT aw.weight_kg FROM animal_weights aw WHERE aw.animal_id=a.id ORDER BY aw.weighing_date DESC LIMIT 1) weight
         FROM animals a LEFT JOIN breeds b ON b.id=a.breed_id LEFT JOIN zones z ON z.id=a.current_zone_id
-        WHERE a.ranch_id=? AND a.deleted_at IS NULL AND a.animal_status='ACTIVE' ORDER BY a.animal_code`,
+        WHERE a.ranch_id=? AND a.deleted_at IS NULL AND a.animal_status='ACTIVE' ORDER BY a.code`,
         [ranchId],
       ),
       rows(
@@ -106,14 +118,14 @@ export const ownerDashboardRepository = {
         [ranchId],
       ),
       rows(
-        `SELECT aw.id,a.animal_code code,aw.weight_kg weight,aw.weighing_date weighingDate,
+        `SELECT aw.id,a.code,aw.weight_kg weight,aw.weighing_date weighingDate,
         aw.method,aw.registered_by createdBy,CONCAT(u.first_name,' ',u.last_name) responsible
         FROM animal_weights aw JOIN animals a ON a.id=aw.animal_id JOIN users u ON u.id=aw.registered_by
         WHERE a.ranch_id=? ORDER BY aw.weighing_date DESC LIMIT 50`,
         [ranchId],
       ),
       rows(
-        `SELECT am.id,a.animal_code code,oz.name origin,dz.name destination,
+        `SELECT am.id,a.code,oz.name origin,dz.name destination,
         am.movement_date movementDate,am.reason,am.movement_type movementType
         FROM animal_movements am JOIN animals a ON a.id=am.animal_id
         LEFT JOIN zones oz ON oz.id=am.origin_zone_id LEFT JOIN zones dz ON dz.id=am.destination_zone_id
@@ -121,13 +133,13 @@ export const ownerDashboardRepository = {
         [ranchId],
       ),
       rows(
-        `SELECT t.id,a.animal_code code,t.name,t.description,t.start_date startDate,
+        `SELECT t.id,a.code,t.name,t.description,t.start_date startDate,
         t.expected_end_date expectedEndDate,t.treatment_status status,t.veterinarian_id createdBy
         FROM treatments t JOIN animals a ON a.id=t.animal_id WHERE a.ranch_id=? ORDER BY t.start_date DESC`,
         [ranchId],
       ),
       rows(
-        `SELECT va.id,a.animal_code code,v.name vaccine,va.application_date applicationDate,
+        `SELECT va.id,a.code,v.name vaccine,va.application_date applicationDate,
         va.next_dose_date nextDoseDate,va.dose,va.dose_unit doseUnit,va.application_route route,va.observations,va.veterinarian_id createdBy
         FROM vaccinations va JOIN animals a ON a.id=va.animal_id JOIN vaccines v ON v.id=va.vaccine_id
         WHERE a.ranch_id=? ORDER BY COALESCE(va.next_dose_date,va.application_date) DESC`,
@@ -156,13 +168,13 @@ export const ownerDashboardRepository = {
         [userId],
       ),
       rows(
-        `SELECT ou.id,CONCAT(u.first_name,' ',u.last_name) name,u.email,
+        `SELECT ou.id,ou.user_id userId,CONCAT(u.first_name,' ',u.last_name) name,u.email,
         COALESCE(GROUP_CONCAT(DISTINCT ro.name),'Colaborador') role,
         CASE WHEN u.email_verified_at IS NULL THEN 'PENDING' ELSE ou.status END status,
         u.updated_at lastAccess
         FROM organization_users ou JOIN users u ON u.id=ou.user_id
         LEFT JOIN user_roles ur ON ur.organization_user_id=ou.id LEFT JOIN roles ro ON ro.id=ur.role_id
-        WHERE ou.organization_id=? GROUP BY ou.id ORDER BY u.first_name`,
+        WHERE ou.organization_id=? AND ou.status='ACTIVE' GROUP BY ou.id ORDER BY u.first_name`,
         [organizationId],
       ),
       rows(
@@ -212,6 +224,7 @@ export const ownerDashboardRepository = {
       financialCategories,
       fieldReports,
       feedingPlans,
+      pendingInvitations,
       subscription: subscription[0] ?? null,
     };
   },
@@ -288,7 +301,7 @@ export const ownerDashboardRepository = {
     userId: number,
     animals: Array<{
       code: string;
-      name?: string;
+      earTag: string;
       sex: 'MALE' | 'FEMALE';
       breed: string;
       birthDate?: string;
@@ -317,11 +330,10 @@ export const ownerDashboardRepository = {
       let created = 0;
       for (const animal of animals) {
         const [duplicate] = await connection.query<RowDataPacket[]>(
-          'SELECT id FROM animals WHERE organization_id=? AND (animal_code=? OR ear_tag=?) AND deleted_at IS NULL LIMIT 1',
-          [context[0].organizationId, animal.code, animal.code],
+          'SELECT id FROM animals WHERE organization_id=? AND (code=? OR ear_tag=?) AND deleted_at IS NULL LIMIT 1',
+          [context[0].organizationId, animal.code, animal.earTag],
         );
-        if (duplicate[0])
-          throw new OwnerDataError(`La caravana ${animal.code} ya está registrada.`);
+        if (duplicate[0]) throw new OwnerDataError(`El código o la caravana ya están registrados.`);
         await connection.execute('INSERT IGNORE INTO breeds (name,is_active) VALUES (?,1)', [
           animal.breed,
         ]);
@@ -339,16 +351,15 @@ export const ownerDashboardRepository = {
             throw new OwnerDataError('La zona seleccionada no pertenece al rancho activo.');
         }
         const [result] = await connection.execute<ResultSetHeader>(
-          `INSERT INTO animals (organization_id,ranch_id,current_zone_id,breed_id,animal_code,ear_tag,name,sex,birth_date,estimated_value,created_by,health_status,animal_status)
-           VALUES (?,?,?,?,?,?,?,?,?,?,?, 'HEALTHY','ACTIVE')`,
+          `INSERT INTO animals (organization_id,ranch_id,current_zone_id,breed_id,code,ear_tag,sex,birth_date,estimated_value,created_by,health_status,animal_status)
+           VALUES (?,?,?,?,?,?,?,?,?,?, 'HEALTHY','ACTIVE')`,
           [
             context[0].organizationId,
             context[0].ranchId,
             animal.zoneId ?? null,
             breed[0].id,
             animal.code,
-            animal.code,
-            animal.name ?? null,
+            animal.earTag,
             animal.sex,
             animal.birthDate ?? null,
             animal.estimatedValue ?? null,
