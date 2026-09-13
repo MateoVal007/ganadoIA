@@ -20,7 +20,6 @@ import {
   FileBarChart,
   HeartPulse,
   LayoutDashboard,
-  LandPlot,
   LoaderCircle,
   LogOut,
   MapPin,
@@ -70,7 +69,7 @@ const icons: Record<OwnerSection, LucideIcon> = {
   colaboradores: Users,
   campo: ClipboardList,
   suscripcion: CreditCard,
-  ranchos: LandPlot,
+  ranchos: Warehouse,
   perfil: Settings,
 };
 const titles: Record<OwnerSection, [string, string]> = {
@@ -225,7 +224,7 @@ function RoleAction({
               : title.toLowerCase().includes('colaborador')
                 ? UserPlus
                 : title.toLowerCase().includes('rancho')
-                  ? Building2
+                  ? Warehouse
                   : Plus;
   const [open, setOpen] = useState(false),
     [saving, setSaving] = useState(false),
@@ -474,6 +473,7 @@ function Table({ headers, rows }: { headers: string[]; rows: ReactNode[][] }) {
 }
 const statusLabels: Record<string, string> = {
   ACTIVE: 'Activo',
+  INVITED: 'Invitación pendiente',
   INACTIVE: 'Inactivo',
   PENDING: 'Pendiente',
   TRIAL: 'Prueba',
@@ -508,6 +508,7 @@ const statusTone: Record<string, string> = {
   NEW: 'statusInfo',
   NUEVA: 'statusInfo',
   PENDING: 'statusWarning',
+  INVITED: 'statusWarning',
   PLANNED: 'statusWarning',
   OBSERVATION: 'statusWarning',
   LOW_STOCK: 'statusWarning',
@@ -592,7 +593,7 @@ function Dashboard({
                 key={text(ranch.ranchId)}
                 onClick={() => onSelect(num(ranch.ranchId))}
               >
-                <Building2 />
+                <Warehouse />
                 <strong>{text(ranch.ranchName)}</strong>
                 <span>{text(ranch.organizationName)}</span>
                 <small>
@@ -2633,6 +2634,7 @@ function Colaboradores({
   const [memberToRemove, setMemberToRemove] = useState<null | {
     id: number;
     name: string;
+    pending: boolean;
     stage: 1 | 2;
   }>(null);
 
@@ -2709,11 +2711,16 @@ function Colaboradores({
                     className={styles.removeMemberButton}
                     type="button"
                     onClick={() =>
-                      setMemberToRemove({ id: num(c.id), name: text(c.name), stage: 1 })
+                      setMemberToRemove({
+                        id: num(c.id),
+                        name: text(c.name),
+                        pending: text(c.status) === 'INVITED',
+                        stage: 1,
+                      })
                     }
                   >
                     <UserMinus size={17} />
-                    Expulsar
+                    {text(c.status) === 'INVITED' ? 'Cancelar invitación' : 'Expulsar'}
                   </button>
                 ),
               );
@@ -2735,7 +2742,11 @@ function Colaboradores({
           >
             <header>
               <h2 id="remove-member-title">
-                {memberToRemove.stage === 1 ? 'Expulsar miembro' : 'Confirmación final'}
+                {memberToRemove.stage === 1
+                  ? memberToRemove.pending
+                    ? 'Cancelar invitación'
+                    : 'Expulsar miembro'
+                  : 'Confirmación final'}
               </h2>
               <button aria-label="Cerrar" onClick={() => setMemberToRemove(null)} disabled={saving}>
                 <X />
@@ -2744,12 +2755,17 @@ function Colaboradores({
             <div className={styles.confirmCopy}>
               <strong>
                 {memberToRemove.stage === 1
-                  ? `¿Deseas expulsar a ${memberToRemove.name} del rancho?`
-                  : `¿Confirmas definitivamente la expulsión de ${memberToRemove.name}?`}
+                  ? memberToRemove.pending
+                    ? `¿Deseas cancelar la invitación de ${memberToRemove.name}?`
+                    : `¿Deseas expulsar a ${memberToRemove.name} del rancho?`
+                  : memberToRemove.pending
+                    ? `¿Confirmas definitivamente la cancelación de la invitación de ${memberToRemove.name}?`
+                    : `¿Confirmas definitivamente la expulsión de ${memberToRemove.name}?`}
               </strong>
               <p>
-                Se revocarán sus accesos y el espacio ocupado volverá a estar disponible para una
-                nueva invitación.
+                {memberToRemove.pending
+                  ? 'La invitación quedará anulada y el espacio volverá a estar disponible.'
+                  : 'Se revocarán sus accesos y el espacio ocupado volverá a estar disponible para una nueva invitación.'}
               </p>
             </div>
             <footer>
@@ -2772,7 +2788,7 @@ function Colaboradores({
                   disabled={saving}
                 >
                   {saving ? <LoaderCircle className={styles.spin} /> : <UserMinus size={17} />}
-                  Sí, expulsar
+                  {memberToRemove.pending ? 'Sí, cancelar invitación' : 'Sí, expulsar'}
                 </button>
               )}
             </footer>
@@ -2895,7 +2911,7 @@ function Ranchos({ data, onChanged, notify }: Omit<ModuleActionProps, 'canWrite'
       <div className={styles.zoneGrid}>
         {data.ranches.map((ranch) => (
           <Card key={text(ranch.ranchId)}>
-            <LandPlot className={styles.metricIcon} />
+            <Warehouse className={styles.metricIcon} />
             <h2>{text(ranch.ranchName)}</h2>
             <p>
               {[text(ranch.city, ''), text(ranch.department, ''), text(ranch.country, '')]
@@ -3231,6 +3247,19 @@ export function OwnerDashboardPage() {
     perfil: <ProfileSettings user={user} notify={setToast} onUpdated={setUser} />,
   };
   const ranch = text(data.context?.ranchName, 'Mi Rancho');
+  const usesOwnerSelector = ['CO_OWNER', 'VETERINARIAN', 'FIELD_COLLABORATOR', 'PARTNER'].includes(
+    user.role,
+  );
+  const owners = data.ranches.reduce<Array<{ id: string; name: string }>>((result, item) => {
+    const id = text(item.ownerUserId, '');
+    if (id && !result.some((owner) => owner.id === id))
+      result.push({ id, name: text(item.ownerName, text(item.organizationName)) });
+    return result;
+  }, []);
+  const activeOwnerId = text(data.context?.ownerUserId, owners[0]?.id ?? '');
+  const visibleRanches = usesOwnerSelector
+    ? data.ranches.filter((item) => text(item.ownerUserId, '') === activeOwnerId)
+    : data.ranches;
   return (
     <div className={styles.shell}>
       {toast && <FeedbackToast notice={toast} onClose={() => setToast(null)} />}
@@ -3238,19 +3267,43 @@ export function OwnerDashboardPage() {
         <div className={styles.brand}>
           <b>G</b>GanadoIA
         </div>
-        <label>
-          Rancho activo
-          <select
-            value={text(data.context?.ranchId, '')}
-            onChange={(event) => selectRanch(Number(event.target.value))}
-          >
-            {data.ranches.map((item) => (
-              <option value={text(item.ranchId)} key={text(item.ranchId)}>
-                {text(item.ranchName)}
-              </option>
-            ))}
-          </select>
-        </label>
+        <div className={styles.ranchSelectors}>
+          {usesOwnerSelector && (
+            <label>
+              Propietario
+              <select
+                value={activeOwnerId}
+                disabled={!owners.length}
+                onChange={(event) => {
+                  const firstRanch = data.ranches.find(
+                    (item) => text(item.ownerUserId, '') === event.target.value,
+                  );
+                  if (firstRanch) selectRanch(num(firstRanch.ranchId));
+                }}
+              >
+                {owners.map((owner) => (
+                  <option value={owner.id} key={owner.id}>
+                    {owner.name}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
+          <label>
+            Rancho activo
+            <select
+              value={text(data.context?.ranchId, '')}
+              disabled={!visibleRanches.length}
+              onChange={(event) => selectRanch(Number(event.target.value))}
+            >
+              {visibleRanches.map((item) => (
+                <option value={text(item.ranchId)} key={text(item.ranchId)}>
+                  {text(item.ranchName)}
+                </option>
+              ))}
+            </select>
+          </label>
+        </div>
         <nav>
           {[
             ...new Set(

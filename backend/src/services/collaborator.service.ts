@@ -178,11 +178,11 @@ export const collaboratorService = {
     try {
       await connection.beginTransaction();
       const [memberships] = await connection.query<RowDataPacket[]>(
-        `SELECT ou.id,ou.organization_id organizationId,ou.user_id userId,u.email,o.owner_user_id ownerUserId
+        `SELECT ou.id,ou.organization_id organizationId,ou.user_id userId,ou.status,u.email,o.owner_user_id ownerUserId
          FROM organization_users ou
          JOIN organizations o ON o.id=ou.organization_id AND o.owner_user_id=? AND o.status='ACTIVE'
          JOIN users u ON u.id=ou.user_id
-         WHERE ou.id=? AND ou.status='ACTIVE' LIMIT 1 FOR UPDATE`,
+         WHERE ou.id=? AND ou.status IN ('ACTIVE','INVITED') LIMIT 1 FOR UPDATE`,
         [ownerId, membershipId],
       );
       const membership = memberships[0];
@@ -205,7 +205,12 @@ export const collaboratorService = {
         [membership.organizationId, membership.email],
       );
       await connection.commit();
-      return { message: 'Miembro expulsado. El espacio de invitación volvió a estar disponible.' };
+      return {
+        message:
+          membership.status === 'INVITED'
+            ? 'Invitación cancelada. El espacio volvió a estar disponible.'
+            : 'Miembro expulsado. El espacio de invitación volvió a estar disponible.',
+      };
     } catch (error) {
       await connection.rollback();
       throw error;
