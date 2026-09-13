@@ -1,0 +1,239 @@
+.page {
+  min-height: 100vh;
+  padding: 42px clamp(20px, 5vw, 72px);
+  background:
+    radial-gradient(circle at 12% 4%, rgb(32 139 84 / 10%), transparent 26rem),
+    linear-gradient(180deg, #f8fbf9, #f3f6f4);
+  color: #183c2e;
+}
+.header {
+  max-width: 1180px;
+  margin: 0 auto 38px;
+  text-align: center;
+}
+.brand {
+  color: #17643f;
+  font-size: 1.45rem;
+  font-weight: 800;
+}
+.header h1 {
+  margin: 18px 0 8px;
+  font-size: clamp(2rem, 5vw, 3.5rem);
+  letter-spacing: -0.045em;
+  text-wrap: balance;
+}
+.subtitle {
+  color: #66746e;
+}
+.plans {
+  display: grid;
+  max-width: 1240px;
+  margin: auto;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 22px;
+}
+.plan {
+  display: flex;
+  min-height: 470px;
+  padding: 28px;
+  border: 1px solid #ddd8ce;
+  border-color: #dfe7e2;
+  border-radius: 20px;
+  background: white;
+  flex-direction: column;
+  box-shadow: 0 8px 26px rgb(10 55 37 / 6%);
+  transition: transform 180ms ease, box-shadow 180ms ease, border-color 180ms ease;
+}
+.plan:hover {
+  border-color: #bdd7c9;
+  box-shadow: 0 18px 42px rgb(10 55 37 / 11%);
+  transform: translateY(-4px);
+}
+.popular {
+  border: 2px solid #17643f;
+  box-shadow: 0 18px 46px rgb(24 90 57 / 15%);
+}
+.badge {
+  align-self: flex-start;
+  padding: 6px 12px;
+  border-radius: 999px;
+  background: #17643f;
+  color: white;
+  font-size: 0.78rem;
+  font-weight: 800;
+}
+.price {
+  margin: 24px 0;
+  font-size: 2.25rem;
+  font-weight: 800;
+}
+.price small {
+  font-size: 0.85rem;
+  font-weight: 500;
+}
+.features {
+  display: grid;
+  padding: 0;
+  gap: 12px;
+  list-style: none;
+}
+.button {
+  display: grid;
+  min-height: 48px;
+  margin-top: auto;
+  border: 1px solid #d8d2c7;
+  border-radius: 12px;
+  background: white;
+  color: #17352b;
+  cursor: pointer;
+  font-weight: 800;
+  place-items: center;
+  text-decoration: none;
+}
+.button:not(:disabled):hover {
+  border-color: #17643f;
+  box-shadow: 0 9px 22px rgb(18 104 63 / 15%);
+  transform: translateY(-1px);
+}
+.popular .button,
+.primary {
+  border-color: #17643f;
+  background: #17643f;
+  color: white;
+}
+.login {
+  display: inline-block;
+  margin-top: 22px;
+  color: #17643f;
+  font-weight: 700;
+}
+.card {
+  max-width: 760px;
+  margin: auto;
+  padding: clamp(24px, 5vw, 48px);
+  border: 1px solid #ddd8ce;
+  border-color: #dfe7e2;
+  border-radius: 22px;
+  background: white;
+  box-shadow: 0 24px 65px rgb(14 65 43 / 10%);
+}
+.form {
+  display: grid;
+  gap: 18px;
+}
+.row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px;
+}
+.field {
+  display: grid;
+  gap: 7px;
+  font-weight: 700;
+}
+.field input,
+.field select {
+  width: 100%;
+  padding: 13px 14px;
+  border: 1px solid #cdd7d1;
+  min-height: 50px;
+  border-radius: 12px;
+  background: #fbfdfc;
+}
+.field input:focus,
+.field select:focus {
+  border-color: #25835b;
+  outline: 0;
+  box-shadow: 0 0 0 4px rgb(25 135 84 / 11%);
+}
+.actions {
+  display: flex;
+  margin-top: 24px;
+  gap: 14px;
+  justify-content: space-between;
+}
+.notice {
+  padding: 14px;
+  border-radius: 10px;
+  background: #eef7f2;
+  color: #17643f;
+}
+.success {
+  display: grid;
+  min-height: 70vh;
+  place-items: center;
+  text-align: center;
+}
+.check {
+  display: grid;
+  width: 92px;
+  height: 92px;
+  margin: auto;
+  border-radius: 50%;
+  background: #27ae60;
+  color: white;
+  font-size: 3rem;
+  place-items: center;
+  animation: pop 0.55s ease-out;
+}
+.spinner {
+  width: 58px;
+  height: 58px;
+  margin: 32px auto;
+  border: 6px solid #dce9e2;
+  border-top-color: #17643f;
+  border-radius: 50%;
+  animation: spin 0.8s linear infinite;
+}
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@keyframes pop {
+  from {
+    opacity: 0;
+    transform: scale(0.35);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+@media (max-width: 900px) {
+  .plans {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+@media (max-width: 600px) {
+  .plans,
+  .row {
+    grid-template-columns: 1fr;
+  }
+  .page {
+    padding: 28px 16px;
+  }
+  .plan {
+    min-height: auto;
+  }
+}
+.error {
+  max-width: 720px;
+  margin: 0 auto 1.5rem;
+  padding: 0.9rem 1.1rem;
+  color: #9d1c13;
+  background: #fff0ee;
+  border: 1px solid #f3c0ba;
+  border-radius: 0.75rem;
+  animation: commerceNotice 0.28s ease-out;
+}
+@keyframes commerceNotice {
+  from {
+    opacity: 0;
+    transform: translateY(-8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}

@@ -7,6 +7,8 @@ type RoleName = 'Propietario' | 'Co-Propietario' | 'Veterinario' | 'Colaborador'
 function mysqlDateTime(value: string) {
   return new Date(value).toISOString().slice(0, 19).replace('T', ' ');
 }
+const dbValues = (...items: Array<string | number | null | undefined>) =>
+  items.map((item) => item ?? null);
 
 async function notifyManagers(
   organizationId: number,
@@ -60,6 +62,273 @@ async function access(userId: number, ranchId: number, roles: RoleName[]) {
 }
 
 export const roleActionsService = {
+  async updateProfile(
+    userId: number,
+    input: { firstName: string; lastName: string; phone?: string; country?: string },
+  ) {
+    const [result] = await databasePool.execute<ResultSetHeader>(
+      "UPDATE users SET first_name=?,last_name=?,phone=?,country=?,updated_at=NOW() WHERE id=? AND status='ACTIVE'",
+      [input.firstName, input.lastName, input.phone ?? null, input.country ?? null, userId],
+    );
+    if (!result.affectedRows) throw new AppError(404, 'No se encontró el perfil activo.');
+    return { message: 'Perfil actualizado correctamente.', profile: input };
+  },
+  async updateRecord(userId: number, entity: string, id: number, raw: unknown) {
+    const input = raw as Record<string, string | number | null>;
+    const ranchId = Number(input.ranchId);
+    const roles: Record<string, RoleName[]> = {
+      animals: ['Propietario', 'Co-Propietario', 'Colaborador'],
+      zones: ['Propietario', 'Co-Propietario'],
+      ranches: ['Propietario'],
+      fieldReports: ['Colaborador'],
+      vaccinations: ['Veterinario'],
+      treatments: ['Veterinario'],
+      finances: ['Socio'],
+      inventory: ['Colaborador'],
+      feeding: ['Colaborador'],
+    };
+    const permission = await access(userId, ranchId, roles[entity]!);
+    let result: ResultSetHeader;
+    if (entity === 'animals') {
+      await databasePool.execute(
+        'INSERT IGNORE INTO breeds (name,is_active) VALUES (?,1)',
+        dbValues(input.breed),
+      );
+      const [updated] = await databasePool.execute<ResultSetHeader>(
+        `UPDATE animals a JOIN breeds b ON b.name=? SET a.animal_code=?,a.ear_tag=?,a.name=?,a.sex=?,a.breed_id=b.id,a.birth_date=?,a.current_zone_id=?,a.estimated_value=? WHERE a.id=? AND a.ranch_id=? AND (a.created_by=? OR ? IN ('Propietario','Co-Propietario'))`,
+        dbValues(
+          input.breed,
+          input.code,
+          input.code,
+          input.name,
+          input.sex,
+          input.birthDate,
+          input.zoneId,
+          input.estimatedValue,
+          id,
+          ranchId,
+          userId,
+          String(permission.role),
+        ),
+      );
+      result = updated;
+    } else if (entity === 'zones') {
+      const [updated] = await databasePool.execute<ResultSetHeader>(
+        `UPDATE zones SET name=?,zone_type=?,capacity=?,description=? WHERE id=? AND ranch_id=? AND (created_by=? OR ? IN ('Propietario','Co-Propietario'))`,
+        dbValues(
+          input.name,
+          input.zoneType,
+          input.capacity,
+          input.description,
+          id,
+          ranchId,
+          userId,
+          String(permission.role),
+        ),
+      );
+      result = updated;
+    } else if (entity === 'ranches') {
+      const [updated] = await databasePool.execute<ResultSetHeader>(
+        `UPDATE ranches r JOIN organizations o ON o.id=r.organization_id SET r.name=?,r.country=?,r.department=?,r.city=?,r.surface_hectares=?,r.production_type=? WHERE r.id=? AND r.id=? AND o.owner_user_id=?`,
+        dbValues(
+          input.name,
+          input.country,
+          input.department,
+          input.city,
+          input.surface,
+          input.productionType,
+          id,
+          ranchId,
+          userId,
+        ),
+      );
+      result = updated;
+    } else if (entity === 'fieldReports') {
+      const [updated] = await databasePool.execute<ResultSetHeader>(
+        `UPDATE field_reports SET description=?,image_data=COALESCE(?,image_data) WHERE id=? AND ranch_id=? AND submitted_by=?`,
+        dbValues(input.description, input.imageData, id, ranchId, userId),
+      );
+      result = updated;
+    } else if (entity === 'vaccinations') {
+      await databasePool.execute(
+        `INSERT INTO vaccines (organization_id,name,recommended_dose,dose_unit,application_route,is_active)
+        SELECT r.organization_id,?,?, 'mL',?,1 FROM ranches r WHERE r.id=? ON DUPLICATE KEY UPDATE is_active=1`,
+        dbValues(input.vaccineName, input.dose, input.route, ranchId),
+      );
+      const [updated] = await databasePool.execute<ResultSetHeader>(
+        `UPDATE vaccinations va JOIN animals a ON a.id=va.animal_id JOIN vaccines v ON v.organization_id=a.organization_id AND v.name=?
+        SET va.vaccine_id=v.id,va.application_date=?,va.dose=?,va.dose_unit='mL',va.next_dose_date=?,va.application_route=?,va.observations=?
+        WHERE va.id=? AND a.ranch_id=? AND va.veterinarian_id=?`,
+        dbValues(
+          input.vaccineName,
+          mysqlDateTime(String(input.applicationDate)),
+          input.dose,
+          input.nextDoseDate,
+          input.route,
+          input.observations,
+          id,
+          ranchId,
+          userId,
+        ),
+      );
+      result = updated;
+    } else if (entity === 'treatments') {
+      const [updated] = await databasePool.execute<ResultSetHeader>(
+        `UPDATE treatments t JOIN animals a ON a.id=t.animal_id SET t.name=?,t.description=?,t.start_date=?,t.expected_end_date=?,t.treatment_status=?,t.observations=? WHERE t.id=? AND a.ranch_id=? AND t.veterinarian_id=?`,
+        dbValues(
+          input.name,
+          input.description,
+          input.startDate,
+          input.endDate,
+          input.status,
+          input.observations,
+          id,
+          ranchId,
+          userId,
+        ),
+      );
+      result = updated;
+    } else if (entity === 'finances') {
+      const context = await access(userId, ranchId, ['Socio']);
+      await databasePool.execute(
+        `INSERT INTO financial_categories (organization_id,name,category_type,is_active) VALUES (?,?,?,1) ON DUPLICATE KEY UPDATE is_active=1`,
+        dbValues(Number(context.organizationId), input.category, input.type),
+      );
+      const [updated] = await databasePool.execute<ResultSetHeader>(
+        `UPDATE financial_transactions ft JOIN financial_categories fc ON fc.organization_id=ft.organization_id AND fc.name=? AND fc.category_type=? SET ft.category_id=fc.id,ft.transaction_type=?,ft.amount=?,ft.currency=?,ft.transaction_date=?,ft.description=? WHERE ft.id=? AND ft.ranch_id=? AND ft.registered_by=?`,
+        dbValues(
+          input.category,
+          input.type,
+          input.type,
+          input.amount,
+          input.currency,
+          mysqlDateTime(String(input.date)),
+          input.description,
+          id,
+          ranchId,
+          userId,
+        ),
+      );
+      result = updated;
+    } else if (entity === 'inventory') {
+      const [updated] = await databasePool.execute<ResultSetHeader>(
+        `UPDATE inventory_items i SET i.item_code=?,i.name=?,i.category=?,i.custom_category=?,i.unit=?,i.minimum_stock=?,i.unit_cost=?,i.description=? WHERE i.id=? AND i.created_by=? AND EXISTS (SELECT 1 FROM warehouses w JOIN inventory_batches b ON b.warehouse_id=w.id WHERE b.inventory_item_id=i.id AND w.ranch_id=?)`,
+        dbValues(
+          input.code,
+          input.name,
+          input.category,
+          input.customCategory,
+          input.unit,
+          input.minimumStock,
+          input.unitCost,
+          input.description,
+          id,
+          userId,
+          ranchId,
+        ),
+      );
+      result = updated;
+      if (result.affectedRows) {
+        const [batches] = await databasePool.query<RowDataPacket[]>(
+          `SELECT b.id FROM inventory_batches b JOIN warehouses w ON w.id=b.warehouse_id WHERE b.inventory_item_id=? AND w.ranch_id=? ORDER BY b.id DESC LIMIT 1`,
+          dbValues(id, ranchId),
+        );
+        if (batches[0])
+          await databasePool.execute(
+            'UPDATE inventory_batches SET quantity=? WHERE id=?',
+            dbValues(input.quantity, Number(batches[0].id)),
+          );
+      }
+    } else {
+      const [updated] = await databasePool.execute<ResultSetHeader>(
+        `UPDATE feeding_plans fp JOIN feeding_assignments fa ON fa.feeding_plan_id=fp.id SET fp.name=?,fp.objective=?,fp.start_date=?,fp.end_date=?,fp.description=?,fa.start_date=COALESCE(?,fa.start_date),fa.end_date=? WHERE fp.id=? AND fp.created_by=? AND fa.ranch_id=?`,
+        dbValues(
+          input.name,
+          input.objective,
+          input.startDate,
+          input.endDate,
+          input.description,
+          input.startDate,
+          input.endDate,
+          id,
+          userId,
+          ranchId,
+        ),
+      );
+      result = updated;
+    }
+    if (!result.affectedRows)
+      throw new AppError(403, 'Solo puedes editar registros creados por tu cuenta.');
+    return { message: 'Registro actualizado correctamente.' };
+  },
+  async createRanch(
+    userId: number,
+    input: {
+      name: string;
+      country: string;
+      department?: string;
+      city?: string;
+      surface?: number;
+      productionType: string;
+    },
+  ) {
+    const connection = await databasePool.getConnection();
+    try {
+      await connection.beginTransaction();
+      const [organizations] = await connection.query<RowDataPacket[]>(
+        `SELECT o.id,
+          COALESCE((SELECT pl.limit_value FROM subscriptions s
+            JOIN plan_limits pl ON pl.plan_id=s.plan_id AND pl.limit_code='RANCHES'
+            WHERE s.organization_id=o.id AND s.status IN ('ACTIVE','TRIAL')
+            ORDER BY s.id DESC LIMIT 1),0) ranchLimit,
+          (SELECT COUNT(*) FROM ranches r WHERE r.organization_id=o.id AND r.status='ACTIVE' AND r.deleted_at IS NULL) ranchCount
+         FROM organizations o WHERE o.owner_user_id=? AND o.status='ACTIVE' LIMIT 1 FOR UPDATE`,
+        [userId],
+      );
+      const organization = organizations[0];
+      if (!organization) throw new AppError(403, 'Solo el propietario puede crear ranchos.');
+      const limit = Number(organization.ranchLimit);
+      const count = Number(organization.ranchCount);
+      if (limit === 0)
+        throw new AppError(409, 'Tu organización no tiene un plan activo con ranchos disponibles.');
+      if (limit > 0 && count >= limit)
+        throw new AppError(409, `Tu plan permite un máximo de ${limit} rancho(s).`);
+      const [duplicate] = await connection.query<RowDataPacket[]>(
+        'SELECT id FROM ranches WHERE organization_id=? AND LOWER(name)=LOWER(?) AND deleted_at IS NULL LIMIT 1',
+        [organization.id, input.name],
+      );
+      if (duplicate[0]) throw new AppError(409, 'Ya existe un rancho con ese nombre.');
+      const [result] = await connection.execute<ResultSetHeader>(
+        `INSERT INTO ranches (organization_id,name,country,department,city,surface_hectares,production_type,status)
+         VALUES (?,?,?,?,?,?,?,'ACTIVE')`,
+        [
+          organization.id,
+          input.name,
+          input.country,
+          input.department ?? null,
+          input.city ?? null,
+          input.surface ?? null,
+          input.productionType,
+        ],
+      );
+      const [memberships] = await connection.query<RowDataPacket[]>(
+        "SELECT id FROM organization_users WHERE organization_id=? AND user_id=? AND status='ACTIVE' LIMIT 1",
+        [organization.id, userId],
+      );
+      if (memberships[0])
+        await connection.execute(
+          'INSERT IGNORE INTO user_ranches (organization_user_id,ranch_id) VALUES (?,?)',
+          [memberships[0].id, result.insertId],
+        );
+      await connection.commit();
+      return { id: result.insertId, message: 'Rancho registrado correctamente.' };
+    } catch (error) {
+      await connection.rollback();
+      throw error;
+    } finally {
+      connection.release();
+    }
+  },
   async createWeight(
     userId: number,
     input: {
@@ -103,7 +372,7 @@ export const roleActionsService = {
   ) {
     const context = await access(userId, input.ranchId, ['Veterinario']);
     const [result] = await databasePool.execute<ResultSetHeader>(
-      `UPDATE animal_weights aw JOIN animals a ON a.id=aw.animal_id SET aw.weight_kg=?,aw.weighing_date=?,aw.method=?,aw.observations=? WHERE aw.id=? AND a.ranch_id=?`,
+      `UPDATE animal_weights aw JOIN animals a ON a.id=aw.animal_id SET aw.weight_kg=?,aw.weighing_date=?,aw.method=?,aw.observations=? WHERE aw.id=? AND a.ranch_id=? AND aw.registered_by=?`,
       [
         input.weight,
         mysqlDateTime(input.date),
@@ -111,6 +380,7 @@ export const roleActionsService = {
         input.observations ?? null,
         id,
         input.ranchId,
+        userId,
       ],
     );
     if (!result.affectedRows) throw new AppError(404, 'Pesaje no encontrado.');
@@ -201,7 +471,16 @@ export const roleActionsService = {
       for (const treatmentName of input.treatmentNames) {
         const [result] = await connection.execute<ResultSetHeader>(
           `INSERT INTO treatments (animal_id,name,description,start_date,expected_end_date,treatment_status,veterinarian_id,observations) VALUES (?,?,?,?,?,?,?,?)`,
-          [input.animalId, treatmentName, input.description ?? null, input.startDate, input.endDate ?? null, input.status, userId, input.observations ?? null],
+          [
+            input.animalId,
+            treatmentName,
+            input.description ?? null,
+            input.startDate,
+            input.endDate ?? null,
+            input.status,
+            userId,
+            input.observations ?? null,
+          ],
         );
         ids.push(result.insertId);
       }
@@ -266,6 +545,7 @@ export const roleActionsService = {
       code: string;
       name: string;
       category: string;
+      customCategory?: string;
       unit: string;
       quantity: number;
       minimumStock?: number;
@@ -278,16 +558,18 @@ export const roleActionsService = {
     try {
       await connection.beginTransaction();
       const [item] = await connection.execute<ResultSetHeader>(
-        `INSERT INTO inventory_items (organization_id,item_code,name,category,unit,minimum_stock,unit_cost,description,is_active) VALUES (?,?,?,?,?,?,?,?,1)`,
+        `INSERT INTO inventory_items (organization_id,item_code,name,category,custom_category,unit,minimum_stock,unit_cost,description,created_by,is_active) VALUES (?,?,?,?,?,?,?,?,?,?,1)`,
         [
           context.organizationId,
           input.code,
           input.name,
           input.category,
+          input.customCategory ?? null,
           input.unit,
           input.minimumStock ?? null,
           input.unitCost ?? null,
           input.description ?? null,
+          userId,
         ],
       );
       const [warehouses] = await connection.query<RowDataPacket[]>(
