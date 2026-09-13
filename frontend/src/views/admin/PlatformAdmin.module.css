@@ -303,9 +303,27 @@ button svg {
   margin-bottom: 18px;
 }
 .primary {
-  border-color: #14683f !important;
+  display: inline-flex;
+  min-height: 46px;
+  padding: 0 18px;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  border: 0 !important;
+  border-radius: 12px;
   background: #14683f !important;
   color: #fff !important;
+  font: inherit;
+  font-weight: 800;
+  line-height: 1.1;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.primary svg {
+  width: 18px;
+  height: 18px;
+  flex: 0 0 auto;
+  margin: 0;
 }
 .planGrid {
   display: grid;
@@ -584,5 +602,98 @@ th {
   .spin,
   .toast {
     animation: none;
+  }
+}
+
+/* Refinamiento visual transversal del panel administrativo */
+.sidebar {
+  border-right-color: #dfe8e3;
+  background: linear-gradient(180deg, #fff, #fbfdfc);
+  box-shadow: 8px 0 30px rgb(11 55 38 / 5%);
+}
+.brand b {
+  background: linear-gradient(145deg, #198754, #0c5134);
+  box-shadow: 0 8px 18px rgb(15 96 57 / 22%);
+}
+.sidebar nav button {
+  border: 1px solid transparent;
+}
+.sidebar nav button:hover {
+  border-color: #d9e9e0;
+  background: #f0f7f3;
+  transform: translateX(2px);
+}
+.sidebar nav .active {
+  border-color: #d3e8dc;
+  background: linear-gradient(90deg, #dff0e7, #edf7f2);
+  box-shadow: inset 3px 0 #147347;
+}
+.topbar {
+  border-bottom-color: #dfe8e3;
+  background: rgb(255 255 255 / 88%);
+  backdrop-filter: blur(14px) saturate(150%);
+}
+.topbar > div {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.heading h1 {
+  color: #123326;
+  font-family: Inter, system-ui, sans-serif;
+  font-size: clamp(1.75rem, 3vw, 2.25rem);
+  letter-spacing: -0.04em;
+}
+.card {
+  border-color: #dfe7e2;
+  border-radius: 18px;
+  box-shadow:
+    0 1px 2px rgb(9 52 35 / 4%),
+    0 9px 28px rgb(9 52 35 / 5%);
+}
+.metrics .card {
+  position: relative;
+  overflow: hidden;
+  min-height: 132px;
+}
+.metrics .card::after {
+  display: none;
+}
+.primary {
+  background: linear-gradient(135deg, #177d4c, #0f5d3a) !important;
+  box-shadow: 0 8px 20px rgb(14 94 55 / 18%);
+}
+.primary:not(:disabled):hover {
+  box-shadow: 0 12px 26px rgb(14 94 55 / 27%);
+  transform: translateY(-1px);
+}
+.formGrid input,
+.formGrid select,
+.formGrid textarea {
+  border-color: #d8e2dc;
+  background: #fbfdfc;
+}
+.formGrid input:focus,
+.formGrid select:focus,
+.formGrid textarea:focus {
+  border-color: #25835b;
+  outline: 0;
+  box-shadow: 0 0 0 4px rgb(25 135 84 / 11%);
+}
+th {
+  color: #52645c;
+  background: #f4f8f6;
+  letter-spacing: 0.035em;
+}
+tbody tr:hover {
+  background: #f7fbf9;
+}
+.modal {
+  border: 1px solid rgb(255 255 255 / 55%);
+  box-shadow: 0 30px 90px rgb(5 31 21 / 28%);
+}
+@media (max-width: 760px) {
+  .sidebar nav button:hover {
+    transform: none;
   }
 }

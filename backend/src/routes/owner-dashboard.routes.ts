@@ -6,6 +6,11 @@ import { authenticate } from '../middleware/authenticate.js';
 export const ownerDashboardRouter = Router();
 ownerDashboardRouter.get('/plans', asyncHandler(ownerDashboardController.plans));
 ownerDashboardRouter.get('/data', authenticate, asyncHandler(ownerDashboardController.data));
+ownerDashboardRouter.put(
+  '/profile',
+  authenticate,
+  asyncHandler(ownerDashboardController.updateProfile),
+);
 ownerDashboardRouter.post(
   '/notifications/read',
   authenticate,
@@ -20,6 +25,11 @@ ownerDashboardRouter.put(
   '/weights/:id',
   authenticate,
   asyncHandler(ownerDashboardController.updateWeight),
+);
+ownerDashboardRouter.put(
+  '/records/:entity/:id',
+  authenticate,
+  asyncHandler(ownerDashboardController.updateRecord),
 );
 ownerDashboardRouter.post(
   '/vaccinations',

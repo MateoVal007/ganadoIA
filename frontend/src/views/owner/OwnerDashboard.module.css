@@ -200,9 +200,30 @@
   background: #e9f4ee !important;
 }
 .primary {
+  display: inline-flex;
+  min-height: 46px;
+  padding: 0 18px;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  border: 0 !important;
+  border-radius: 12px;
   background: #14683f !important;
   color: #fff !important;
-  border-color: #14683f !important;
+  font: inherit;
+  font-weight: 800;
+  line-height: 1.1;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.primary svg {
+  width: 18px;
+  height: 18px;
+  flex: 0 0 auto;
+  margin: 0;
+}
+.inlineAction button {
+  vertical-align: middle;
 }
 .moduleToolbar,
 .reportHeader {
@@ -569,18 +590,22 @@ th {
 .zoneGrid {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
-  gap: 14px;
+  gap: 18px;
 }
 .zone {
-  padding: 15px;
+  display: flex;
+  min-height: 220px;
+  padding: 20px;
   border: 1px solid #e2dbd2;
   border-radius: 13px;
+  flex-direction: column;
+  gap: 14px;
 }
 .zone b {
   display: block;
   color: #08713d;
   font-size: 22px;
-  margin: 10px 0;
+  margin: 0;
 }
 .zoneHeading {
   display: flex;
@@ -598,6 +623,32 @@ th {
 .zoneHeading span {
   color: #746b63;
   font-size: 0.82rem;
+}
+.zone .inlineAction {
+  display: flex;
+  margin-top: auto;
+  padding-top: 4px;
+}
+.zoneGrid > .card {
+  display: flex;
+  min-height: 230px;
+  padding: 24px;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 12px;
+}
+.zoneGrid > .card h2,
+.zoneGrid > .card p,
+.zoneGrid > .card .muted {
+  margin: 0;
+}
+.zoneGrid > .card .inlineAction {
+  display: flex;
+  margin-top: auto;
+  padding-top: 8px;
+}
+.zoneGrid .primary {
+  align-self: flex-start;
 }
 .fullField {
   grid-column: 1 / -1;
@@ -808,6 +859,166 @@ th {
   .toast,
   .loading svg {
     animation: none;
+  }
+}
+
+/* Refinamiento visual transversal del panel */
+.sidebar {
+  border-right-color: #dfe8e3;
+  background: linear-gradient(180deg, #fff 0%, #fbfdfc 100%);
+  box-shadow: 8px 0 30px rgb(11 55 38 / 5%);
+}
+.brand {
+  letter-spacing: -0.025em;
+}
+.brand b {
+  background: linear-gradient(145deg, #198754, #0c5134);
+  box-shadow: 0 8px 18px rgb(15 96 57 / 22%);
+}
+.sidebar nav button {
+  border: 1px solid transparent;
+}
+.sidebar nav button:hover {
+  border-color: #d9e9e0;
+  background: #f0f7f3;
+  transform: translateX(2px);
+}
+.sidebar nav .active {
+  border-color: #d3e8dc;
+  background: linear-gradient(90deg, #dff0e7, #edf7f2);
+  box-shadow: inset 3px 0 #147347;
+}
+.topbar {
+  border-bottom-color: #dfe8e3;
+  background: rgb(255 255 255 / 88%);
+  backdrop-filter: blur(14px) saturate(150%);
+}
+.main {
+  padding-top: 34px;
+}
+.heading h1 {
+  color: #123326;
+  font-family: Inter, system-ui, sans-serif;
+  font-size: clamp(1.75rem, 3vw, 2.25rem);
+  letter-spacing: -0.04em;
+}
+.card,
+.reportHeader,
+.segmentedControl {
+  border-color: #dfe7e2;
+  box-shadow:
+    0 1px 2px rgb(9 52 35 / 4%),
+    0 9px 28px rgb(9 52 35 / 5%);
+}
+.card {
+  border-radius: 18px;
+}
+.metrics .card {
+  position: relative;
+  overflow: hidden;
+  min-height: 132px;
+}
+.metrics .card::after {
+  display: none;
+}
+.metricIcon {
+  position: relative;
+  z-index: 1;
+  padding: 8px;
+  width: 38px;
+  height: 38px;
+  border-radius: 11px;
+  background: #e8f5ed;
+}
+.primary {
+  background: linear-gradient(135deg, #177d4c, #0f5d3a) !important;
+  box-shadow: 0 8px 20px rgb(14 94 55 / 18%);
+}
+.primary:not(:disabled):hover {
+  box-shadow: 0 12px 26px rgb(14 94 55 / 27%);
+  transform: translateY(-1px);
+}
+.primary:disabled {
+  box-shadow: none;
+  cursor: not-allowed;
+  opacity: 0.52;
+}
+.search,
+.formGrid input,
+.formGrid select,
+.formGrid textarea,
+.filters input,
+.filters select,
+.chatInput input {
+  border-color: #d8e2dc;
+  background: #fbfdfc;
+}
+.search:focus-within,
+.formGrid input:focus,
+.formGrid select:focus,
+.formGrid textarea:focus,
+.filters input:focus,
+.filters select:focus,
+.chatInput input:focus {
+  border-color: #25835b;
+  outline: 0;
+  box-shadow: 0 0 0 4px rgb(25 135 84 / 11%);
+}
+.tableWrap {
+  border-radius: inherit;
+}
+th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  color: #52645c;
+  background: #f4f8f6;
+  letter-spacing: 0.035em;
+}
+tbody tr:hover {
+  background: #f7fbf9;
+}
+.modal {
+  border: 1px solid rgb(255 255 255 / 55%);
+  box-shadow: 0 30px 90px rgb(5 31 21 / 28%);
+}
+.checkboxList label:hover,
+.zone:hover {
+  border-color: #bcd9c9;
+  background: #f1f8f4;
+}
+.zone {
+  background: #fff;
+  box-shadow: 0 5px 18px rgb(9 52 35 / 5%);
+  transition:
+    transform 160ms ease,
+    box-shadow 160ms ease,
+    border-color 160ms ease;
+}
+.zone:hover {
+  box-shadow: 0 12px 28px rgb(9 52 35 / 9%);
+  transform: translateY(-2px);
+}
+.toast {
+  border: 1px solid rgb(255 255 255 / 22%);
+  box-shadow: 0 18px 50px rgb(7 38 25 / 25%);
+}
+@media (max-width: 760px) {
+  .sidebar {
+    box-shadow: 0 4px 20px rgb(11 55 38 / 7%);
+  }
+  .sidebar nav button:hover {
+    transform: none;
+  }
+  .moduleToolbar,
+  .reportHeader,
+  .heading {
+    align-items: stretch;
+    flex-direction: column;
+  }
+  .moduleToolbar button,
+  .reportHeader button {
+    width: 100%;
   }
 }
 .planGrid {

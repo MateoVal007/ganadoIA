@@ -28,6 +28,15 @@ const authenticated = () => ({
 });
 
 export const ownerDashboardApi = {
+  async updateProfile(input: Record<string, unknown>) {
+    return (
+      await apiClient.put<{ message: string; profile: Record<string, unknown> }>(
+        '/owner/profile',
+        input,
+        authenticated(),
+      )
+    ).data;
+  },
   async plans(country = 'Bolivia') {
     return (
       await apiClient.get<Array<Record<string, unknown>>>('/owner/plans', { params: { country } })

@@ -14,7 +14,8 @@ export type OwnerSection =
   | 'colaboradores'
   | 'campo'
   | 'suscripcion'
-  | 'ranchos';
+  | 'ranchos'
+  | 'perfil';
 
 export interface NavItem {
   id: OwnerSection;
@@ -39,4 +40,5 @@ export const ownerNavigation: NavItem[] = [
   { id: 'colaboradores', label: 'Colaboradores', group: 'CONFIGURACIÓN' },
   { id: 'campo', label: 'Reportes de campo', group: 'EXTRAS' },
   { id: 'suscripcion', label: 'Mi suscripción', group: 'CONFIGURACIÓN' },
+  { id: 'perfil', label: 'Mi perfil', group: 'CONFIGURACIÓN' },
 ];

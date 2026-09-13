@@ -13,10 +13,10 @@ import {
   Pencil,
   Plus,
   Search,
+  Settings,
   Users,
   WalletCards,
   X,
-  XCircle,
 } from 'lucide-react';
 import {
   platformAdminApi,
@@ -25,9 +25,13 @@ import {
 } from '../../controllers/platform-admin.controller';
 import { persistentSession } from '../../models/session.model';
 import { getFormError } from '../auth/form-error';
+import { FeedbackToast } from '../../components/FeedbackToast';
+import { ThemeToggle } from '../../components/ThemeToggle';
+import { ProfileSettings } from '../../components/ProfileSettings';
 import styles from './PlatformAdmin.module.css';
 
-type Section = 'dashboard' | 'clientes' | 'planes' | 'suscripciones' | 'pagos' | 'soporte';
+type Section =
+  'dashboard' | 'clientes' | 'planes' | 'suscripciones' | 'pagos' | 'soporte' | 'perfil';
 const navigation: Array<{ id: Section; label: string; Icon: typeof LayoutDashboard }> = [
   { id: 'dashboard', label: 'Dashboard', Icon: LayoutDashboard },
   { id: 'clientes', label: 'Clientes', Icon: Users },
@@ -35,6 +39,7 @@ const navigation: Array<{ id: Section; label: string; Icon: typeof LayoutDashboa
   { id: 'suscripciones', label: 'Suscripciones', Icon: CreditCard },
   { id: 'pagos', label: 'Pagos', Icon: WalletCards },
   { id: 'soporte', label: 'Soporte', Icon: Headphones },
+  { id: 'perfil', label: 'Mi perfil', Icon: Settings },
 ];
 const empty: PlatformAdminData = {
   clients: [],
@@ -552,7 +557,7 @@ export function PlatformAdminPage() {
   const { section = 'dashboard' } = useParams(),
     active = (navigation.some((n) => n.id === section) ? section : 'dashboard') as Section,
     navigate = useNavigate(),
-    user = useMemo(() => persistentSession.user(), []),
+    [user, setUser] = useState(() => persistentSession.user()),
     [data, setData] = useState(empty),
     [loading, setLoading] = useState(true),
     [toast, setToast] = useState<{ message: string; kind: 'success' | 'error' } | null>(null);
@@ -565,11 +570,6 @@ export function PlatformAdminPage() {
       .finally(() => setLoading(false));
   };
   useEffect(load, []);
-  useEffect(() => {
-    if (!toast) return;
-    const id = setTimeout(() => setToast(null), 3500);
-    return () => clearTimeout(id);
-  }, [toast]);
   if (!user || !persistentSession.token()) return <Navigate to="/login" replace />;
   if (user.role !== 'PLATFORM_ADMIN') return <Navigate to="/propietario/dashboard" replace />;
   const titles: Record<Section, [string, string]> = {
@@ -579,15 +579,11 @@ export function PlatformAdminPage() {
     suscripciones: ['Suscripciones', 'Estado de las suscripciones de clientes'],
     pagos: ['Pagos', 'Historial de pagos simulados de la plataforma'],
     soporte: ['Soporte', 'Solicitudes enviadas por clientes'],
+    perfil: ['Configuración del perfil', 'Administra tus datos personales y preferencias'],
   };
   return (
     <div className={styles.shell}>
-      {toast && (
-        <div className={`${styles.toast} ${toast.kind === 'error' ? styles.toastError : ''}`}>
-          {toast.kind === 'error' ? <XCircle /> : <CheckCircle2 />}
-          {toast.message}
-        </div>
-      )}
+      {toast && <FeedbackToast notice={toast} onClose={() => setToast(null)} />}
       <aside className={styles.sidebar}>
         <div className={styles.brand}>
           <b>G</b>GanadoIA
@@ -617,15 +613,18 @@ export function PlatformAdminPage() {
       <div className={styles.workspace}>
         <header className={styles.topbar}>
           <strong>Panel Administrador de Plataforma</strong>
-          <button
-            onClick={() => {
-              persistentSession.clear();
-              navigate('/login');
-            }}
-          >
-            <LogOut />
-            Salir
-          </button>
+          <div>
+            <ThemeToggle />
+            <button
+              onClick={() => {
+                persistentSession.clear();
+                navigate('/login');
+              }}
+            >
+              <LogOut />
+              Salir
+            </button>
+          </div>
         </header>
         <main>
           <header className={styles.heading}>
@@ -647,6 +646,8 @@ export function PlatformAdminPage() {
               reload={load}
               notify={(message, kind = 'success') => setToast({ message, kind })}
             />
+          ) : active === 'perfil' ? (
+            <ProfileSettings user={user} notify={setToast} onUpdated={setUser} />
           ) : (
             <Records section={active} data={data} />
           )}

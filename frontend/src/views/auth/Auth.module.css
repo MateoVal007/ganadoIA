@@ -9,12 +9,28 @@
   flex-direction: column;
   justify-content: center;
   padding: clamp(32px, 7vw, 88px);
-  background: #fff;
+  position: relative;
+  z-index: 1;
+  background: rgb(255 255 255 / 96%);
+  box-shadow: 18px 0 55px rgb(7 45 30 / 16%);
 }
 .brand {
   color: #1c684c;
   font-size: 1.35rem;
   font-weight: 800;
+  letter-spacing: -0.03em;
+}
+.brand::before {
+  display: inline-grid;
+  width: 38px;
+  height: 38px;
+  margin-right: 10px;
+  border-radius: 12px;
+  color: #fff;
+  background: linear-gradient(145deg, #198754, #0b4b32);
+  box-shadow: 0 8px 20px rgb(19 112 68 / 22%);
+  content: 'G';
+  place-items: center;
 }
 .panel h1 {
   margin: 36px 0 8px;
@@ -47,7 +63,9 @@
   width: 100%;
   padding: 13px 14px;
   border: 1px solid #cad7d0;
-  border-radius: 9px;
+  min-height: 50px;
+  border-radius: 12px;
+  background: #fbfdfc;
   outline: none;
 }
 .phoneInput {
@@ -94,7 +112,8 @@
   background: #edf5f1;
   outline: 2px solid transparent;
 }
-.field input:focus {
+.field input:focus,
+.field select:focus {
   border-color: #23845f;
   box-shadow: 0 0 0 3px rgb(35 132 95 / 12%);
 }
@@ -102,13 +121,18 @@
   display: grid;
   min-height: 46px;
   border: 0;
-  border-radius: 9px;
+  border-radius: 12px;
   color: #fff;
-  background: #1d6b4e;
+  background: linear-gradient(135deg, #177d4c, #0f5d3a);
+  box-shadow: 0 10px 24px rgb(18 104 63 / 20%);
   cursor: pointer;
   font-weight: 700;
   place-items: center;
   text-decoration: none;
+}
+.button:not(:disabled):hover {
+  box-shadow: 0 14px 30px rgb(18 104 63 / 28%);
+  transform: translateY(-1px);
 }
 .button:disabled {
   cursor: wait;
@@ -143,14 +167,33 @@
   place-items: center;
   padding: 60px;
   color: #fff;
-  background: linear-gradient(145deg, #123b2e, #247352);
+  position: relative;
+  overflow: hidden;
+  background:
+    linear-gradient(135deg, rgb(5 43 29 / 90%), rgb(14 105 63 / 58%)),
+    url('../../assets/cattle-hero.jpg') center / cover no-repeat;
+}
+.hero::after {
+  position: absolute;
+  inset: auto -12% -22% auto;
+  width: 420px;
+  height: 420px;
+  border: 1px solid rgb(255 255 255 / 20%);
+  border-radius: 50%;
+  box-shadow: 0 0 0 70px rgb(255 255 255 / 5%), 0 0 0 140px rgb(255 255 255 / 3%);
+  content: '';
 }
 .heroContent {
+  position: relative;
+  z-index: 1;
   max-width: 600px;
 }
 .hero h2 {
   font-size: clamp(2.2rem, 5vw, 4.5rem);
   margin-bottom: 18px;
+  letter-spacing: -0.045em;
+  text-wrap: balance;
+  text-shadow: 0 3px 18px rgb(0 0 0 / 22%);
 }
 .hero p {
   max-width: 520px;
