@@ -7,6 +7,62 @@ type UserRow = RowDataPacket & UserRecord;
 type CodeRow = RowDataPacket & AuthCodeRecord;
 
 export const authRepository = {
+  async cleanupStaleUnverifiedUsers() {
+    const connection = await databasePool.getConnection();
+    const stale = 'u.email_verified_at IS NULL AND u.created_at < DATE_SUB(NOW(),INTERVAL 2 DAY)';
+    try {
+      await connection.beginTransaction();
+      await connection.query(
+        `DELETE i FROM invitations i JOIN users u ON LOWER(u.email)=LOWER(i.email) WHERE ${stale}`,
+      );
+      await connection.query(
+        `DELETE ur FROM user_roles ur JOIN organization_users ou ON ou.id=ur.organization_user_id JOIN users u ON u.id=ou.user_id WHERE ${stale}`,
+      );
+      await connection.query(
+        `DELETE ux FROM user_ranches ux JOIN organization_users ou ON ou.id=ux.organization_user_id JOIN users u ON u.id=ou.user_id WHERE ${stale}`,
+      );
+      await connection.query(
+        `DELETE ou FROM organization_users ou JOIN users u ON u.id=ou.user_id WHERE ${stale}`,
+      );
+      await connection.query(
+        `DELETE ac FROM auth_codes ac JOIN users u ON u.id=ac.user_id WHERE ${stale}`,
+      );
+      const [result] = await connection.execute<ResultSetHeader>(
+        `DELETE u FROM users u LEFT JOIN organizations o ON o.owner_user_id=u.id WHERE ${stale} AND o.id IS NULL`,
+      );
+      await connection.commit();
+      return result.affectedRows;
+    } catch (error) {
+      await connection.rollback();
+      throw error;
+    } finally {
+      connection.release();
+    }
+  },
+  async findGlobalRole(userId: number) {
+    const [rows] = await databasePool.query<RowDataPacket[]>(
+      `SELECT CASE
+        WHEN EXISTS (SELECT 1 FROM platform_admins pa WHERE pa.user_id=? AND pa.is_active=1) THEN 'PLATFORM_ADMIN'
+        WHEN EXISTS (SELECT 1 FROM organizations o WHERE o.owner_user_id=? AND o.status='ACTIVE') THEN 'RANCH_OWNER'
+        ELSE COALESCE((
+          SELECT CASE r.name
+            WHEN 'Propietario' THEN 'RANCH_OWNER'
+            WHEN 'Co-Propietario' THEN 'CO_OWNER'
+            WHEN 'Veterinario' THEN 'VETERINARIAN'
+            WHEN 'Socio' THEN 'PARTNER'
+            ELSE 'FIELD_COLLABORATOR'
+          END
+          FROM organization_users ou
+          JOIN user_roles ur ON ur.organization_user_id=ou.id
+          JOIN roles r ON r.id=ur.role_id
+          WHERE ou.user_id=? AND ou.status='ACTIVE'
+          ORDER BY FIELD(r.name,'Co-Propietario','Veterinario','Socio','Colaborador')
+          LIMIT 1
+        ), 'FIELD_COLLABORATOR') END role`,
+      [userId, userId, userId],
+    );
+    return String(rows[0]?.role ?? 'FIELD_COLLABORATOR');
+  },
   async findUserByEmail(email: string): Promise<UserRecord | null> {
     const [rows] = await databasePool.query<UserRow[]>(
       'SELECT * FROM users WHERE email = ? AND deleted_at IS NULL LIMIT 1',
@@ -137,5 +193,126 @@ export const authRepository = {
       'UPDATE users SET password_hash = ?, must_change_password = FALSE WHERE id = ?',
       [passwordHash, userId],
     );
+  },
+
+  async completeOnboarding(userId: number) {
+    await databasePool.execute('UPDATE users SET onboarding_completed = TRUE WHERE id = ?', [
+      userId,
+    ]);
+  },
+  async saveOnboarding(
+    userId: number,
+    input: {
+      organizationName: string;
+      ranchName: string;
+      country: string;
+      city: string;
+      surface?: string;
+      productionType: string;
+      planCode: string;
+      zones: Array<{ zoneName: string; corralName: string }>;
+      animals: Array<{ tag: string; breed: string; sex: 'Hembra' | 'Macho' }>;
+      collaborators: Array<{ email: string; role: string }>;
+    },
+  ) {
+    const connection = await databasePool.getConnection();
+    try {
+      await connection.beginTransaction();
+      const [existing] = await connection.query<RowDataPacket[]>(
+        'SELECT id FROM organizations WHERE owner_user_id=? LIMIT 1',
+        [userId],
+      );
+      let organizationId = Number(existing[0]?.id ?? 0);
+      if (!organizationId) {
+        const [organization] = await connection.execute<ResultSetHeader>(
+          "INSERT INTO organizations (owner_user_id,name,business_name,country,city,status) VALUES (?,?,?,?,?,'ACTIVE')",
+          [userId, input.organizationName, input.organizationName, input.country, input.city],
+        );
+        organizationId = organization.insertId;
+      }
+      const [ranchResult] = await connection.execute<ResultSetHeader>(
+        "INSERT INTO ranches (organization_id,name,country,department,city,surface_hectares,production_type,status) VALUES (?,?,?,?,?,?,?,'ACTIVE')",
+        [
+          organizationId,
+          input.ranchName,
+          input.country,
+          input.city,
+          input.city,
+          Number.parseFloat(input.surface ?? '') || null,
+          input.productionType,
+        ],
+      );
+      const ranchId = ranchResult.insertId;
+      const [membership] = await connection.execute<ResultSetHeader>(
+        "INSERT INTO organization_users (organization_id,user_id,status,start_date) VALUES (?,?,'ACTIVE',CURRENT_DATE) ON DUPLICATE KEY UPDATE status='ACTIVE'",
+        [organizationId, userId],
+      );
+      const [membershipRows] = await connection.query<RowDataPacket[]>(
+        'SELECT id FROM organization_users WHERE organization_id=? AND user_id=? LIMIT 1',
+        [organizationId, userId],
+      );
+      const organizationUserId = membership.insertId || Number(membershipRows[0]?.id);
+      if (!organizationUserId) throw new Error('No se pudo vincular el usuario a la organización.');
+      await connection.execute(
+        `INSERT IGNORE INTO user_roles (organization_user_id,role_id)
+         SELECT ?,id FROM roles WHERE name='Propietario' AND organization_id IS NULL LIMIT 1`,
+        [organizationUserId],
+      );
+      await connection.execute(
+        'INSERT IGNORE INTO user_ranches (organization_user_id,ranch_id) VALUES (?,?)',
+        [organizationUserId, ranchId],
+      );
+      for (const zone of input.zones) {
+        await connection.execute(
+          "INSERT INTO zones (ranch_id,name,zone_type,status) VALUES (?,?,'OTHER','ACTIVE'),(?,?,'CORRAL','ACTIVE')",
+          [ranchId, zone.zoneName, ranchId, zone.corralName],
+        );
+      }
+      for (const animal of input.animals) {
+        await connection.execute('INSERT IGNORE INTO breeds (name,is_active) VALUES (?,1)', [
+          animal.breed,
+        ]);
+        const [breed] = await connection.query<RowDataPacket[]>(
+          'SELECT id FROM breeds WHERE name=? LIMIT 1',
+          [animal.breed],
+        );
+        if (!breed[0]) throw new Error('No se pudo registrar la raza seleccionada.');
+        await connection.execute(
+          "INSERT INTO animals (organization_id,ranch_id,breed_id,animal_code,ear_tag,sex,health_status,animal_status) VALUES (?,?,?,?,?,?,'HEALTHY','ACTIVE')",
+          [
+            organizationId,
+            ranchId,
+            breed[0].id,
+            animal.tag,
+            animal.tag,
+            animal.sex === 'Macho' ? 'MALE' : 'FEMALE',
+          ],
+        );
+      }
+      for (const collaborator of input.collaborators) {
+        await connection.execute(
+          `INSERT INTO invitations (organization_id,invited_by,email,token_hash,status,expires_at)
+          VALUES (?,?,?,SHA2(CONCAT(?,UUID()),256),'PENDING',DATE_ADD(NOW(),INTERVAL 7 DAY))`,
+          [organizationId, userId, collaborator.email, collaborator.email],
+        );
+      }
+      const [plan] = await connection.query<RowDataPacket[]>(
+        "SELECT id,currency,trial_days FROM plans WHERE code=? AND status='ACTIVE' LIMIT 1",
+        [input.planCode],
+      );
+      if (plan[0])
+        await connection.execute(
+          `INSERT INTO subscriptions (organization_id,plan_id,billing_period,start_date,end_date,agreed_price,currency,status)
+        VALUES (?,?, 'TRIAL',NOW(),DATE_ADD(NOW(),INTERVAL ? DAY),0,?,'TRIAL')`,
+          [organizationId, plan[0].id, plan[0].trial_days, plan[0].currency],
+        );
+      await connection.execute('UPDATE users SET onboarding_completed=TRUE WHERE id=?', [userId]);
+      await connection.commit();
+    } catch (error) {
+      await connection.rollback();
+      throw error;
+    } finally {
+      connection.release();
+    }
   },
 };

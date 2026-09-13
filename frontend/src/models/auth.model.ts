@@ -3,9 +3,25 @@ export interface AuthUser {
   firstName: string;
   lastName: string;
   email: string;
+  phone?: string | null;
+  country?: string | null;
   emailVerified: boolean;
   mustChangePassword: boolean;
+  onboardingCompleted: boolean;
+  role:
+    | 'PLATFORM_ADMIN'
+    | 'RANCH_OWNER'
+    | 'CO_OWNER'
+    | 'VETERINARIAN'
+    | 'FIELD_COLLABORATOR'
+    | 'PARTNER';
   status: 'ACTIVE' | 'INACTIVE' | 'SUSPENDED';
+}
+
+export function homeForRole(user: AuthUser) {
+  if (user.role === 'PLATFORM_ADMIN') return '/admin/dashboard';
+  if (user.role !== 'RANCH_OWNER') return '/propietario/dashboard';
+  return '/propietario/dashboard';
 }
 
 export interface RegisterUserInput {
