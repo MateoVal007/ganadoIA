@@ -20,3 +20,8 @@ authRouter.post(
   asyncHandler(authController.requestIdentityVerification),
 );
 authRouter.post('/identity/verify', authenticate, asyncHandler(authController.verifyIdentity));
+authRouter.post(
+  '/onboarding/complete',
+  authenticate,
+  asyncHandler(authController.completeOnboarding),
+);

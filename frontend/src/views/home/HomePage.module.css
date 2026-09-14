@@ -3,14 +3,16 @@
   min-height: 100vh;
   padding: 24px;
   place-items: center;
+  background: radial-gradient(circle at 20% 10%, rgb(34 139 87 / 12%), transparent 24rem), #f4f8f5;
 }
 .card {
   width: min(100%, 560px);
   padding: 40px;
   border: 1px solid #d9e3dd;
-  border-radius: 16px;
+  border-color: #dce7e1;
+  border-radius: 22px;
   background: #fff;
-  box-shadow: 0 16px 40px rgb(28 65 51 / 8%);
+  box-shadow: 0 24px 65px rgb(16 67 46 / 11%);
 }
 .card h1 {
   margin: 8px 0 12px;
@@ -26,4 +28,18 @@
   font-weight: 700;
   letter-spacing: 0.12em;
   text-transform: uppercase;
+}
+:global(:root[data-theme='dark']) .page {
+  background: radial-gradient(circle at 20% 10%, rgb(34 139 87 / 12%), transparent 24rem), #0d1713;
+}
+:global(:root[data-theme='dark']) .card {
+  border-color: #30473d;
+  background: #14231d;
+  color: #edf7f1;
+}
+:global(:root[data-theme='dark']) .card p {
+  color: #b7c7bf;
+}
+:global(:root[data-theme='dark']) .eyebrow {
+  color: #78d5a4;
 }

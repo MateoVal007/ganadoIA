@@ -69,3 +69,18 @@ export async function deliverWelcomeCredentials(
     ].join('\n\n'),
   });
 }
+
+export async function deliverRanchInvitation(email: string, ranchName: string, roleName: string) {
+  assertMailConfigured();
+  await send({
+    from: env.SMTP_FROM,
+    to: email,
+    subject: `Invitación a ${ranchName} en GanadoIA`,
+    text: [
+      `Fuiste invitado a formar parte del rancho ${ranchName}.`,
+      `Rol asignado: ${roleName}.`,
+      'Ingresa a GanadoIA con tu cuenta actual para acceder al nuevo rancho.',
+      'Si no reconoces esta invitación, puedes ignorar este mensaje.',
+    ].join('\n\n'),
+  });
+}

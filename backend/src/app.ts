@@ -9,7 +9,7 @@ export const createApp = () => {
 
   app.disable('x-powered-by');
   app.use(cors({ origin: env.FRONTEND_URL }));
-  app.use(express.json());
+  app.use(express.json({ limit: '5mb' }));
   app.use('/api', apiRouter);
   app.use(notFoundHandler);
   app.use(errorHandler);

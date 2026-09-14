@@ -1,0 +1,431 @@
+import type { ResultSetHeader, RowDataPacket } from 'mysql2';
+import { databasePool } from '../config/database.js';
+import { currencyService } from '../services/currency.service.js';
+
+const rows = async (sql: string, values: unknown[] = []) => {
+  const [result] = await databasePool.query<RowDataPacket[]>(sql, values);
+  return result;
+};
+export class OwnerDataError extends Error {}
+
+export const ownerDashboardRepository = {
+  async plans(country?: string) {
+    const plans = await rows(`SELECT p.id, LOWER(p.code) code, p.name, p.description,
+      p.monthly_price price, p.annual_price annualPrice, p.currency,
+      p.trial_days trialDays, p.is_recommended popular,
+      JSON_OBJECTAGG(pl.limit_code, pl.limit_value) limits
+      FROM plans p LEFT JOIN plan_limits pl ON pl.plan_id=p.id
+      WHERE p.status='ACTIVE' GROUP BY p.id ORDER BY p.monthly_price`);
+    const quote = await currencyService.quote(country);
+    return plans.map((plan) => ({
+      ...plan,
+      priceUsd: Number(plan.price),
+      annualPriceUsd: Number(plan.annualPrice),
+      price: Number((Number(plan.price) * quote.rate).toFixed(2)),
+      annualPrice: Number((Number(plan.annualPrice) * quote.rate).toFixed(2)),
+      currency: quote.currency,
+      country: quote.country,
+      exchangeRate: quote.rate,
+    }));
+  },
+
+  async data(userId: number, selectedRanchId?: number) {
+    const pendingInvitations = await rows(
+      `SELECT i.id,o.name organizationName,r.name ranchName,ro.name role,i.expires_at expiresAt
+       FROM invitations i
+       JOIN users u ON LOWER(u.email)=LOWER(i.email) AND u.id=?
+       JOIN organization_users ou ON ou.organization_id=i.organization_id
+         AND ou.user_id=u.id AND ou.status='INVITED'
+       JOIN organizations o ON o.id=i.organization_id
+       LEFT JOIN ranches r ON r.id=i.ranch_id
+       LEFT JOIN roles ro ON ro.id=i.requested_role_id
+       WHERE i.status='PENDING' AND i.expires_at>NOW()
+       ORDER BY i.created_at DESC`,
+      [userId],
+    );
+    const ranches = await rows(
+      `SELECT o.id organizationId, o.name organizationName,o.owner_user_id ownerUserId,
+      CONCAT(owner.first_name,' ',owner.last_name) ownerName,
+      r.id ranchId, r.name ranchName, r.country, r.department, r.city,
+      r.surface_hectares surface, r.production_type productionType
+      FROM organizations o JOIN users owner ON owner.id=o.owner_user_id
+      JOIN ranches r ON r.organization_id=o.id AND r.status='ACTIVE'
+      WHERE o.status='ACTIVE' AND (
+        o.owner_user_id=? OR EXISTS (
+          SELECT 1 FROM organization_users ou
+          JOIN user_ranches ur ON ur.organization_user_id=ou.id AND ur.ranch_id=r.id
+          WHERE ou.organization_id=o.id AND ou.user_id=? AND ou.status='ACTIVE'
+        )
+      ) ORDER BY r.name`,
+      [userId, userId],
+    );
+    const current = selectedRanchId
+      ? (ranches.find((ranch) => Number(ranch.ranchId) === selectedRanchId) ?? ranches[0])
+      : ranches[0];
+    if (!current)
+      return {
+        context: null,
+        ranches,
+        breeds: await rows('SELECT id,name FROM breeds WHERE is_active=1 ORDER BY name'),
+        animals: [],
+        zones: [],
+        weights: [],
+        movements: [],
+        treatments: [],
+        vaccinations: [],
+        inventory: [],
+        finances: [],
+        notifications: [],
+        collaborators: [],
+        vaccines: [],
+        vaccineCatalog: [],
+        financialCategories: [],
+        fieldReports: [],
+        feedingPlans: [],
+        pendingInvitations,
+        subscription: null,
+      };
+    const organizationId = Number(current.organizationId);
+    const ranchId = Number(current.ranchId);
+    const breeds = await rows('SELECT id,name FROM breeds WHERE is_active=1 ORDER BY name');
+    const [
+      animals,
+      zones,
+      weights,
+      movements,
+      treatments,
+      vaccinations,
+      inventory,
+      finances,
+      notifications,
+      collaborators,
+      subscription,
+      vaccines,
+      vaccineCatalog,
+      financialCategories,
+      fieldReports,
+      feedingPlans,
+    ] = await Promise.all([
+      rows(
+        `SELECT a.id, a.code, a.ear_tag earTag, a.sex,
+        b.name breed, a.birth_date birthDate, a.estimated_value estimatedValue,
+        a.health_status healthStatus,a.created_by createdBy,z.name zone,
+        (SELECT aw.weight_kg FROM animal_weights aw WHERE aw.animal_id=a.id ORDER BY aw.weighing_date DESC LIMIT 1) weight
+        FROM animals a LEFT JOIN breeds b ON b.id=a.breed_id LEFT JOIN zones z ON z.id=a.current_zone_id
+        WHERE a.ranch_id=? AND a.deleted_at IS NULL AND a.animal_status='ACTIVE' ORDER BY a.code`,
+        [ranchId],
+      ),
+      rows(
+        `SELECT z.id,z.name,z.zone_type zoneType,z.capacity,z.description,z.created_by createdBy,COUNT(a.id) occupancy
+        FROM zones z LEFT JOIN animals a ON a.current_zone_id=z.id AND a.animal_status='ACTIVE'
+        WHERE z.ranch_id=? AND z.status='ACTIVE' GROUP BY z.id ORDER BY z.id`,
+        [ranchId],
+      ),
+      rows(
+        `SELECT aw.id,a.code,aw.weight_kg weight,aw.weighing_date weighingDate,
+        aw.method,aw.registered_by createdBy,CONCAT(u.first_name,' ',u.last_name) responsible
+        FROM animal_weights aw JOIN animals a ON a.id=aw.animal_id JOIN users u ON u.id=aw.registered_by
+        WHERE a.ranch_id=? ORDER BY aw.weighing_date DESC LIMIT 50`,
+        [ranchId],
+      ),
+      rows(
+        `SELECT am.id,a.code,oz.name origin,dz.name destination,
+        am.movement_date movementDate,am.reason,am.movement_type movementType
+        FROM animal_movements am JOIN animals a ON a.id=am.animal_id
+        LEFT JOIN zones oz ON oz.id=am.origin_zone_id LEFT JOIN zones dz ON dz.id=am.destination_zone_id
+        WHERE a.ranch_id=? ORDER BY am.movement_date DESC LIMIT 50`,
+        [ranchId],
+      ),
+      rows(
+        `SELECT t.id,a.code,t.name,t.description,t.start_date startDate,
+        t.expected_end_date expectedEndDate,t.treatment_status status,t.veterinarian_id createdBy
+        FROM treatments t JOIN animals a ON a.id=t.animal_id WHERE a.ranch_id=? ORDER BY t.start_date DESC`,
+        [ranchId],
+      ),
+      rows(
+        `SELECT va.id,a.code,v.name vaccine,va.application_date applicationDate,
+        va.next_dose_date nextDoseDate,va.dose,va.dose_unit doseUnit,va.application_route route,va.observations,va.veterinarian_id createdBy
+        FROM vaccinations va JOIN animals a ON a.id=va.animal_id JOIN vaccines v ON v.id=va.vaccine_id
+        WHERE a.ranch_id=? ORDER BY COALESCE(va.next_dose_date,va.application_date) DESC`,
+        [ranchId],
+      ),
+      rows(
+        `SELECT i.id,i.item_code code,i.name,CASE WHEN i.category='OTHER' THEN COALESCE(i.custom_category,'Otro') ELSE i.category END category,i.unit,i.minimum_stock minimumStock,
+        i.unit_cost unitCost,i.description,i.created_by createdBy,COALESCE(SUM(b.quantity),0) quantity,MIN(b.expiration_date) expirationDate
+        FROM inventory_items i LEFT JOIN inventory_batches b ON b.inventory_item_id=i.id
+        LEFT JOIN warehouses w ON w.id=b.warehouse_id
+        WHERE i.organization_id=? AND i.is_active=1 AND (w.ranch_id=? OR b.id IS NULL)
+        GROUP BY i.id ORDER BY i.item_code`,
+        [organizationId, ranchId],
+      ),
+      rows(
+        `SELECT ft.id,fc.name category,ft.transaction_type type,ft.amount,ft.currency,
+        ft.transaction_date transactionDate,ft.description,ft.registered_by createdBy
+        FROM financial_transactions ft JOIN financial_categories fc ON fc.id=ft.category_id
+        WHERE ft.organization_id=? AND (ft.ranch_id=? OR ft.ranch_id IS NULL)
+        ORDER BY ft.transaction_date DESC LIMIT 100`,
+        [organizationId, ranchId],
+      ),
+      rows(
+        `SELECT id,title,body,notification_type type,is_read isRead,created_at createdAt
+        FROM notifications WHERE user_id=? ORDER BY created_at DESC LIMIT 50`,
+        [userId],
+      ),
+      rows(
+        `SELECT ou.id,ou.user_id userId,CONCAT(u.first_name,' ',u.last_name) name,u.email,
+        COALESCE(GROUP_CONCAT(DISTINCT ro.name),'Colaborador') role,
+        CASE WHEN u.email_verified_at IS NULL THEN 'PENDING' ELSE ou.status END status,
+        u.updated_at lastAccess
+        FROM organization_users ou JOIN users u ON u.id=ou.user_id
+        LEFT JOIN user_roles ur ON ur.organization_user_id=ou.id LEFT JOIN roles ro ON ro.id=ur.role_id
+        WHERE ou.organization_id=? AND ou.status IN ('ACTIVE','INVITED')
+        GROUP BY ou.id ORDER BY FIELD(ou.status,'INVITED','ACTIVE'),u.first_name`,
+        [organizationId],
+      ),
+      rows(
+        `SELECT s.id,p.name plan,p.code planCode,s.billing_period billingPeriod,s.start_date startDate,
+        s.end_date endDate,s.next_billing_date nextBillingDate,s.currency,s.status,
+        JSON_OBJECTAGG(pl.limit_code,pl.limit_value) limits
+        FROM subscriptions s JOIN plans p ON p.id=s.plan_id LEFT JOIN plan_limits pl ON pl.plan_id=p.id
+        WHERE s.organization_id=? AND s.status IN ('TRIAL','ACTIVE') GROUP BY s.id ORDER BY s.id DESC LIMIT 1`,
+        [organizationId],
+      ),
+      rows(
+        'SELECT id,name,recommended_dose recommendedDose,dose_unit doseUnit,application_route route FROM vaccines WHERE organization_id=? AND is_active=1 ORDER BY name',
+        [organizationId],
+      ),
+      rows('SELECT id,name FROM vaccine_catalog WHERE is_active=1 ORDER BY name'),
+      rows(
+        'SELECT id,name,category_type type FROM financial_categories WHERE organization_id=? AND is_active=1 ORDER BY category_type,name',
+        [organizationId],
+      ),
+      rows(
+        `SELECT fr.id,fr.description,fr.image_data imageData,fr.created_at createdAt,fr.submitted_by createdBy,CONCAT(u.first_name,' ',u.last_name) author FROM field_reports fr JOIN users u ON u.id=fr.submitted_by WHERE fr.ranch_id=? ORDER BY fr.created_at DESC LIMIT 100`,
+        [ranchId],
+      ),
+      rows(
+        `SELECT DISTINCT fp.id,fp.name,fp.description,fp.objective,fp.start_date startDate,fp.end_date endDate,fp.status,fp.created_by createdBy
+         FROM feeding_plans fp JOIN feeding_assignments fa ON fa.feeding_plan_id=fp.id
+         WHERE fp.organization_id=? AND fa.ranch_id=? ORDER BY fp.id DESC`,
+        [organizationId, ranchId],
+      ),
+    ]);
+    return {
+      context: current,
+      ranches,
+      breeds,
+      animals,
+      zones,
+      weights,
+      movements,
+      treatments,
+      vaccinations,
+      inventory,
+      finances,
+      notifications,
+      collaborators,
+      vaccines,
+      vaccineCatalog,
+      financialCategories,
+      fieldReports,
+      feedingPlans,
+      pendingInvitations,
+      subscription: subscription[0] ?? null,
+    };
+  },
+
+  markNotificationsRead(userId: number) {
+    return databasePool.execute(
+      'UPDATE notifications SET is_read=1,read_at=NOW() WHERE user_id=? AND is_read=0',
+      [userId],
+    );
+  },
+
+  async changePlan(
+    userId: number,
+    planCode: string,
+    billingPeriod: 'MONTHLY' | 'ANNUAL',
+    ranchId: number,
+  ) {
+    const connection = await databasePool.getConnection();
+    try {
+      await connection.beginTransaction();
+      const [organizations] = await connection.query<RowDataPacket[]>(
+        "SELECT id FROM organizations WHERE owner_user_id=? AND status='ACTIVE' LIMIT 1",
+        [userId],
+      );
+      const organizationId = Number(organizations[0]?.id);
+      if (!organizationId) throw new OwnerDataError('Solo el propietario puede cambiar el plan.');
+      const [ranches] = await connection.query<RowDataPacket[]>(
+        "SELECT country FROM ranches WHERE id=? AND organization_id=? AND status='ACTIVE' AND deleted_at IS NULL LIMIT 1",
+        [ranchId, organizationId],
+      );
+      if (!ranches[0]) throw new OwnerDataError('El rancho seleccionado no es válido.');
+      const [plans] = await connection.query<RowDataPacket[]>(
+        "SELECT id,monthly_price monthlyPrice,annual_price annualPrice,currency FROM plans WHERE code=? AND status='ACTIVE' LIMIT 1",
+        [planCode],
+      );
+      const plan = plans[0];
+      if (!plan) throw new OwnerDataError('El plan seleccionado no está disponible.');
+      await connection.execute(
+        "UPDATE subscriptions SET status='CANCELLED',cancelled_at=NOW() WHERE organization_id=? AND status IN ('TRIAL','ACTIVE','PAYMENT_PENDING')",
+        [organizationId],
+      );
+      const quote = await currencyService.quote(String(ranches[0].country));
+      const usdAmount = Number(billingPeriod === 'ANNUAL' ? plan.annualPrice : plan.monthlyPrice);
+      const amount = Number((usdAmount * quote.rate).toFixed(2));
+      const interval = billingPeriod === 'ANNUAL' ? 'YEAR' : 'MONTH';
+      const [subscription] = await connection.execute<ResultSetHeader>(
+        `INSERT INTO subscriptions (organization_id,plan_id,billing_period,start_date,end_date,next_billing_date,agreed_price,currency,auto_renew,status)
+         VALUES (?,?,?,NOW(),DATE_ADD(NOW(),INTERVAL 1 ${interval}),DATE_ADD(NOW(),INTERVAL 1 ${interval}),?,?,1,'ACTIVE')`,
+        [organizationId, plan.id, billingPeriod, amount, quote.currency],
+      );
+      await connection.execute(
+        `INSERT INTO payments (subscription_id,organization_id,provider,external_transaction_id,amount,currency,payment_date,status,is_simulation,registered_by)
+         VALUES (?,?,'PAYPAL_SIMULATION',?,?,?,NOW(),'APPROVED',1,?)`,
+        [
+          subscription.insertId,
+          organizationId,
+          `SIM-${Date.now()}-${organizationId}`,
+          amount,
+          quote.currency,
+          userId,
+        ],
+      );
+      await connection.commit();
+      return { message: 'Plan cambiado correctamente mediante pago simulado.' };
+    } catch (error) {
+      await connection.rollback();
+      throw error;
+    } finally {
+      connection.release();
+    }
+  },
+
+  async createAnimals(
+    userId: number,
+    animals: Array<{
+      code: string;
+      earTag: string;
+      sex: 'MALE' | 'FEMALE';
+      breed: string;
+      birthDate?: string;
+      initialWeight?: number;
+      zoneId?: number;
+      estimatedValue?: number;
+    }>,
+    selectedRanchId: number,
+  ) {
+    const connection = await databasePool.getConnection();
+    try {
+      await connection.beginTransaction();
+      const [context] = await connection.query<RowDataPacket[]>(
+        `SELECT o.id organizationId,r.id ranchId FROM organizations o
+         JOIN ranches r ON r.organization_id=o.id AND r.status='ACTIVE'
+         WHERE o.status='ACTIVE' AND (o.owner_user_id=? OR EXISTS (
+           SELECT 1 FROM organization_users ou
+           JOIN user_roles ur ON ur.organization_user_id=ou.id
+           JOIN roles ro ON ro.id=ur.role_id AND ro.name IN ('Co-Propietario','Colaborador')
+           JOIN user_ranches ux ON ux.organization_user_id=ou.id AND ux.ranch_id=r.id
+           WHERE ou.organization_id=o.id AND ou.user_id=? AND ou.status='ACTIVE'
+         )) AND r.id=? ORDER BY r.id LIMIT 1`,
+        [userId, userId, selectedRanchId],
+      );
+      if (!context[0]) throw new OwnerDataError('El usuario no tiene un rancho activo.');
+      let created = 0;
+      for (const animal of animals) {
+        const [duplicate] = await connection.query<RowDataPacket[]>(
+          'SELECT id FROM animals WHERE organization_id=? AND (code=? OR ear_tag=?) AND deleted_at IS NULL LIMIT 1',
+          [context[0].organizationId, animal.code, animal.earTag],
+        );
+        if (duplicate[0]) throw new OwnerDataError(`El código o la caravana ya están registrados.`);
+        await connection.execute('INSERT IGNORE INTO breeds (name,is_active) VALUES (?,1)', [
+          animal.breed,
+        ]);
+        const [breed] = await connection.query<RowDataPacket[]>(
+          'SELECT id FROM breeds WHERE name=? LIMIT 1',
+          [animal.breed],
+        );
+        if (!breed[0]) throw new OwnerDataError(`No se pudo registrar la raza ${animal.breed}.`);
+        if (animal.zoneId) {
+          const [zone] = await connection.query<RowDataPacket[]>(
+            "SELECT id FROM zones WHERE id=? AND ranch_id=? AND status='ACTIVE' LIMIT 1",
+            [animal.zoneId, context[0].ranchId],
+          );
+          if (!zone[0])
+            throw new OwnerDataError('La zona seleccionada no pertenece al rancho activo.');
+        }
+        const [result] = await connection.execute<ResultSetHeader>(
+          `INSERT INTO animals (organization_id,ranch_id,current_zone_id,breed_id,code,ear_tag,sex,birth_date,estimated_value,created_by,health_status,animal_status)
+           VALUES (?,?,?,?,?,?,?,?,?,?, 'HEALTHY','ACTIVE')`,
+          [
+            context[0].organizationId,
+            context[0].ranchId,
+            animal.zoneId ?? null,
+            breed[0].id,
+            animal.code,
+            animal.earTag,
+            animal.sex,
+            animal.birthDate ?? null,
+            animal.estimatedValue ?? null,
+            userId,
+          ],
+        );
+        if (animal.initialWeight)
+          await connection.execute(
+            "INSERT INTO animal_weights (animal_id,weight_kg,weighing_date,method,registered_by) VALUES (?,?,NOW(),'Registro inicial',?)",
+            [result.insertId, animal.initialWeight, userId],
+          );
+        created += 1;
+      }
+      await connection.commit();
+      return { created };
+    } catch (error) {
+      await connection.rollback();
+      throw error;
+    } finally {
+      connection.release();
+    }
+  },
+
+  async createZone(
+    userId: number,
+    input: {
+      name: string;
+      zoneType: 'WATER' | 'FEEDING' | 'CORRAL' | 'GRAZING' | 'VETERINARY' | 'ISOLATION' | 'OTHER';
+      capacity?: number;
+      description?: string;
+    },
+  ) {
+    const [context] = await databasePool.query<RowDataPacket[]>(
+      `SELECT r.id ranchId FROM organizations o JOIN ranches r ON r.organization_id=o.id AND r.status='ACTIVE'
+       WHERE o.status='ACTIVE' AND (o.owner_user_id=? OR EXISTS (
+         SELECT 1 FROM organization_users ou
+         JOIN user_roles ur ON ur.organization_user_id=ou.id
+         JOIN roles ro ON ro.id=ur.role_id AND ro.name='Co-Propietario'
+         JOIN user_ranches ux ON ux.organization_user_id=ou.id AND ux.ranch_id=r.id
+         WHERE ou.organization_id=o.id AND ou.user_id=? AND ou.status='ACTIVE'
+       )) ORDER BY r.id LIMIT 1`,
+      [userId, userId],
+    );
+    if (!context[0]) throw new OwnerDataError('El usuario no tiene un rancho activo.');
+    const [duplicate] = await databasePool.query<RowDataPacket[]>(
+      "SELECT id FROM zones WHERE ranch_id=? AND LOWER(name)=LOWER(?) AND status='ACTIVE' LIMIT 1",
+      [context[0].ranchId, input.name],
+    );
+    if (duplicate[0])
+      throw new OwnerDataError(`Ya existe una zona o corral llamado ${input.name}.`);
+    const [result] = await databasePool.execute<ResultSetHeader>(
+      "INSERT INTO zones (ranch_id,name,zone_type,capacity,description,created_by,status) VALUES (?,?,?,?,?,?,'ACTIVE')",
+      [
+        context[0].ranchId,
+        input.name,
+        input.zoneType,
+        input.capacity ?? null,
+        input.description ?? null,
+        userId,
+      ],
+    );
+    return { id: result.insertId, message: 'Zona registrada correctamente.' };
+  },
+};
