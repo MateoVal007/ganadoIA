@@ -59,10 +59,10 @@ export const authRepository = {
           WHERE ou.user_id=? AND ou.status='ACTIVE'
           ORDER BY FIELD(r.name,'Co-Propietario','Veterinario','Socio','Colaborador')
           LIMIT 1
-        ), 'FIELD_COLLABORATOR') END role`,
+        ), 'RANCH_OWNER') END role`,
       [userId, userId, userId, userId],
     );
-    return String(rows[0]?.role ?? 'FIELD_COLLABORATOR');
+    return String(rows[0]?.role ?? 'RANCH_OWNER');
   },
   async findUserByEmail(email: string): Promise<UserRecord | null> {
     const [rows] = await databasePool.query<UserRow[]>(
@@ -207,12 +207,28 @@ export const authRepository = {
       organizationName: string;
       ranchName: string;
       country: string;
+      department: string;
       city: string;
       surface?: string;
       productionType: string;
       planCode: string;
-      zones: Array<{ zoneName: string; corralName: string }>;
-      animals: Array<{ tag: string; breed: string; sex: 'Hembra' | 'Macho' }>;
+      zones: Array<{
+        id: string;
+        name: string;
+        zoneType: string;
+        capacity?: number;
+        description?: string;
+      }>;
+      animals: Array<{
+        code: string;
+        earTag: string;
+        breed: string;
+        sex: 'Hembra' | 'Macho';
+        birthDate?: string;
+        initialWeight?: number;
+        zoneEntryId?: string;
+        estimatedValue?: number;
+      }>;
       collaborators: Array<{ email: string; role: string }>;
     },
   ) {
@@ -237,7 +253,7 @@ export const authRepository = {
           organizationId,
           input.ranchName,
           input.country,
-          input.city,
+          input.department,
           input.city,
           Number.parseFloat(input.surface ?? '') || null,
           input.productionType,
@@ -263,11 +279,20 @@ export const authRepository = {
         'INSERT IGNORE INTO user_ranches (organization_user_id,ranch_id) VALUES (?,?)',
         [organizationUserId, ranchId],
       );
+      const savedZoneIds = new Map<string, number>();
       for (const zone of input.zones) {
-        await connection.execute(
-          "INSERT INTO zones (ranch_id,name,zone_type,status) VALUES (?,?,'OTHER','ACTIVE'),(?,?,'CORRAL','ACTIVE')",
-          [ranchId, zone.zoneName, ranchId, zone.corralName],
+        const [createdZone] = await connection.execute<ResultSetHeader>(
+          "INSERT INTO zones (ranch_id,name,zone_type,capacity,description,status,created_by) VALUES (?,?,?,?,?,'ACTIVE',?)",
+          [
+            ranchId,
+            zone.name,
+            zone.zoneType,
+            zone.capacity ?? null,
+            zone.description ?? null,
+            userId,
+          ],
         );
+        savedZoneIds.set(zone.id, createdZone.insertId);
       }
       for (const animal of input.animals) {
         await connection.execute('INSERT IGNORE INTO breeds (name,is_active) VALUES (?,1)', [
@@ -278,17 +303,26 @@ export const authRepository = {
           [animal.breed],
         );
         if (!breed[0]) throw new Error('No se pudo registrar la raza seleccionada.');
-        await connection.execute(
-          "INSERT INTO animals (organization_id,ranch_id,breed_id,code,ear_tag,sex,health_status,animal_status) VALUES (?,?,?,?,?,?,'HEALTHY','ACTIVE')",
+        const [createdAnimal] = await connection.execute<ResultSetHeader>(
+          "INSERT INTO animals (organization_id,ranch_id,current_zone_id,breed_id,code,ear_tag,sex,birth_date,estimated_value,created_by,health_status,animal_status) VALUES (?,?,?,?,?,?,?,?,?,?,'HEALTHY','ACTIVE')",
           [
             organizationId,
             ranchId,
+            animal.zoneEntryId ? (savedZoneIds.get(animal.zoneEntryId) ?? null) : null,
             breed[0].id,
-            animal.tag,
-            animal.tag,
+            animal.code,
+            animal.earTag,
             animal.sex === 'Macho' ? 'MALE' : 'FEMALE',
+            animal.birthDate ?? null,
+            animal.estimatedValue ?? null,
+            userId,
           ],
         );
+        if (animal.initialWeight)
+          await connection.execute(
+            "INSERT INTO animal_weights (animal_id,weight_kg,weighing_date,method,registered_by) VALUES (?,?,NOW(),'Registro inicial',?)",
+            [createdAnimal.insertId, animal.initialWeight, userId],
+          );
       }
       for (const collaborator of input.collaborators) {
         await connection.execute(

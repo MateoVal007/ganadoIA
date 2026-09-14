@@ -17,6 +17,7 @@ export function ProfileSettings({
   notify: (notice: FeedbackNotice) => void;
   onUpdated: (user: AuthUser) => void;
 }) {
+  const [profileImageData, setProfileImageData] = useState(user.profileImageData ?? '');
   const [saving, setSaving] = useState(false);
   const [changingPassword, setChangingPassword] = useState(false);
   async function submit(event: FormEvent<HTMLFormElement>) {
@@ -27,6 +28,7 @@ export function ProfileSettings({
       lastName: String(data.get('lastName') ?? ''),
       phone: String(data.get('phone') ?? ''),
       country: String(data.get('country') ?? ''),
+      profileImageData: profileImageData || undefined,
     };
     setSaving(true);
     try {
@@ -68,7 +70,7 @@ export function ProfileSettings({
       <section className={styles.card}>
         <div className={styles.intro}>
           <span className={styles.avatar}>
-            <UserRound />
+            {profileImageData ? <img src={profileImageData} alt="Foto de perfil" /> : <UserRound />}
           </span>
           <div>
             <h2>Información personal</h2>
@@ -76,6 +78,24 @@ export function ProfileSettings({
           </div>
         </div>
         <form className={styles.form} onSubmit={submit}>
+          <label className={`${styles.field} ${styles.wide}`}>
+            Foto de perfil
+            <input
+              type="file"
+              accept="image/*"
+              onChange={(event) => {
+                const file = event.target.files?.[0];
+                if (!file) return;
+                if (file.size > 3_000_000) {
+                  notify({ kind: 'error', message: 'La imagen no puede superar 3 MB.' });
+                  return;
+                }
+                const reader = new FileReader();
+                reader.onload = () => setProfileImageData(String(reader.result));
+                reader.readAsDataURL(file);
+              }}
+            />
+          </label>
           <label className={styles.field}>
             Nombre
             <input name="firstName" defaultValue={user.firstName} required minLength={2} />

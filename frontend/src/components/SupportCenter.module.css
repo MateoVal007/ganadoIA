@@ -144,6 +144,23 @@
   gap: 12px;
   background: var(--surface-muted);
 }
+.messages {
+  background-color: var(--surface-muted);
+  background-image: radial-gradient(
+    color-mix(in srgb, var(--muted) 12%, transparent) 1px,
+    transparent 1px
+  );
+  background-size: 20px 20px;
+}
+.messages article {
+  border-radius: 16px 16px 16px 4px;
+}
+.messages .agentMessage {
+  border-radius: 16px 16px 4px 16px;
+}
+.composer {
+  background: var(--surface);
+}
 .messages article {
   max-width: 78%;
   padding: 12px 15px;
@@ -269,5 +286,61 @@
   }
   .modal footer button {
     flex: 1;
+  }
+}
+
+.panelHeader h2,
+.chatHeader h2 {
+  font-size: clamp(1.35rem, 2vw, 1.7rem);
+}
+.messages article {
+  line-height: 1.55;
+}
+.composer {
+  padding: 18px;
+}
+
+/* Jerarquía más nítida entre bandeja, conversación y acciones. */
+.layout {
+  gap: 24px;
+}
+.panel {
+  border-radius: 22px;
+  box-shadow: 0 14px 36px color-mix(in srgb, var(--text) 7%, transparent);
+}
+.panelHeader,
+.chatHeader {
+  padding: 24px;
+}
+.ticketList {
+  display: grid;
+  gap: 6px;
+  padding: 14px;
+}
+.ticket {
+  min-height: 66px;
+  border-radius: 12px;
+}
+.messages {
+  scrollbar-gutter: stable;
+}
+.composer input {
+  min-height: 46px;
+}
+.modal {
+  border-radius: 22px;
+}
+@media (max-width: 900px) {
+  .layout {
+    gap: 18px;
+  }
+}
+@media (max-width: 600px) {
+  .panelHeader,
+  .chatHeader {
+    padding: 18px;
+  }
+  .messages article {
+    max-width: 90%;
   }
 }

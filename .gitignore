@@ -13,3 +13,7 @@ Thumbs.db
 .idea/
 .vscode/
 *.tsbuildinfo
+
+# Herramientas locales de Codex/skills (no forman parte de la aplicación)
+.agents/
+skills-lock.json

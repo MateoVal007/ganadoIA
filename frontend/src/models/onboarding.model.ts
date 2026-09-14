@@ -7,6 +7,16 @@ export const collaboratorRoles = [
 
 export const productionTypes = ['Engorde', 'Cría y engorde', 'Leche', 'Cría pura', 'Mixto'];
 
+export const zoneTypes = [
+  { value: 'GRAZING', label: 'Pastoreo' },
+  { value: 'CORRAL', label: 'Corral' },
+  { value: 'WATER', label: 'Agua' },
+  { value: 'FEEDING', label: 'Alimentación' },
+  { value: 'VETERINARY', label: 'Veterinaria' },
+  { value: 'ISOLATION', label: 'Aislamiento' },
+  { value: 'OTHER', label: 'Otro' },
+] as const;
+
 export const subdivisions: Record<string, string[]> = {
   Bolivia: [
     'Beni',
@@ -134,14 +144,21 @@ export const cattleBreeds = [
 
 export interface ZoneEntry {
   id: string;
-  zoneName: string;
-  corralName: string;
+  name: string;
+  zoneType: string;
+  capacity?: number;
+  description?: string;
 }
 export interface AnimalEntry {
   id: string;
-  tag: string;
+  code: string;
+  earTag: string;
   breed: string;
   sex: string;
+  birthDate?: string;
+  initialWeight?: number;
+  zoneEntryId?: string;
+  estimatedValue?: number;
 }
 export interface CollaboratorEntry {
   id: string;
@@ -154,6 +171,7 @@ export interface OnboardingDraft {
   taxId: string;
   ranchName: string;
   country: string;
+  department: string;
   city: string;
   surface: string;
   productionType: string;

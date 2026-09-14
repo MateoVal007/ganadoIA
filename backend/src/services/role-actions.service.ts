@@ -64,11 +64,24 @@ async function access(userId: number, ranchId: number, roles: RoleName[]) {
 export const roleActionsService = {
   async updateProfile(
     userId: number,
-    input: { firstName: string; lastName: string; phone?: string; country?: string },
+    input: {
+      firstName: string;
+      lastName: string;
+      phone?: string;
+      country?: string;
+      profileImageData?: string;
+    },
   ) {
     const [result] = await databasePool.execute<ResultSetHeader>(
-      "UPDATE users SET first_name=?,last_name=?,phone=?,country=?,updated_at=NOW() WHERE id=? AND status='ACTIVE'",
-      [input.firstName, input.lastName, input.phone ?? null, input.country ?? null, userId],
+      "UPDATE users SET first_name=?,last_name=?,phone=?,country=?,profile_image_data=COALESCE(?,profile_image_data),updated_at=NOW() WHERE id=? AND status='ACTIVE'",
+      [
+        input.firstName,
+        input.lastName,
+        input.phone ?? null,
+        input.country ?? null,
+        input.profileImageData ?? null,
+        userId,
+      ],
     );
     if (!result.affectedRows) throw new AppError(404, 'No se encontró el perfil activo.');
     return { message: 'Perfil actualizado correctamente.', profile: input };

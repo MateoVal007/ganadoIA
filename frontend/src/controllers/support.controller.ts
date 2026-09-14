@@ -63,4 +63,7 @@ export const supportApi = {
       await apiClient.post<{ message: string }>(`/support/tickets/${id}/close`, undefined, auth())
     ).data;
   },
+  async remove(id: number) {
+    return (await apiClient.delete<{ message: string }>(`/support/tickets/${id}`, auth())).data;
+  },
 };

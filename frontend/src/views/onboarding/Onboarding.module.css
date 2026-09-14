@@ -58,7 +58,8 @@
   font-weight: 700;
 }
 .field input,
-.field select {
+.field select,
+.field textarea {
   width: 100%;
   padding: 13px;
   border: 1px solid #d4d7d1;
@@ -66,8 +67,13 @@
   border-radius: 12px;
   background: #fbfdfc;
 }
+.field textarea {
+  min-height: 112px;
+  resize: vertical;
+}
 .field input:focus,
-.field select:focus {
+.field select:focus,
+.field textarea:focus {
   border-color: #25835b;
   outline: 0;
   box-shadow: 0 0 0 4px rgb(25 135 84 / 11%);
@@ -197,7 +203,8 @@
   color: #b7c7bf;
 }
 :global(:root[data-theme='dark']) .field input,
-:global(:root[data-theme='dark']) .field select {
+:global(:root[data-theme='dark']) .field select,
+:global(:root[data-theme='dark']) .field textarea {
   border-color: #49665a;
   background: #192a23;
   color: #edf7f1;
@@ -217,5 +224,97 @@
 @media (max-width: 620px) {
   .row {
     grid-template-columns: 1fr;
+  }
+}
+
+.page {
+  padding: clamp(16px, 3vw, 38px);
+}
+
+.header,
+.progress,
+.card {
+  width: min(100%, 920px);
+}
+
+.card {
+  padding: clamp(20px, 3vw, 32px);
+}
+
+.card h1,
+.card h2 {
+  font-size: clamp(1.65rem, 2.5vw, 2.1rem);
+}
+
+.header,
+.progress,
+.card {
+  width: min(100%, 980px);
+  margin-inline: auto;
+}
+.header {
+  margin-bottom: 24px;
+}
+.progress {
+  margin-bottom: 22px;
+  padding: 20px 24px;
+}
+.card h1,
+.card h2 {
+  margin-top: 0;
+  font-size: clamp(1.75rem, 3vw, 2.35rem);
+}
+.entryForm,
+.summary {
+  padding: 22px;
+  border-radius: 16px;
+}
+.actions {
+  margin-top: 28px;
+}
+
+/* Estructura más clara para completar configuraciones extensas. */
+.page {
+  padding: clamp(18px, 4vw, 52px);
+}
+.progress,
+.card {
+  border-radius: 20px;
+  box-shadow: 0 12px 34px rgb(15 45 32 / 8%);
+}
+.card {
+  padding: clamp(24px, 4vw, 42px);
+}
+.row {
+  gap: 18px;
+}
+.field {
+  gap: 8px;
+}
+.field input,
+.field select {
+  min-height: 48px;
+}
+.actions {
+  gap: 12px;
+  padding-top: 22px;
+}
+.actions button {
+  min-height: 46px;
+}
+.listItem {
+  min-height: 58px;
+  border-radius: 12px;
+}
+:global(:root[data-theme='dark']) .progress,
+:global(:root[data-theme='dark']) .card {
+  box-shadow: 0 16px 40px rgb(0 0 0 / 24%);
+}
+@media (max-width: 620px) {
+  .page {
+    padding: 14px;
+  }
+  .card {
+    padding: 22px 18px;
   }
 }

@@ -7,12 +7,13 @@ import {
   cattleBreeds,
   collaboratorRoles,
   productionTypes,
-  subdivisions,
+  zoneTypes,
   type AnimalEntry,
   type CollaboratorEntry,
   type OnboardingDraft,
   type ZoneEntry,
 } from '../../models/onboarding.model';
+import { ranchLocations } from '../../models/ranch-locations.model';
 import { getFormError } from '../auth/form-error';
 import styles from './Onboarding.module.css';
 
@@ -21,6 +22,7 @@ const emptyDraft = (country: string): OnboardingDraft => ({
   taxId: '',
   ranchName: '',
   country,
+  department: '',
   city: '',
   surface: '',
   productionType: 'Engorde',
@@ -36,15 +38,50 @@ function DashboardRedirect() {
 
 function restoreDraft(country: string): OnboardingDraft {
   try {
-    const saved = JSON.parse(
-      sessionStorage.getItem('onboardingDraft') ?? '{}',
-    ) as Partial<OnboardingDraft>;
+    const saved = JSON.parse(sessionStorage.getItem('onboardingDraft') ?? '{}') as Omit<
+      Partial<OnboardingDraft>,
+      'zones' | 'animals'
+    > & {
+      zones?: Array<Partial<ZoneEntry> & { zoneName?: string; corralName?: string }>;
+      animals?: Array<Partial<AnimalEntry> & { tag?: string }>;
+    };
+    const zones = Array.isArray(saved.zones)
+      ? saved.zones.flatMap((zone) => {
+          if (zone.name && zone.zoneType) return [zone as ZoneEntry];
+          return [
+            ...(zone.zoneName
+              ? [{ id: crypto.randomUUID(), name: zone.zoneName, zoneType: 'OTHER' }]
+              : []),
+            ...(zone.corralName
+              ? [{ id: crypto.randomUUID(), name: zone.corralName, zoneType: 'CORRAL' }]
+              : []),
+          ];
+        })
+      : [];
+    const animals = Array.isArray(saved.animals)
+      ? saved.animals.flatMap((animal) => {
+          if (animal.code && animal.earTag) return [animal as AnimalEntry];
+          return animal.tag && animal.breed && animal.sex
+            ? [
+                {
+                  id: animal.id ?? crypto.randomUUID(),
+                  code: animal.tag,
+                  earTag: animal.tag,
+                  breed: animal.breed,
+                  sex: animal.sex,
+                },
+              ]
+            : [];
+        })
+      : [];
     return {
       ...emptyDraft(country),
       ...saved,
       country,
-      zones: Array.isArray(saved.zones) ? saved.zones : [],
-      animals: Array.isArray(saved.animals) ? saved.animals : [],
+      department: saved.department ?? saved.city ?? '',
+      city: saved.department ? (saved.city ?? '') : '',
+      zones,
+      animals,
       collaborators: Array.isArray(saved.collaborators) ? saved.collaborators : [],
     };
   } catch {
@@ -58,11 +95,6 @@ export function OnboardingPage() {
   const [draft, setDraft] = useState(() => restoreDraft(user?.country ?? 'Bolivia'));
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
-  const [zoneName, setZoneName] = useState('');
-  const [corralName, setCorralName] = useState('');
-  const [tag, setTag] = useState('');
-  const [breed, setBreed] = useState(cattleBreeds[0]);
-  const [sex, setSex] = useState('Hembra');
   const [collaboratorEmail, setCollaboratorEmail] = useState('');
   const [collaboratorRole, setCollaboratorRole] = useState('FIELD_COLLABORATOR');
 
@@ -82,6 +114,8 @@ export function OnboardingPage() {
       organizationName: String(data.get('organizationName')),
       taxId: String(data.get('taxId')),
       ranchName: String(data.get('ranchName')),
+      country: String(data.get('country')),
+      department: String(data.get('department')),
       city: String(data.get('city')),
       surface: String(data.get('surface')),
       productionType: String(data.get('productionType')),
@@ -91,20 +125,33 @@ export function OnboardingPage() {
 
   const addZone = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
+    const form = new FormData(event.currentTarget);
     const entry: ZoneEntry = {
       id: crypto.randomUUID(),
-      zoneName: zoneName.trim(),
-      corralName: corralName.trim(),
+      name: String(form.get('name')).trim(),
+      zoneType: String(form.get('zoneType')),
+      capacity: Number(form.get('capacity')) || undefined,
+      description: String(form.get('description')).trim() || undefined,
     };
     updateDraft({ ...draft, zones: [...draft.zones, entry] });
-    setZoneName('');
-    setCorralName('');
+    event.currentTarget.reset();
   };
   const addAnimal = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    const entry: AnimalEntry = { id: crypto.randomUUID(), tag: tag.trim(), breed, sex };
+    const form = new FormData(event.currentTarget);
+    const entry: AnimalEntry = {
+      id: crypto.randomUUID(),
+      code: String(form.get('code')).trim(),
+      earTag: String(form.get('earTag')).trim(),
+      breed: String(form.get('breed')),
+      sex: String(form.get('sex')),
+      birthDate: String(form.get('birthDate')) || undefined,
+      initialWeight: Number(form.get('initialWeight')) || undefined,
+      zoneEntryId: String(form.get('zoneEntryId')) || undefined,
+      estimatedValue: Number(form.get('estimatedValue')) || undefined,
+    };
     updateDraft({ ...draft, animals: [...draft.animals, entry] });
-    setTag('');
+    event.currentTarget.reset();
   };
   const addCollaborator = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -139,7 +186,18 @@ export function OnboardingPage() {
     }
   };
 
-  const list = subdivisions[draft.country] ?? [];
+  const countries = Object.keys(ranchLocations);
+  const departments = Object.keys(
+    ranchLocations[draft.country as keyof typeof ranchLocations] ?? {},
+  );
+  const cities = draft.department
+    ? ((
+        ranchLocations[draft.country as keyof typeof ranchLocations] as Record<
+          string,
+          readonly string[]
+        >
+      )[draft.department] ?? [])
+    : [];
   return (
     <main className={styles.page}>
       <header className={styles.header}>
@@ -173,13 +231,35 @@ export function OnboardingPage() {
               <div className={styles.row}>
                 <label className={styles.field}>
                   País
-                  <input value={draft.country} readOnly />
+                  <select
+                    name="country"
+                    value={draft.country}
+                    onChange={(event) =>
+                      updateDraft({
+                        ...draft,
+                        country: event.target.value,
+                        department: '',
+                        city: '',
+                      })
+                    }
+                  >
+                    {countries.map((item) => (
+                      <option key={item}>{item}</option>
+                    ))}
+                  </select>
                 </label>
                 <label className={styles.field}>
-                  Ciudad / Departamento *
-                  <select name="city" defaultValue={draft.city} required>
+                  Departamento, estado o provincia *
+                  <select
+                    name="department"
+                    value={draft.department}
+                    onChange={(event) =>
+                      updateDraft({ ...draft, department: event.target.value, city: '' })
+                    }
+                    required
+                  >
                     <option value="">Selecciona una opción</option>
-                    {list.map((item) => (
+                    {departments.map((item) => (
                       <option key={item}>{item}</option>
                     ))}
                   </select>
@@ -187,13 +267,32 @@ export function OnboardingPage() {
               </div>
               <div className={styles.row}>
                 <label className={styles.field}>
-                  Superficie
+                  Ciudad o municipio *
+                  <select
+                    name="city"
+                    value={draft.city}
+                    onChange={(event) => updateDraft({ ...draft, city: event.target.value })}
+                    required
+                  >
+                    <option value="">Selecciona una opción</option>
+                    {cities.map((item) => (
+                      <option key={item}>{item}</option>
+                    ))}
+                  </select>
+                </label>
+                <label className={styles.field}>
+                  Superficie (hectáreas)
                   <input
                     name="surface"
+                    type="number"
+                    min="0.01"
+                    step="0.01"
                     defaultValue={draft.surface}
-                    placeholder="Ej. 850 hectáreas"
+                    placeholder="Ej. 850"
                   />
                 </label>
+              </div>
+              <div className={styles.row}>
                 <label className={styles.field}>
                   Tipo de producción
                   <select name="productionType" defaultValue={draft.productionType}>
@@ -202,6 +301,7 @@ export function OnboardingPage() {
                     ))}
                   </select>
                 </label>
+                <span />
               </div>
               <div className={styles.actions}>
                 <span />
@@ -218,30 +318,40 @@ export function OnboardingPage() {
             <form className={styles.entryForm} onSubmit={addZone}>
               <div className={styles.row}>
                 <label className={styles.field}>
-                  Nombre de la zona
-                  <input
-                    value={zoneName}
-                    onChange={(event) => setZoneName(event.target.value)}
-                    required
-                  />
+                  Nombre *
+                  <input name="name" placeholder="Ej. Potrero Norte" required />
                 </label>
                 <label className={styles.field}>
-                  Nombre del corral
-                  <input
-                    value={corralName}
-                    onChange={(event) => setCorralName(event.target.value)}
-                    required
-                  />
+                  Tipo *
+                  <select name="zoneType" required>
+                    {zoneTypes.map((item) => (
+                      <option key={item.value} value={item.value}>
+                        {item.label}
+                      </option>
+                    ))}
+                  </select>
                 </label>
               </div>
+              <label className={styles.field}>
+                Capacidad de animales
+                <input name="capacity" type="number" min="1" placeholder="Ej. 80" />
+              </label>
+              <label className={styles.field}>
+                Descripción
+                <textarea name="description" placeholder="Características o uso de esta zona" />
+              </label>
               <button className={styles.button}>+ Agregar zona y corral</button>
             </form>
             <ul className={styles.list}>
               {draft.zones.map((item) => (
                 <li className={styles.listItem} key={item.id}>
                   <div>
-                    <strong>{item.zoneName}</strong>
-                    <small>{item.corralName}</small>
+                    <strong>{item.name}</strong>
+                    <small>
+                      {zoneTypes.find((type) => type.value === item.zoneType)?.label ??
+                        item.zoneType}
+                      {item.capacity ? ` · Capacidad: ${item.capacity}` : ''}
+                    </small>
                   </div>
                   <button className={styles.remove} onClick={() => remove('zones', item.id)}>
                     Eliminar
@@ -267,34 +377,73 @@ export function OnboardingPage() {
             <form className={styles.entryForm} onSubmit={addAnimal}>
               <div className={styles.row}>
                 <label className={styles.field}>
-                  Número de arete
-                  <input value={tag} onChange={(event) => setTag(event.target.value)} required />
+                  Código del animal *
+                  <input name="code" maxLength={100} required />
                 </label>
                 <label className={styles.field}>
-                  Raza
-                  <select value={breed} onChange={(event) => setBreed(event.target.value)}>
+                  Caravana *
+                  <input name="earTag" maxLength={100} required />
+                </label>
+              </div>
+              <div className={styles.row}>
+                <label className={styles.field}>
+                  Sexo *
+                  <select name="sex" required>
+                    <option value="Macho">Macho</option>
+                    <option value="Hembra">Hembra</option>
+                  </select>
+                </label>
+                <label className={styles.field}>
+                  Raza *
+                  <select name="breed" defaultValue="" required>
+                    <option value="" disabled>
+                      Selecciona una raza
+                    </option>
                     {cattleBreeds.map((item) => (
                       <option key={item}>{item}</option>
                     ))}
                   </select>
                 </label>
               </div>
-              <label className={styles.field}>
-                Sexo
-                <select value={sex} onChange={(event) => setSex(event.target.value)}>
-                  <option>Hembra</option>
-                  <option>Macho</option>
-                </select>
-              </label>
+              <div className={styles.row}>
+                <label className={styles.field}>
+                  Fecha de nacimiento
+                  <input name="birthDate" type="date" max={new Date().toISOString().slice(0, 10)} />
+                </label>
+                <label className={styles.field}>
+                  Peso inicial (kg)
+                  <input name="initialWeight" type="number" min="1" max="5000" step="0.01" />
+                </label>
+              </div>
+              <div className={styles.row}>
+                <label className={styles.field}>
+                  Zona actual
+                  <select name="zoneEntryId">
+                    <option value="">Sin asignar</option>
+                    {draft.zones.map((zone) => (
+                      <option value={zone.id} key={zone.id}>
+                        {zone.name}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <label className={styles.field}>
+                  Valor estimado
+                  <input name="estimatedValue" type="number" min="0" step="0.01" />
+                </label>
+              </div>
               <button className={styles.button}>+ Agregar animal</button>
             </form>
             <ul className={styles.list}>
               {draft.animals.map((item) => (
                 <li className={styles.listItem} key={item.id}>
                   <div>
-                    <strong>Arete {item.tag}</strong>
+                    <strong>
+                      {item.code} · Caravana {item.earTag}
+                    </strong>
                     <small>
                       {item.breed} · {item.sex}
+                      {item.initialWeight ? ` · ${item.initialWeight} kg` : ''}
                     </small>
                   </div>
                   <button className={styles.remove} onClick={() => remove('animals', item.id)}>

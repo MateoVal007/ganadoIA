@@ -144,4 +144,24 @@ export const supportRepository = {
     await databasePool.execute("UPDATE support_tickets SET status='CLOSED' WHERE id=?", [ticketId]);
     return { message: 'Caso cerrado. Puedes abrir uno nuevo cuando lo necesites.' };
   },
+  async remove(userId: number, ticketId: number) {
+    const { ticket, agentId } = await authorizedTicket(userId, ticketId);
+    if (!['RESOLVED', 'CLOSED'].includes(String(ticket.status)))
+      throw new AppError(409, 'Solo puedes eliminar conversaciones cerradas.');
+    if (agentId && Number(ticket.assigned_platform_admin_id) !== agentId)
+      throw new AppError(403, 'Este caso pertenece a otro agente.');
+    const connection = await databasePool.getConnection();
+    try {
+      await connection.beginTransaction();
+      await connection.execute('DELETE FROM support_messages WHERE ticket_id=?', [ticketId]);
+      await connection.execute('DELETE FROM support_tickets WHERE id=?', [ticketId]);
+      await connection.commit();
+    } catch (error) {
+      await connection.rollback();
+      throw error;
+    } finally {
+      connection.release();
+    }
+    return { message: 'Conversación eliminada correctamente.' };
+  },
 };

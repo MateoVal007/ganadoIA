@@ -46,7 +46,13 @@ export function SupportDashboardPage() {
           </button>
         </nav>
         <div className={styles.profile}>
-          <b>{user.firstName[0]}</b>
+          <b>
+            {user.profileImageData ? (
+              <img src={user.profileImageData} alt="Foto de perfil" />
+            ) : (
+              user.firstName[0]
+            )}
+          </b>
           <span>
             <strong>
               {user.firstName} {user.lastName}

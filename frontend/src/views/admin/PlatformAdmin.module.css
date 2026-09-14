@@ -585,6 +585,66 @@ th {
     max-width: none;
   }
 }
+
+/* Segunda pasada: mayor separación visual y densidad controlada. */
+.heading {
+  margin-bottom: 30px;
+  padding-bottom: 20px;
+  border-bottom: 1px solid var(--border);
+}
+.heading h1 {
+  font-size: clamp(2rem, 3.2vw, 3rem);
+}
+.metrics {
+  gap: 22px;
+}
+.metric,
+.card,
+.tableCard,
+.clientCard,
+.planCard {
+  border-radius: 22px;
+}
+.metric {
+  min-height: 168px;
+  padding: 26px;
+}
+.twoColumns,
+.clientGrid,
+.planGrid {
+  gap: 24px;
+}
+.card,
+.clientCard,
+.planCard {
+  padding: clamp(22px, 2.4vw, 32px);
+}
+.toolbar,
+.actions {
+  margin-bottom: 24px;
+}
+.toolbar {
+  padding: 18px;
+  border: 1px solid var(--border);
+  border-radius: 18px;
+  background: var(--surface);
+  box-shadow: var(--shadow-sm);
+}
+.tableWrap {
+  border-radius: 18px;
+}
+tbody td {
+  padding-top: 18px;
+  padding-bottom: 18px;
+}
+@media (max-width: 760px) {
+  .metric {
+    min-height: 146px;
+  }
+  .toolbar {
+    padding: 14px;
+  }
+}
 @media (max-width: 430px) {
   .clientStats,
   .prices {
@@ -812,4 +872,233 @@ tbody tr:hover {
 :global(:root[data-theme='dark']) .badge {
   background: #d9f8e7;
   color: #08753d !important;
+}
+
+/* Refinamiento visual del panel administrativo. */
+.sidebar {
+  box-shadow: 10px 0 32px rgb(10 48 34 / 4%);
+}
+.sidebar nav {
+  gap: 4px;
+  padding: 10px 8px;
+}
+.sidebar nav button {
+  min-height: 46px;
+  border: 1px solid transparent;
+}
+.sidebar nav button:hover {
+  border-color: color-mix(in srgb, #086437 18%, transparent);
+}
+.sidebar nav .active {
+  border-color: color-mix(in srgb, #086437 32%, transparent);
+}
+.topbar {
+  min-height: 64px;
+  height: auto;
+  box-shadow: 0 8px 24px rgb(10 48 34 / 4%);
+}
+.workspace main {
+  width: 100%;
+  max-width: 1560px;
+  padding: clamp(22px, 3vw, 38px) clamp(18px, 3vw, 42px) 72px;
+}
+.heading {
+  margin-bottom: 28px;
+}
+.heading h1 {
+  font-size: clamp(28px, 2.6vw, 38px);
+  line-height: 1.12;
+}
+.heading p {
+  max-width: 68ch;
+  line-height: 1.55;
+}
+.card,
+.tableCard {
+  border-radius: 16px;
+  box-shadow: var(--shadow-sm);
+}
+.metrics {
+  gap: 16px;
+  margin-bottom: 28px;
+}
+.metrics .card {
+  min-height: 142px;
+  padding: 22px;
+}
+.metrics strong {
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.035em;
+}
+.twoColumns {
+  gap: 20px;
+}
+.toolbar {
+  min-height: 72px;
+  padding: 12px;
+  border-radius: 16px;
+}
+.search {
+  min-height: 48px;
+  border-radius: 12px;
+}
+.tableCard {
+  overflow: hidden;
+}
+.tableWrap {
+  scrollbar-gutter: stable;
+}
+.tableWrap th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  white-space: nowrap;
+}
+.tableWrap td,
+.tableWrap th {
+  padding-block: 15px;
+}
+.tableWrap tbody tr:nth-child(even) {
+  background: color-mix(in srgb, var(--surface-muted) 46%, transparent);
+}
+.clientGrid,
+.planGrid {
+  gap: 20px;
+}
+.clientGrid .card,
+.planGrid .card {
+  min-height: 100%;
+}
+.clientAvatar {
+  display: grid;
+  width: 50px;
+  height: 50px;
+  flex: 0 0 auto;
+  overflow: hidden;
+  border-radius: 50%;
+  background: var(--surface-muted);
+  color: var(--text);
+  font-weight: 850;
+  place-items: center;
+}
+.clientAvatar img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.clientHeading {
+  align-items: center;
+}
+.clientHeading > div {
+  min-width: 0;
+  flex: 1;
+}
+.modal {
+  max-height: min(88vh, 820px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  box-shadow: var(--shadow-lg);
+}
+.formGrid {
+  gap: 18px;
+}
+.formGrid input,
+.formGrid select,
+.formGrid textarea {
+  border-radius: 12px;
+}
+:global(:root[data-theme='dark']) .sidebar {
+  box-shadow: 10px 0 32px rgb(0 0 0 / 18%);
+}
+:global(:root[data-theme='dark']) .topbar {
+  box-shadow: 0 8px 24px rgb(0 0 0 / 16%);
+}
+
+@media (max-width: 760px) {
+  .workspace main {
+    padding: 18px 14px 44px;
+  }
+  .metrics {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+  }
+  .metrics .card {
+    min-height: 128px;
+    padding: 16px;
+  }
+  .toolbar {
+    padding: 10px;
+  }
+}
+
+@media (max-width: 420px) {
+  .metrics {
+    grid-template-columns: 1fr;
+  }
+  .metrics .card {
+    min-height: auto;
+  }
+}
+
+/* Escala compacta y uso completo del área administrativa. */
+@media (min-width: 761px) {
+  .sidebar {
+    width: 244px;
+  }
+  .workspace {
+    width: calc(100% - 244px);
+    margin-left: 244px;
+  }
+}
+
+.workspace main {
+  width: 100%;
+  max-width: none;
+  padding: clamp(22px, 2.5vw, 34px) clamp(18px, 2.8vw, 40px) 58px;
+}
+
+.heading h1 {
+  font-size: clamp(1.8rem, 2.4vw, 2.45rem);
+}
+
+.metrics .card {
+  min-height: 130px;
+  padding: 18px;
+}
+
+.clientGrid,
+.planGrid {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 330px), 1fr));
+}
+
+.toolbar,
+.actions,
+.cardActions {
+  flex-wrap: wrap;
+}
+
+.toolbar button,
+.actions button,
+.cardActions button,
+.modal button {
+  white-space: normal;
+  word-break: normal;
+}
+
+.modal {
+  width: min(760px, calc(100vw - 32px));
+  max-height: calc(100dvh - 32px);
+}
+
+@media (max-width: 760px) {
+  .workspace main {
+    padding: 20px 14px 46px;
+  }
+  .modal footer {
+    flex-wrap: wrap;
+  }
+  .modal footer button {
+    min-width: min(132px, 100%);
+    flex: 1 1 132px;
+  }
 }

@@ -10,6 +10,7 @@ export interface UserRecord {
   must_change_password: number | boolean;
   onboarding_completed: number | boolean;
   country: string | null;
+  profile_image_data: string | null;
   email_verified_at: Date | null;
   status: 'ACTIVE' | 'INACTIVE' | 'SUSPENDED';
   deleted_at: Date | null;

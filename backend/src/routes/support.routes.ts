@@ -11,3 +11,4 @@ supportRouter.get('/tickets/:id/messages', asyncHandler(supportController.messag
 supportRouter.post('/tickets/:id/messages', asyncHandler(supportController.sendMessage));
 supportRouter.post('/tickets/:id/accept', asyncHandler(supportController.accept));
 supportRouter.post('/tickets/:id/close', asyncHandler(supportController.close));
+supportRouter.delete('/tickets/:id', asyncHandler(supportController.remove));
