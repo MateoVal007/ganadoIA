@@ -59,10 +59,10 @@ export const authRepository = {
           WHERE ou.user_id=? AND ou.status='ACTIVE'
           ORDER BY FIELD(r.name,'Co-Propietario','Veterinario','Socio','Colaborador')
           LIMIT 1
-        ), 'FIELD_COLLABORATOR') END role`,
+        ), 'RANCH_OWNER') END role`,
       [userId, userId, userId, userId],
     );
-    return String(rows[0]?.role ?? 'FIELD_COLLABORATOR');
+    return String(rows[0]?.role ?? 'RANCH_OWNER');
   },
   async findUserByEmail(email: string): Promise<UserRecord | null> {
     const [rows] = await databasePool.query<UserRow[]>(

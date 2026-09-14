@@ -20,6 +20,7 @@ const publicUser = async (user: UserRecord) => ({
   email: user.email,
   phone: user.phone,
   country: user.country,
+  profileImageData: user.profile_image_data,
   emailVerified: Boolean(user.email_verified_at),
   mustChangePassword: Boolean(user.must_change_password),
   onboardingCompleted: Boolean(user.onboarding_completed),

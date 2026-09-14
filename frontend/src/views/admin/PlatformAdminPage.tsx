@@ -266,6 +266,13 @@ function Clients({ data }: { data: PlatformAdminData }) {
           return (
             <Card key={text(c.organizationId)}>
               <div className={styles.clientHeading}>
+                <span className={styles.clientAvatar}>
+                  {c.profileImageData ? (
+                    <img src={text(c.profileImageData)} alt="" />
+                  ) : (
+                    text(c.owner).slice(0, 1)
+                  )}
+                </span>
                 <div>
                   <h2>{text(c.owner)}</h2>
                   <span>{text(c.email)}</span>
@@ -545,7 +552,8 @@ function Records({ section, data }: { section: Section; data: PlatformAdminData 
               {money(
                 data.payments
                   .filter((p) => p.status === 'APPROVED')
-                  .reduce((a, p) => a + num(p.amount), 0),
+                  .reduce((a, p) => a + num(p.amountUsd), 0),
+                'USD',
               )}
             </strong>
           </Card>
@@ -564,7 +572,7 @@ function Records({ section, data }: { section: Section; data: PlatformAdminData 
               text(p.plan),
               formatDate(p.paymentDate),
               translatedAdminText(p.provider),
-              money(p.amount, text(p.currency)),
+              money(p.amountUsd, 'USD'),
               <Status>{text(p.status)}</Status>,
             ])}
           />

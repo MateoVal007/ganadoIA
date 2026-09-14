@@ -162,6 +162,11 @@ const profileSchema = z.object({
   lastName: z.string().trim().min(2).max(100),
   phone: z.string().trim().max(30).optional(),
   country: z.enum(['Bolivia', 'Argentina', 'México', 'Chile']).optional(),
+  profileImageData: z
+    .string()
+    .max(4_500_000)
+    .refine((value) => value.startsWith('data:image/'), 'El archivo debe ser una imagen.')
+    .optional(),
 });
 // Zod 4 no permite omit sobre esquemas refinados. Los esquemas de edición se
 // declaran explícitamente para conservar la validación sin evaluarla al arrancar.

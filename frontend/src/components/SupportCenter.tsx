@@ -198,6 +198,25 @@ export function SupportCenter({
                     Cerrar caso
                   </button>
                 )}
+                {closed && (
+                  <button
+                    className={styles.close}
+                    onClick={async () => {
+                      if (!window.confirm('¿Seguro que deseas eliminar esta conversación?')) return;
+                      try {
+                        const result = await supportApi.remove(selected.id);
+                        notify({ kind: 'success', message: result.message });
+                        setSelected(null);
+                        setMessages([]);
+                        await load();
+                      } catch (error) {
+                        notify({ kind: 'error', message: getFormError(error) });
+                      }
+                    }}
+                  >
+                    Eliminar chat
+                  </button>
+                )}
               </div>
             </div>
             <div className={styles.messages}>

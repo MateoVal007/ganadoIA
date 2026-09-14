@@ -5,6 +5,7 @@ export interface AuthUser {
   email: string;
   phone?: string | null;
   country?: string | null;
+  profileImageData?: string | null;
   emailVerified: boolean;
   mustChangePassword: boolean;
   onboardingCompleted: boolean;

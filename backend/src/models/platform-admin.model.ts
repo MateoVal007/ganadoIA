@@ -17,7 +17,7 @@ export const platformAdminRepository = {
     const [clients, plans, subscriptions, payments, tickets, supportAgents] = await Promise.all([
       databasePool.query<RowDataPacket[]>(
         `SELECT o.id organizationId,o.name organization,o.country,o.city,o.status organizationStatus,
-         o.created_at registeredAt,u.id ownerId,CONCAT(u.first_name,' ',u.last_name) owner,u.email,
+         o.created_at registeredAt,u.id ownerId,CONCAT(u.first_name,' ',u.last_name) owner,u.email,u.profile_image_data profileImageData,
          u.updated_at lastAccess,p.name plan,p.code planCode,s.status subscriptionStatus,s.end_date endDate,
          COALESCE(MAX(CASE WHEN pl.limit_code='MEMBERS' THEN pl.limit_value END),0) memberLimit,
          COUNT(DISTINCT CASE WHEN ou.user_id<>o.owner_user_id AND ou.status='ACTIVE' THEN ou.user_id END) membersUsed,
@@ -44,7 +44,8 @@ export const platformAdminRepository = {
       ),
       databasePool.query<RowDataPacket[]>(
         `SELECT py.id,py.external_transaction_id transactionId,CONCAT(u.first_name,' ',u.last_name) owner,
-         o.name organization,p.name plan,py.payment_date paymentDate,py.provider,py.amount,py.currency,py.status
+         o.name organization,p.name plan,py.payment_date paymentDate,py.provider,py.amount,py.currency,py.status,
+         CASE WHEN s.billing_period='ANNUAL' THEN p.annual_price ELSE p.monthly_price END amountUsd
          FROM payments py JOIN organizations o ON o.id=py.organization_id JOIN users u ON u.id=o.owner_user_id
          JOIN subscriptions s ON s.id=py.subscription_id JOIN plans p ON p.id=s.plan_id ORDER BY py.created_at DESC`,
       ),

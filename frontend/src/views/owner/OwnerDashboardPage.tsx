@@ -708,6 +708,8 @@ function DashboardChart({ data, role }: { data: OwnerData; role: AuthUser['role'
           : current.filter((selectedId) => selectedId !== id)
         : [...current, id],
     );
+  const financeIds = new Set(['income', 'expenses']);
+  const financeOnly = selectedSeries.every((series) => financeIds.has(series.id));
   const maximum = Math.max(1, ...selectedSeries.flatMap((series) => series.values));
   const width = 820,
     height = 270,
@@ -717,90 +719,165 @@ function DashboardChart({ data, role }: { data: OwnerData; role: AuthUser['role'
     bottom = 42,
     innerWidth = width - left - right,
     innerHeight = height - top - bottom;
-  const points = (values: number[]) =>
-    values
-      .map(
-        (value, index) =>
-          `${left + (innerWidth * index) / 5},${top + innerHeight - (value / maximum) * innerHeight}`,
-      )
-      .join(' ');
+  const seriesMaximum = (series: ChartSeries & { id: string }) =>
+    financeOnly ? maximum : Math.max(1, ...series.values);
+  const chartPoints = (series: ChartSeries & { id: string }) =>
+    series.values.map((value, index) => ({
+      x: left + (innerWidth * index) / 5,
+      y: top + innerHeight - (value / seriesMaximum(series)) * innerHeight,
+    }));
+  const curvePath = (series: ChartSeries & { id: string }) => {
+    const values = chartPoints(series);
+    return values.reduce((path, point, index) => {
+      if (index === 0) return `M ${point.x} ${point.y}`;
+      const previous = values[index - 1];
+      const middle = (previous.x + point.x) / 2;
+      return `${path} C ${middle} ${previous.y}, ${middle} ${point.y}, ${point.x} ${point.y}`;
+    }, '');
+  };
+  const formatSeriesValue = (series: ChartSeries & { id: string }, value: number) => {
+    if (financeIds.has(series.id)) return `Bs ${value.toLocaleString('es-BO')}`;
+    if (series.id === 'weights')
+      return `${value.toLocaleString('es-BO', { maximumFractionDigits: 1 })} kg`;
+    return value.toLocaleString('es-BO');
+  };
   return (
     <Card className={styles.dashboardChart}>
       <div className={styles.chartHeader}>
         <div>
           <h2>Evolución del rancho</h2>
-          <p className={styles.muted}>Compara los resultados de los últimos seis meses.</p>
+          <p className={styles.muted}>
+            {financeOnly
+              ? 'Compara valores mensuales en una misma escala.'
+              : 'Compara la evolución relativa de indicadores con distintas unidades.'}
+          </p>
         </div>
-        <fieldset className={styles.chartChoices}>
-          <legend>Indicadores visibles</legend>
-          {availableSeries.map((series) => (
-            <label key={series.id}>
-              <input
-                type="checkbox"
-                checked={selectedIds.includes(series.id)}
-                onChange={() => toggleSeries(series.id)}
-              />
-              <i style={{ background: series.color }} />
-              {series.label}
-            </label>
-          ))}
-        </fieldset>
+        <details className={styles.chartSelector}>
+          <summary>Indicadores ({selectedSeries.length})</summary>
+          <fieldset className={styles.chartChoices}>
+            <legend>Indicadores visibles</legend>
+            {availableSeries.map((series) => (
+              <label key={series.id}>
+                <input
+                  type="checkbox"
+                  checked={selectedIds.includes(series.id)}
+                  onChange={() => toggleSeries(series.id)}
+                />
+                <i style={{ background: series.color }} />
+                {series.label}
+              </label>
+            ))}
+          </fieldset>
+        </details>
       </div>
-      <div className={styles.lineChart}>
-        <svg
-          viewBox={`0 0 ${width} ${height}`}
-          role="img"
-          aria-label={selectedSeries.map((series) => series.label).join(', ')}
-        >
-          {[0, 0.25, 0.5, 0.75, 1].map((ratio) => (
-            <g key={ratio}>
-              <line
-                x1={left}
-                x2={width - right}
-                y1={top + innerHeight * ratio}
-                y2={top + innerHeight * ratio}
-              />
-              <text x={left - 9} y={top + innerHeight * ratio + 4} textAnchor="end">
-                {Math.round(maximum * (1 - ratio)).toLocaleString('es-BO')}
-              </text>
-            </g>
-          ))}
-          {months.map((month, index) => (
-            <text
-              key={month.key}
-              x={left + (innerWidth * index) / 5}
-              y={height - 13}
-              textAnchor="middle"
-            >
-              {month.label}
-            </text>
-          ))}
-          {selectedSeries.map((series) => (
-            <g key={series.label}>
-              <polyline points={points(series.values)} style={{ stroke: series.color }} />
-              {series.values.map((value, index) => (
-                <circle
-                  key={`${series.label}-${index}`}
-                  cx={left + (innerWidth * index) / 5}
-                  cy={top + innerHeight - (value / maximum) * innerHeight}
-                  r="4"
-                  style={{ fill: series.color }}
-                >
-                  <title>
-                    {series.label}: {value.toLocaleString('es-BO', { maximumFractionDigits: 1 })}
-                  </title>
-                </circle>
-              ))}
-            </g>
-          ))}
-        </svg>
+      <div className={styles.chartStats}>
+        {selectedSeries.map((series) => {
+          const current = series.values.at(-1) ?? 0;
+          const previous = series.values.at(-2) ?? 0;
+          const change = previous ? ((current - previous) / previous) * 100 : 0;
+          return (
+            <article key={series.id}>
+              <span>
+                <i style={{ background: series.color }} />
+                {series.label}
+              </span>
+              <strong>{formatSeriesValue(series, current)}</strong>
+              <small>
+                {change >= 0 ? '↑' : '↓'}{' '}
+                {Math.abs(change).toLocaleString('es-BO', { maximumFractionDigits: 1 })}% frente al
+                mes anterior
+              </small>
+            </article>
+          );
+        })}
       </div>
-      <div className={styles.chartLegend}>
-        {selectedSeries.map((series) => (
-          <span key={series.label}>
-            <i style={{ background: series.color }} />
-            {series.label}
-          </span>
+      <div className={styles.chartPanels}>
+        {selectedSeries.map((activeSeries) => (
+          <section className={styles.chartPanel} key={activeSeries.id}>
+            <header>
+              <span>
+                <i style={{ background: activeSeries.color }} />
+                {activeSeries.label}
+              </span>
+              <strong>{formatSeriesValue(activeSeries, activeSeries.values.at(-1) ?? 0)}</strong>
+            </header>
+            <div className={styles.lineChart}>
+              <svg viewBox={`0 0 ${width} ${height}`} role="img" aria-label={activeSeries.label}>
+                <defs>
+                  {[activeSeries].map((series) => (
+                    <linearGradient
+                      key={series.id}
+                      id={`chart-fill-${series.id}`}
+                      x1="0"
+                      y1="0"
+                      x2="0"
+                      y2="1"
+                    >
+                      <stop offset="0%" stopColor={series.color} stopOpacity="0.2" />
+                      <stop offset="100%" stopColor={series.color} stopOpacity="0" />
+                    </linearGradient>
+                  ))}
+                </defs>
+                {[0, 0.25, 0.5, 0.75, 1].map((ratio) => (
+                  <g key={ratio}>
+                    <line
+                      x1={left}
+                      x2={width - right}
+                      y1={top + innerHeight * ratio}
+                      y2={top + innerHeight * ratio}
+                    />
+                    <text x={left - 9} y={top + innerHeight * ratio + 4} textAnchor="end">
+                      {Math.round(seriesMaximum(activeSeries) * (1 - ratio)).toLocaleString(
+                        'es-BO',
+                      )}
+                    </text>
+                  </g>
+                ))}
+                {months.map((month, index) => (
+                  <text
+                    key={month.key}
+                    x={left + (innerWidth * index) / 5}
+                    y={height - 13}
+                    textAnchor="middle"
+                  >
+                    {month.label}
+                  </text>
+                ))}
+                {[activeSeries].map((series) => {
+                  const path = curvePath(series);
+                  const points = chartPoints(series);
+                  const areaPath = `${path} L ${points.at(-1)?.x ?? left} ${top + innerHeight} L ${left} ${top + innerHeight} Z`;
+                  return (
+                    <g key={series.label}>
+                      <path
+                        className={styles.chartArea}
+                        d={areaPath}
+                        fill={`url(#chart-fill-${series.id})`}
+                      />
+                      <path
+                        className={styles.chartLine}
+                        d={path}
+                        style={{ stroke: series.color }}
+                      />
+                      {series.values.map((value, index) => (
+                        <circle
+                          key={`${series.label}-${index}`}
+                          cx={left + (innerWidth * index) / 5}
+                          cy={points[index].y}
+                          r="4"
+                          style={{ fill: series.color }}
+                        >
+                          <title>
+                            {series.label}: {formatSeriesValue(series, value)}
+                          </title>
+                        </circle>
+                      ))}
+                    </g>
+                  );
+                })}
+              </svg>
+            </div>
+          </section>
         ))}
       </div>
     </Card>
@@ -1274,6 +1351,7 @@ function Ganado({
                                 {
                                   name: 'zoneId',
                                   label: 'Zona',
+                                  type: 'number',
                                   value: text(data.zones.find((z) => z.name === a.zone)?.id, ''),
                                   options: data.zones.map((z) => ({
                                     value: text(z.id),
@@ -3042,8 +3120,33 @@ function Colaboradores({
             ...(canInvite ? ['ACCIÓN'] : []),
           ]}
           rows={data.collaborators.map((c) => {
+            const collaboratorName = text(c.name);
+            const collaboratorPhoto =
+              typeof c.profileImageData === 'string' ? c.profileImageData.trim() : '';
+            const collaboratorInitials = collaboratorName
+              .trim()
+              .split(/\s+/)
+              .filter(Boolean)
+              .slice(0, 2)
+              .map((part) => part.charAt(0))
+              .join('')
+              .toUpperCase();
             const row: ReactNode[] = [
-              text(c.name),
+              <span className={styles.memberIdentity}>
+                <span className={styles.memberAvatar} aria-hidden="true">
+                  {collaboratorInitials || '?'}
+                  {collaboratorPhoto && (
+                    <img
+                      src={collaboratorPhoto}
+                      alt=""
+                      onError={(event) => {
+                        event.currentTarget.style.display = 'none';
+                      }}
+                    />
+                  )}
+                </span>
+                <span className={styles.memberName}>{collaboratorName}</span>
+              </span>,
               text(c.email),
               text(c.role),
               <Status>{text(c.status)}</Status>,
@@ -3328,11 +3431,13 @@ function Suscripcion({ data, plans }: { data: OwnerData; plans: Array<Record<str
   return (
     <>
       {s ? (
-        <Metrics>
-          <Metric label="PLAN ACTUAL" value={text(s.plan)} Icon={CreditCard} />
-          <Metric label="ESTADO" value={translatedText(s.status)} Icon={CheckCircle2} />
-          <Metric label="FECHA FINAL" value={date(s.endDate)} Icon={CalendarDays} />
-        </Metrics>
+        <div className={styles.currentPlanSummary} data-plan={text(s.planCode).toLowerCase()}>
+          <Metrics>
+            <Metric label="PLAN ACTUAL" value={text(s.plan)} Icon={CreditCard} />
+            <Metric label="ESTADO" value={translatedText(s.status)} Icon={CheckCircle2} />
+            <Metric label="FECHA FINAL" value={date(s.endDate)} Icon={CalendarDays} />
+          </Metrics>
+        </div>
       ) : (
         <Card>
           <Empty label="No existe una suscripción activa para la organización." />
@@ -3646,13 +3751,18 @@ export function OwnerDashboardPage() {
         <nav>
           {[
             ...new Set(
-              ownerNavigation.filter((n) => allowedSections.includes(n.id)).map((n) => n.group),
+              ownerNavigation
+                .filter((n) => allowedSections.includes(n.id) && n.id !== 'notificaciones')
+                .map((n) => n.group),
             ),
           ].map((g) => (
             <div key={g}>
               <small>{g}</small>
               {ownerNavigation
-                .filter((n) => n.group === g && allowedSections.includes(n.id))
+                .filter(
+                  (n) =>
+                    n.group === g && allowedSections.includes(n.id) && n.id !== 'notificaciones',
+                )
                 .map((n) => {
                   const Icon = icons[n.id];
                   return (
@@ -3674,7 +3784,13 @@ export function OwnerDashboardPage() {
           ))}
         </nav>
         <div className={styles.profile}>
-          <b>{user.firstName[0]}</b>
+          <b>
+            {user.profileImageData ? (
+              <img src={user.profileImageData} alt="Foto de perfil" />
+            ) : (
+              user.firstName[0]
+            )}
+          </b>
           <div>
             <strong>
               {user.firstName} {user.lastName}
@@ -3688,6 +3804,18 @@ export function OwnerDashboardPage() {
           <strong>{ranch}</strong>
           <div>
             <ThemeToggle />
+            {allowedSections.includes('notificaciones') && (
+              <button
+                className={styles.notificationButton}
+                aria-label="Abrir notificaciones"
+                onClick={() => navigate('/propietario/notificaciones')}
+              >
+                <Bell size={19} />
+                {data.notifications.some((item) => !item.isRead) && (
+                  <i>{data.notifications.filter((item) => !item.isRead).length}</i>
+                )}
+              </button>
+            )}
             <span className={styles.connected}>
               <CheckCircle2 size={16} />
               Conectado

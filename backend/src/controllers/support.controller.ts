@@ -49,4 +49,9 @@ export const supportController = {
     )) satisfies RequestHandler,
   close: (async (req, res) =>
     jsonView(res, await supportRepository.close(uid(req), ticketId(req)))) satisfies RequestHandler,
+  remove: (async (req, res) =>
+    jsonView(
+      res,
+      await supportRepository.remove(uid(req), ticketId(req)),
+    )) satisfies RequestHandler,
 };

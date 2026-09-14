@@ -12,20 +12,12 @@ import { OnboardingPage } from './views/onboarding/OnboardingPage';
 import { OwnerDashboardPage } from './views/owner/OwnerDashboardPage';
 import { PlatformAdminPage } from './views/admin/PlatformAdminPage';
 import { SupportDashboardPage } from './views/support/SupportDashboardPage';
-import { persistentSession } from './models/session.model';
-import { homeForRole } from './models/auth.model';
-
-function LandingRedirect() {
-  const user = persistentSession.user();
-  return (
-    <Navigate to={persistentSession.token() && user ? homeForRole(user) : '/planes'} replace />
-  );
-}
+import { HomePage } from './views/home/HomePage';
 
 function App() {
   return (
     <Routes>
-      <Route path="/" element={<LandingRedirect />} />
+      <Route path="/" element={<HomePage />} />
       <Route path="/planes" element={<PlansPage />} />
       <Route path="/login" element={<LoginPage />} />
       <Route path="/primer-acceso" element={<FirstAccessPage />} />

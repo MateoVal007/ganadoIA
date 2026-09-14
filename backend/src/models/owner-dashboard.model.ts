@@ -172,7 +172,7 @@ export const ownerDashboardRepository = {
         [userId],
       ),
       rows(
-        `SELECT ou.id,ou.user_id userId,CONCAT(u.first_name,' ',u.last_name) name,u.email,
+        `SELECT ou.id,ou.user_id userId,CONCAT(u.first_name,' ',u.last_name) name,u.email,u.profile_image_data profileImageData,
         COALESCE(GROUP_CONCAT(DISTINCT ro.name),'Colaborador') role,
         CASE WHEN u.email_verified_at IS NULL THEN 'PENDING' ELSE ou.status END status,
         u.updated_at lastAccess
