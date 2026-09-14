@@ -125,7 +125,7 @@ export const ownerDashboardRepository = {
         `SELECT aw.id,a.code,aw.weight_kg weight,aw.weighing_date weighingDate,
         aw.method,aw.registered_by createdBy,CONCAT(u.first_name,' ',u.last_name) responsible
         FROM animal_weights aw JOIN animals a ON a.id=aw.animal_id JOIN users u ON u.id=aw.registered_by
-        WHERE a.ranch_id=? ORDER BY aw.weighing_date DESC LIMIT 50`,
+        WHERE a.ranch_id=? ORDER BY aw.weighing_date DESC LIMIT 500`,
         [ranchId],
       ),
       rows(

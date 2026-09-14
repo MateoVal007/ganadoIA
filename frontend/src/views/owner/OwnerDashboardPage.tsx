@@ -613,6 +613,199 @@ function Status({ children }: { children: ReactNode }) {
     </span>
   );
 }
+type ChartSeries = { label: string; color: string; values: number[] };
+const monthKey = (value: unknown) => {
+  const parsed = new Date(String(value ?? ''));
+  return Number.isNaN(parsed.getTime())
+    ? ''
+    : `${parsed.getFullYear()}-${String(parsed.getMonth() + 1).padStart(2, '0')}`;
+};
+function DashboardChart({ data, role }: { data: OwnerData; role: AuthUser['role'] }) {
+  const months = Array.from({ length: 6 }, (_, index) => {
+    const month = new Date();
+    month.setDate(1);
+    month.setMonth(month.getMonth() - (5 - index));
+    return {
+      key: `${month.getFullYear()}-${String(month.getMonth() + 1).padStart(2, '0')}`,
+      label: new Intl.DateTimeFormat('es-BO', { month: 'short' }).format(month).replace('.', ''),
+    };
+  });
+  const sumByMonth = (
+    rows: Array<Record<string, unknown>>,
+    dateField: string,
+    valueField?: string,
+  ) =>
+    months.map(({ key }) =>
+      rows
+        .filter((row) => monthKey(row[dateField]) === key)
+        .reduce((sum, row) => sum + (valueField ? num(row[valueField]) : 1), 0),
+    );
+  const financeIncome = data.finances.filter((item) => item.type === 'INCOME');
+  const financeExpense = data.finances.filter((item) => item.type === 'EXPENSE');
+  const weightsByMonth = months.map(({ key }) => {
+    const values = data.weights
+      .filter((item) => monthKey(item.weighingDate) === key)
+      .map((item) => num(item.weight));
+    return values.length ? values.reduce((sum, value) => sum + value, 0) / values.length : 0;
+  });
+  const availableSeries: Array<ChartSeries & { id: string }> = [];
+  if (['RANCH_OWNER', 'CO_OWNER', 'PARTNER'].includes(role)) {
+    availableSeries.push(
+      {
+        id: 'income',
+        label: 'Ingresos',
+        color: '#188754',
+        values: sumByMonth(financeIncome, 'transactionDate', 'amount'),
+      },
+      {
+        id: 'expenses',
+        label: 'Gastos',
+        color: '#d14343',
+        values: sumByMonth(financeExpense, 'transactionDate', 'amount'),
+      },
+    );
+  }
+  if (['RANCH_OWNER', 'CO_OWNER', 'VETERINARIAN'].includes(role))
+    availableSeries.push(
+      {
+        id: 'weights',
+        label: 'Peso promedio (kg)',
+        color: '#2878c8',
+        values: weightsByMonth,
+      },
+      {
+        id: 'vaccinations',
+        label: 'Vacunaciones',
+        color: '#00a7a7',
+        values: sumByMonth(data.vaccinations, 'applicationDate'),
+      },
+      {
+        id: 'treatments',
+        label: 'Tratamientos',
+        color: '#8b5fc7',
+        values: sumByMonth(data.treatments, 'startDate'),
+      },
+    );
+  if (['RANCH_OWNER', 'CO_OWNER', 'FIELD_COLLABORATOR'].includes(role))
+    availableSeries.push({
+      id: 'feeding',
+      label: 'Planes de alimentación',
+      color: '#c57a19',
+      values: sumByMonth(data.feedingPlans, 'startDate'),
+    });
+  const [selectedIds, setSelectedIds] = useState<string[]>(() =>
+    availableSeries
+      .slice(0, ['RANCH_OWNER', 'CO_OWNER', 'PARTNER'].includes(role) ? 2 : 1)
+      .map((series) => series.id),
+  );
+  if (!availableSeries.length) return null;
+  const selectedSeries = availableSeries.filter((series) => selectedIds.includes(series.id));
+  const toggleSeries = (id: string) =>
+    setSelectedIds((current) =>
+      current.includes(id)
+        ? current.length === 1
+          ? current
+          : current.filter((selectedId) => selectedId !== id)
+        : [...current, id],
+    );
+  const maximum = Math.max(1, ...selectedSeries.flatMap((series) => series.values));
+  const width = 820,
+    height = 270,
+    left = 54,
+    right = 22,
+    top = 20,
+    bottom = 42,
+    innerWidth = width - left - right,
+    innerHeight = height - top - bottom;
+  const points = (values: number[]) =>
+    values
+      .map(
+        (value, index) =>
+          `${left + (innerWidth * index) / 5},${top + innerHeight - (value / maximum) * innerHeight}`,
+      )
+      .join(' ');
+  return (
+    <Card className={styles.dashboardChart}>
+      <div className={styles.chartHeader}>
+        <div>
+          <h2>Evolución del rancho</h2>
+          <p className={styles.muted}>Compara los resultados de los últimos seis meses.</p>
+        </div>
+        <fieldset className={styles.chartChoices}>
+          <legend>Indicadores visibles</legend>
+          {availableSeries.map((series) => (
+            <label key={series.id}>
+              <input
+                type="checkbox"
+                checked={selectedIds.includes(series.id)}
+                onChange={() => toggleSeries(series.id)}
+              />
+              <i style={{ background: series.color }} />
+              {series.label}
+            </label>
+          ))}
+        </fieldset>
+      </div>
+      <div className={styles.lineChart}>
+        <svg
+          viewBox={`0 0 ${width} ${height}`}
+          role="img"
+          aria-label={selectedSeries.map((series) => series.label).join(', ')}
+        >
+          {[0, 0.25, 0.5, 0.75, 1].map((ratio) => (
+            <g key={ratio}>
+              <line
+                x1={left}
+                x2={width - right}
+                y1={top + innerHeight * ratio}
+                y2={top + innerHeight * ratio}
+              />
+              <text x={left - 9} y={top + innerHeight * ratio + 4} textAnchor="end">
+                {Math.round(maximum * (1 - ratio)).toLocaleString('es-BO')}
+              </text>
+            </g>
+          ))}
+          {months.map((month, index) => (
+            <text
+              key={month.key}
+              x={left + (innerWidth * index) / 5}
+              y={height - 13}
+              textAnchor="middle"
+            >
+              {month.label}
+            </text>
+          ))}
+          {selectedSeries.map((series) => (
+            <g key={series.label}>
+              <polyline points={points(series.values)} style={{ stroke: series.color }} />
+              {series.values.map((value, index) => (
+                <circle
+                  key={`${series.label}-${index}`}
+                  cx={left + (innerWidth * index) / 5}
+                  cy={top + innerHeight - (value / maximum) * innerHeight}
+                  r="4"
+                  style={{ fill: series.color }}
+                >
+                  <title>
+                    {series.label}: {value.toLocaleString('es-BO', { maximumFractionDigits: 1 })}
+                  </title>
+                </circle>
+              ))}
+            </g>
+          ))}
+        </svg>
+      </div>
+      <div className={styles.chartLegend}>
+        {selectedSeries.map((series) => (
+          <span key={series.label}>
+            <i style={{ background: series.color }} />
+            {series.label}
+          </span>
+        ))}
+      </div>
+    </Card>
+  );
+}
 function Dashboard({
   data,
   role,
@@ -691,6 +884,7 @@ function Dashboard({
         <Metric label="ZONAS ACTIVAS" value={String(data.zones.length)} Icon={Building2} />
         <Metric label="ALERTAS SIN LEER" value={String(unread)} Icon={Bell} />
       </Metrics>
+      <DashboardChart data={data} role={role} />
       <div className={styles.twoColumns}>
         <Card>
           <h2>Animales recientes</h2>
@@ -2536,11 +2730,6 @@ function Reportes({ data }: { data: OwnerData }) {
         text(f.description),
       ]),
     },
-    {
-      title: 'Reportes de campo',
-      headers: ['Fecha', 'Responsable', 'Descripción'],
-      rows: data.fieldReports.map((r) => [date(r.createdAt), text(r.author), text(r.description)]),
-    },
   ];
   const ranch = text(data.context?.ranchName, 'Rancho');
   return (
@@ -3236,8 +3425,10 @@ const roleLabels: Record<AuthUser['role'], string> = {
 const sectionsByRole: Record<AuthUser['role'], OwnerSection[]> = {
   PLATFORM_ADMIN: ownerNavigation.map((item) => item.id),
   SUPPORT: [],
-  RANCH_OWNER: ownerNavigation.map((item) => item.id),
-  CO_OWNER: ownerNavigation.filter((item) => item.id !== 'ranchos').map((item) => item.id),
+  RANCH_OWNER: ownerNavigation.filter((item) => item.id !== 'campo').map((item) => item.id),
+  CO_OWNER: ownerNavigation
+    .filter((item) => !['ranchos', 'campo'].includes(item.id))
+    .map((item) => item.id),
   VETERINARIAN: ['dashboard', 'pesajes', 'veterinaria', 'notificaciones', 'soporte', 'perfil'],
   FIELD_COLLABORATOR: [
     'dashboard',
