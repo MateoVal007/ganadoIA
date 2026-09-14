@@ -697,3 +697,119 @@ tbody tr:hover {
     transform: none;
   }
 }
+
+/* Contraste consistente del panel administrativo en modo oscuro */
+:global(:root[data-theme='dark']) .shell,
+:global(:root[data-theme='dark']) .workspace {
+  background: #0d1713;
+  color: #edf7f1;
+}
+:global(:root[data-theme='dark']) .sidebar,
+:global(:root[data-theme='dark']) .topbar,
+:global(:root[data-theme='dark']) .card,
+:global(:root[data-theme='dark']) .modal {
+  border-color: #30473d;
+  background: #14231d !important;
+  color: #edf7f1 !important;
+}
+:global(:root[data-theme='dark']) .sidebar {
+  background: linear-gradient(180deg, #14231d, #102019) !important;
+}
+:global(:root[data-theme='dark']) .brand,
+:global(:root[data-theme='dark']) .topbar,
+:global(:root[data-theme='dark']) .profile,
+:global(:root[data-theme='dark']) .heading h1,
+:global(:root[data-theme='dark']) .card h2,
+:global(:root[data-theme='dark']) .card h3,
+:global(:root[data-theme='dark']) .card strong,
+:global(:root[data-theme='dark']) .listRow strong,
+:global(:root[data-theme='dark']) .usage b {
+  color: #f0f9f4 !important;
+}
+:global(:root[data-theme='dark']) .heading p,
+:global(:root[data-theme='dark']) .listRow span,
+:global(:root[data-theme='dark']) .clientHeading span,
+:global(:root[data-theme='dark']) .card p,
+:global(:root[data-theme='dark']) .prices span,
+:global(:root[data-theme='dark']) .emptyCell,
+:global(:root[data-theme='dark']) .profile span {
+  color: #b7c7bf !important;
+}
+:global(:root[data-theme='dark']) .metrics small {
+  color: #bdcbc5 !important;
+}
+:global(:root[data-theme='dark']) .metrics strong,
+:global(:root[data-theme='dark']) .metrics svg,
+:global(:root[data-theme='dark']) .clientStats b,
+:global(:root[data-theme='dark']) .loading {
+  color: #79d7a5 !important;
+}
+:global(:root[data-theme='dark']) .sidebar nav button {
+  color: #bdcbc5;
+}
+:global(:root[data-theme='dark']) .sidebar nav button:hover,
+:global(:root[data-theme='dark']) .sidebar nav .active {
+  border-color: #507363;
+  background: #203a2f;
+  color: #78d5a4;
+}
+:global(:root[data-theme='dark']) .clientStats span {
+  background: #1d3128 !important;
+  color: #c5d4cd !important;
+}
+:global(:root[data-theme='dark']) .search {
+  border-color: #d5dfda;
+  background: #fff !important;
+  color: #10251c !important;
+}
+:global(:root[data-theme='dark']) .search input {
+  background: transparent !important;
+  color: #10251c !important;
+  caret-color: #14683f;
+}
+:global(:root[data-theme='dark']) .search input::placeholder {
+  color: #617168 !important;
+}
+:global(:root[data-theme='dark']) .toolbar > button {
+  border-color: #d5dfda;
+  background: #fff;
+  color: #123326;
+}
+:global(:root[data-theme='dark']) .toolbar > button svg {
+  color: #14683f;
+}
+:global(:root[data-theme='dark']) .cardActions button,
+:global(:root[data-theme='dark']) .modal button:not(.primary) {
+  border-color: #49665a;
+  background: #1b2d25;
+  color: #edf7f1;
+}
+:global(:root[data-theme='dark']) .prices b,
+:global(:root[data-theme='dark']) th,
+:global(:root[data-theme='dark']) td {
+  color: #edf7f1 !important;
+}
+:global(:root[data-theme='dark']) th {
+  border-color: #30473d;
+  background: #1a2b24 !important;
+}
+:global(:root[data-theme='dark']) td,
+:global(:root[data-theme='dark']) .listRow,
+:global(:root[data-theme='dark']) .modal header,
+:global(:root[data-theme='dark']) .modal footer {
+  border-color: #30473d;
+}
+:global(:root[data-theme='dark']) .formGrid input,
+:global(:root[data-theme='dark']) .formGrid select,
+:global(:root[data-theme='dark']) .formGrid textarea {
+  border-color: #49665a;
+  background: #192a23;
+  color: #edf7f1;
+}
+:global(:root[data-theme='dark']) .track {
+  background: #304139 !important;
+}
+:global(:root[data-theme='dark']) .badge {
+  background: #d9f8e7;
+  color: #08753d !important;
+}

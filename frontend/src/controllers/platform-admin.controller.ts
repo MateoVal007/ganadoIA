@@ -7,6 +7,7 @@ export type PlatformAdminData = {
   subscriptions: Array<Record<string, unknown>>;
   payments: Array<Record<string, unknown>>;
   tickets: Array<Record<string, unknown>>;
+  supportAgents: Array<Record<string, unknown>>;
 };
 export type PlanInput = {
   code: string;
@@ -36,5 +37,13 @@ export const platformAdminApi = {
   },
   async archivePlan(id: number) {
     return (await apiClient.delete<{ message: string }>(`/admin/plans/${id}`, auth())).data;
+  },
+  async createSupportAgent(input: {
+    firstName: string;
+    lastName: string;
+    email: string;
+    password: string;
+  }) {
+    return (await apiClient.post<{ message: string }>('/admin/support-agents', input, auth())).data;
   },
 };

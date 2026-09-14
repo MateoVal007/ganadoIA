@@ -1,3 +1,8 @@
+.stack {
+  display: grid;
+  max-width: 780px;
+  gap: 24px;
+}
 .card {
   max-width: 780px;
   padding: clamp(24px, 4vw, 38px);
@@ -71,6 +76,10 @@
   margin-top: 8px;
 }
 .save {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
   min-height: 48px;
   padding: 0 22px;
   border: 0;
@@ -95,4 +104,9 @@
   .save {
     width: 100%;
   }
+}
+:global(:root[data-theme='dark']) .avatar {
+  border-color: #45685a;
+  background: #203a2f;
+  color: #85ddb0;
 }

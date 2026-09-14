@@ -29,6 +29,12 @@ const userId = (request: Parameters<RequestHandler>[0]) => {
   if (!request.auth?.sub) throw new AppError(401, 'Debes iniciar sesión.');
   return Number(request.auth.sub);
 };
+const supportAgentSchema = z.object({
+  firstName: z.string().trim().min(2).max(100),
+  lastName: z.string().trim().min(2).max(100),
+  email: z.string().trim().email().max(190),
+  password: z.string().min(8).max(128),
+});
 
 export const platformAdminController = {
   data: (async (request, response) =>
@@ -63,4 +69,13 @@ export const platformAdminController = {
         z.coerce.number().int().positive().parse(request.params.id),
       ),
     )) satisfies RequestHandler,
+  createSupportAgent: (async (request, response) =>
+    response
+      .status(201)
+      .json(
+        await platformAdminRepository.createSupportAgent(
+          userId(request),
+          supportAgentSchema.parse(request.body),
+        ),
+      )) satisfies RequestHandler,
 };

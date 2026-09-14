@@ -15,7 +15,8 @@ export type OwnerSection =
   | 'campo'
   | 'suscripcion'
   | 'ranchos'
-  | 'perfil';
+  | 'perfil'
+  | 'soporte';
 
 export interface NavItem {
   id: OwnerSection;
@@ -24,7 +25,7 @@ export interface NavItem {
 }
 
 export const ownerNavigation: NavItem[] = [
-  { id: 'dashboard', label: 'Dashboard', group: 'PRINCIPAL' },
+  { id: 'dashboard', label: 'Panel principal', group: 'PRINCIPAL' },
   { id: 'ranchos', label: 'Mis ranchos', group: 'PRINCIPAL' },
   { id: 'ganado', label: 'Ganado', group: 'PRINCIPAL' },
   { id: 'movimientos', label: 'Movimientos', group: 'PRINCIPAL' },
@@ -41,4 +42,5 @@ export const ownerNavigation: NavItem[] = [
   { id: 'campo', label: 'Reportes de campo', group: 'EXTRAS' },
   { id: 'suscripcion', label: 'Mi suscripción', group: 'CONFIGURACIÓN' },
   { id: 'perfil', label: 'Mi perfil', group: 'CONFIGURACIÓN' },
+  { id: 'soporte', label: 'Contactar soporte', group: 'EXTRAS' },
 ];

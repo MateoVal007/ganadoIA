@@ -56,7 +56,11 @@ export function PlansPage() {
       </label>
       <section className={styles.plans}>
         {plans.map((plan) => (
-          <article key={plan.id} className={`${styles.plan} ${plan.popular ? styles.popular : ''}`}>
+          <article
+            key={plan.id}
+            data-plan={plan.id}
+            className={`${styles.plan} ${plan.popular ? styles.popular : ''}`}
+          >
             {plan.popular && <span className={styles.badge}>Más popular</span>}
             <h2>{plan.name}</h2>
             <p>{plan.description}</p>

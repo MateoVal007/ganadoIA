@@ -19,6 +19,7 @@ import {
   FileUp,
   FileBarChart,
   HeartPulse,
+  Headphones,
   LayoutDashboard,
   LoaderCircle,
   LogOut,
@@ -47,10 +48,12 @@ import { ownerDashboardApi, type OwnerData } from '../../controllers/owner-dashb
 import { ownerNavigation, type OwnerSection } from '../../models/owner-dashboard.model';
 import { persistentSession } from '../../models/session.model';
 import type { AuthUser } from '../../models/auth.model';
+import { ranchLocations } from '../../models/ranch-locations.model';
 import { getFormError } from '../auth/form-error';
 import { FeedbackToast } from '../../components/FeedbackToast';
 import { ThemeToggle } from '../../components/ThemeToggle';
 import { ProfileSettings } from '../../components/ProfileSettings';
+import { SupportCenter } from '../../components/SupportCenter';
 import styles from './OwnerDashboard.module.css';
 
 const icons: Record<OwnerSection, LucideIcon> = {
@@ -71,9 +74,10 @@ const icons: Record<OwnerSection, LucideIcon> = {
   suscripcion: CreditCard,
   ranchos: Warehouse,
   perfil: Settings,
+  soporte: Headphones,
 };
 const titles: Record<OwnerSection, [string, string]> = {
-  dashboard: ['Dashboard', 'Resumen general de tu operación ganadera'],
+  dashboard: ['Panel principal', 'Resumen general de tu operación ganadera'],
   ganado: ['Gestión de Ganado', 'Animales registrados en el rancho activo'],
   movimientos: ['Movimientos y Ubicación', 'Historial de traslados entre zonas y ranchos'],
   zonas: ['Zonas y corrales', 'Administra los espacios y capacidades del rancho'],
@@ -90,6 +94,7 @@ const titles: Record<OwnerSection, [string, string]> = {
   suscripcion: ['Mi Suscripción', 'Plan activo y límites contratados'],
   ranchos: ['Mis ranchos', 'Administra los ranchos permitidos por tu plan'],
   perfil: ['Configuración del perfil', 'Administra tus datos personales y preferencias'],
+  soporte: ['Centro de soporte', 'Abre consultas y conversa con nuestro equipo'],
 };
 const empty: OwnerData = {
   context: null,
@@ -125,6 +130,55 @@ const datetimeLocal = (v: unknown) => {
 };
 const money = (v: unknown, c = 'BOB') =>
   new Intl.NumberFormat('es-BO', { style: 'currency', currency: c }).format(num(v));
+const ranchCountries = [
+  { value: 'Bolivia', label: 'Bolivia' },
+  { value: 'Argentina', label: 'Argentina' },
+  { value: 'México', label: 'México' },
+  { value: 'Chile', label: 'Chile' },
+];
+function ranchLocationFields(country = 'Bolivia', department = '', city = ''): ActionField[] {
+  const departments = Object.entries(ranchLocations).flatMap(([countryName, subdivisions]) =>
+    Object.keys(subdivisions).map((name) => ({ value: name, label: name, when: countryName })),
+  );
+  if (
+    department &&
+    !departments.some((option) => option.value === department && option.when === country)
+  )
+    departments.push({ value: department, label: department, when: country });
+  const cities = Object.values(ranchLocations).flatMap((subdivisions) =>
+    Object.entries(subdivisions as Record<string, readonly string[]>).flatMap(
+      ([subdivision, locations]) =>
+        locations.map((name) => ({ value: name, label: name, when: subdivision })),
+    ),
+  );
+  if (city && !cities.some((option) => option.value === city && option.when === department))
+    cities.push({ value: city, label: city, when: department });
+  return [
+    {
+      name: 'country',
+      label: 'País',
+      required: true,
+      value: country,
+      options: ranchCountries.map(({ value, label }) => ({ value, label })),
+    },
+    {
+      name: 'department',
+      label: 'Departamento, estado o provincia',
+      required: true,
+      value: department || undefined,
+      dependsOn: 'country',
+      options: departments,
+    },
+    {
+      name: 'city',
+      label: 'Ciudad o municipio',
+      required: true,
+      value: city || undefined,
+      dependsOn: 'department',
+      options: cities,
+    },
+  ];
+}
 function Card({ children, className = '' }: { children: ReactNode; className?: string }) {
   return <section className={`${styles.card} ${className}`}>{children}</section>;
 }
@@ -394,12 +448,17 @@ function RoleAction({
                               setSelections((current) => {
                                 const next = { ...current, [field.name]: value };
                                 for (const dependent of fields.filter(
-                                  (candidate) => candidate.dependsOn === field.name,
+                                  (candidate) => candidate.dependsOn,
                                 )) {
                                   const options = (dependent.options ?? []).filter(
-                                    (option) => !option.when || option.when === value,
+                                    (option) =>
+                                      !option.when || option.when === next[dependent.dependsOn!],
                                   );
-                                  next[dependent.name] = options[0]?.value ?? '';
+                                  if (
+                                    dependent.dependsOn === field.name ||
+                                    !options.some((option) => option.value === next[dependent.name])
+                                  )
+                                    next[dependent.name] = options[0]?.value ?? '';
                                 }
                                 return next;
                               });
@@ -408,8 +467,8 @@ function RoleAction({
                             {!availableOptions.length && (
                               <option value="">No hay opciones disponibles</option>
                             )}
-                            {availableOptions.map((option) => (
-                              <option value={option.value} key={option.value}>
+                            {availableOptions.map((option, optionIndex) => (
+                              <option value={option.value} key={`${option.value}-${optionIndex}`}>
                                 {option.label}
                               </option>
                             ))}
@@ -494,6 +553,28 @@ const statusLabels: Record<string, string> = {
   AVAILABLE: 'Disponible',
   LOW_STOCK: 'Bajo stock',
   NEW: 'Nueva',
+  IN_REVIEW: 'En revisión',
+  WAITING_RESPONSE: 'Esperando respuesta',
+  RESOLVED: 'Resuelto',
+  CLOSED: 'Cerrado',
+  MALE: 'Macho',
+  FEMALE: 'Hembra',
+  FOOD: 'Alimento',
+  MEDICATION: 'Medicamento',
+  VACCINE: 'Vacuna',
+  TOOL: 'Herramienta',
+  SUPPLY: 'Insumo',
+  OTHER: 'Otro',
+  INCOME: 'Ingreso',
+  EXPENSE: 'Gasto',
+  LOW: 'Baja',
+  MEDIUM: 'Media',
+  HIGH: 'Alta',
+  CRITICAL: 'Crítica',
+};
+const translatedText = (value: unknown) => {
+  const raw = text(value);
+  return statusLabels[raw.trim().toUpperCase()] ?? raw;
 };
 const statusTone: Record<string, string> = {
   ACTIVE: 'statusSuccess',
@@ -2002,7 +2083,7 @@ function Inventario({ data, canWrite, onChanged, notify }: ModuleActionProps) {
             return [
               text(i.code),
               text(i.name),
-              text(i.category),
+              translatedText(i.category),
               `${text(i.quantity)} ${text(i.unit, '')}`,
               text(i.minimumStock),
               money(i.unitCost),
@@ -2190,8 +2271,8 @@ function Finanzas({ data, canWrite, onChanged, notify }: ModuleActionProps) {
           ]}
           rows={data.finances.map((f) => [
             date(f.transactionDate),
-            text(f.category),
-            text(f.type),
+            translatedText(f.category),
+            translatedText(f.type),
             text(f.description),
             money(f.amount, text(f.currency, 'BOB')),
             ...(canWrite && num(f.createdBy) === currentUserId
@@ -2285,9 +2366,72 @@ function printReport(title: string, ranch: string, sections: ReportSection[]) {
     .join('');
   popup.document
     .write(`<!doctype html><html lang="es"><head><meta charset="utf-8"><title>${safeHtml(title)}</title><style>
-    @page{size:A4 landscape;margin:12mm}*{box-sizing:border-box}body{font:12px Arial,sans-serif;color:#17352c;margin:0}header{border-bottom:3px solid #14683f;margin-bottom:22px;padding-bottom:14px}h1{margin:0 0 7px;font-size:25px}h2{margin:22px 0 3px;font-size:17px;color:#14683f}.meta,.count{color:#6a625b}.table{overflow:hidden;border:1px solid #ddd6cd;border-radius:8px}table{border-collapse:collapse;width:100%;table-layout:auto}th,td{padding:8px;border-bottom:1px solid #e5ded6;text-align:left;vertical-align:top;overflow-wrap:anywhere}th{background:#f3f6f4;font-size:10px;text-transform:uppercase}section{break-inside:avoid;margin-bottom:20px}@media print{button{display:none}}
+    @page{size:A4 landscape;margin:12mm}*{box-sizing:border-box}body{max-width:1500px;margin:0 auto;padding:24px clamp(18px,4vw,64px);font:12px Arial,sans-serif;color:#17352c;background:#f7f9f8}header,section{background:#fff}header{padding:22px 24px 16px;border:1px solid #d7e1dc;border-bottom:3px solid #14683f;border-radius:12px 12px 0 0;margin-bottom:24px}h1{margin:0 0 7px;font-size:25px}h2{margin:0;padding:20px 20px 3px;font-size:17px;color:#14683f}.meta,.count{color:#6a625b}.count{padding:0 20px}.table{margin:0 20px 20px;overflow:auto;border:1px solid #ddd6cd;border-radius:8px}table{border-collapse:collapse;width:100%;table-layout:auto}th,td{padding:9px 12px;border-bottom:1px solid #e5ded6;text-align:left;vertical-align:top;overflow-wrap:anywhere}th{background:#f3f6f4;font-size:10px;text-transform:uppercase}section{max-width:1320px;margin:0 auto 24px;padding-bottom:1px;border:1px solid #d7e1dc;border-radius:12px;break-inside:avoid}@media(max-width:700px){body{padding:12px}.table{margin:0 10px 12px}h2,.count{padding-left:10px;padding-right:10px}}@media print{body{max-width:none;padding:0;background:#fff}header,section{border-left:0;border-right:0}.table{overflow:visible}}
   </style></head><body><header><h1>${safeHtml(title)}</h1><div class="meta">${safeHtml(ranch)} · Generado ${safeHtml(new Date().toLocaleString('es-BO'))}</div></header>${content}<script>window.onload=()=>setTimeout(()=>window.print(),150)</script></body></html>`);
   popup.document.close();
+}
+async function downloadReport(title: string, ranch: string, sections: ReportSection[]) {
+  const [{ jsPDF }, { default: autoTable }] = await Promise.all([
+    import('jspdf'),
+    import('jspdf-autotable'),
+  ]);
+  const document = new jsPDF({ orientation: 'landscape', unit: 'mm', format: 'a4' });
+  const pageWidth = document.internal.pageSize.getWidth();
+  let cursor = 18;
+  document.setTextColor(20, 104, 63);
+  document.setFontSize(20);
+  document.text(title, pageWidth / 2, cursor, { align: 'center' });
+  cursor += 8;
+  document.setTextColor(92, 105, 98);
+  document.setFontSize(9);
+  document.text(
+    `${ranch} · Generado ${new Date().toLocaleString('es-BO')}`,
+    pageWidth / 2,
+    cursor,
+    {
+      align: 'center',
+    },
+  );
+  cursor += 9;
+  for (const section of sections) {
+    if (cursor > 175) {
+      document.addPage();
+      cursor = 16;
+    }
+    document.setTextColor(20, 104, 63);
+    document.setFontSize(13);
+    document.text(section.title, 14, cursor);
+    document.setTextColor(92, 105, 98);
+    document.setFontSize(8);
+    document.text(`${section.rows.length} registro(s)`, pageWidth - 14, cursor, { align: 'right' });
+    autoTable(document, {
+      startY: cursor + 3,
+      head: [section.headers],
+      body: section.rows.length ? section.rows : [['Sin registros disponibles']],
+      margin: { left: 14, right: 14 },
+      theme: 'grid',
+      styles: { fontSize: 7.5, cellPadding: 2.2, textColor: [23, 53, 44] },
+      headStyles: { fillColor: [20, 104, 63], textColor: [255, 255, 255], fontStyle: 'bold' },
+      alternateRowStyles: { fillColor: [245, 248, 246] },
+    });
+    cursor =
+      ((document as unknown as { lastAutoTable?: { finalY: number } }).lastAutoTable?.finalY ??
+        cursor + 15) + 12;
+  }
+  const pages = document.getNumberOfPages();
+  for (let page = 1; page <= pages; page += 1) {
+    document.setPage(page);
+    document.setFontSize(8);
+    document.setTextColor(110, 120, 115);
+    document.text(`Página ${page} de ${pages}`, pageWidth / 2, 202, { align: 'center' });
+  }
+  const filename = title
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-|-$/g, '');
+  document.save(`${filename || 'reporte'}.pdf`);
 }
 function Reportes({ data }: { data: OwnerData }) {
   const sections: ReportSection[] = [
@@ -2297,11 +2441,11 @@ function Reportes({ data }: { data: OwnerData }) {
       rows: data.animals.map((a) => [
         text(a.code),
         text(a.earTag),
-        text(a.sex),
+        translatedText(a.sex),
         text(a.breed),
         `${text(a.weight)} kg`,
         text(a.zone),
-        text(a.healthStatus),
+        translatedText(a.healthStatus),
       ]),
     },
     {
@@ -2355,7 +2499,7 @@ function Reportes({ data }: { data: OwnerData }) {
         text(t.name),
         date(t.startDate),
         date(t.expectedEndDate),
-        text(t.status),
+        translatedText(t.status),
       ]),
     },
     {
@@ -2366,7 +2510,7 @@ function Reportes({ data }: { data: OwnerData }) {
         text(p.objective),
         date(p.startDate),
         date(p.endDate),
-        text(p.status),
+        translatedText(p.status),
       ]),
     },
     {
@@ -2375,7 +2519,7 @@ function Reportes({ data }: { data: OwnerData }) {
       rows: data.inventory.map((i) => [
         text(i.code),
         text(i.name),
-        text(i.category),
+        translatedText(i.category),
         `${text(i.quantity)} ${text(i.unit, '')}`,
         text(i.minimumStock),
         money(i.unitCost),
@@ -2386,8 +2530,8 @@ function Reportes({ data }: { data: OwnerData }) {
       headers: ['Fecha', 'Tipo', 'Categoría', 'Monto', 'Descripción'],
       rows: data.finances.map((f) => [
         date(f.transactionDate),
-        text(f.type),
-        text(f.category),
+        translatedText(f.type),
+        translatedText(f.category),
         money(f.amount, text(f.currency, 'BOB')),
         text(f.description),
       ]),
@@ -2403,13 +2547,19 @@ function Reportes({ data }: { data: OwnerData }) {
     <>
       <div className={styles.reportHeader}>
         <p>Genera un informe por módulo o reúne toda la información del rancho.</p>
-        <button
-          className={styles.primary}
-          onClick={() => printReport('Reporte general del rancho', ranch, sections)}
-        >
-          <FileDown size={18} />
-          Reporte general PDF
-        </button>
+        <div className={styles.reportActions}>
+          <button onClick={() => printReport('Reporte general del rancho', ranch, sections)}>
+            <FileDown size={18} />
+            Vista previa
+          </button>
+          <button
+            className={styles.primary}
+            onClick={() => void downloadReport('Reporte general del rancho', ranch, sections)}
+          >
+            <Download size={18} />
+            Descargar PDF
+          </button>
+        </div>
       </div>
       <div className={styles.reportGrid}>
         {sections.map((section) => (
@@ -2417,10 +2567,18 @@ function Reportes({ data }: { data: OwnerData }) {
             <ClipboardList />
             <h2>{section.title}</h2>
             <p>{section.rows.length} registro(s) disponibles</p>
-            <button onClick={() => printReport(`Reporte de ${section.title}`, ranch, [section])}>
-              <FileDown size={17} />
-              Generar PDF
-            </button>
+            <div className={styles.reportActions}>
+              <button onClick={() => printReport(`Reporte de ${section.title}`, ranch, [section])}>
+                <FileDown size={17} />
+                Vista previa
+              </button>
+              <button
+                onClick={() => void downloadReport(`Reporte de ${section.title}`, ranch, [section])}
+              >
+                <Download size={17} />
+                Descargar PDF
+              </button>
+            </div>
           </Card>
         ))}
       </div>
@@ -2879,17 +3037,7 @@ function Ranchos({ data, onChanged, notify }: Omit<ModuleActionProps, 'canWrite'
           disabled={atLimit}
           fields={[
             { name: 'name', label: 'Nombre del rancho', required: true },
-            {
-              name: 'country',
-              label: 'País',
-              required: true,
-              options: ['Bolivia', 'Argentina', 'México', 'Chile'].map((value) => ({
-                value,
-                label: value,
-              })),
-            },
-            { name: 'department', label: 'Departamento' },
-            { name: 'city', label: 'Ciudad o municipio' },
+            ...ranchLocationFields(),
             {
               name: 'surface',
               label: 'Superficie (hectáreas)',
@@ -2937,18 +3085,11 @@ function Ranchos({ data, onChanged, notify }: Omit<ModuleActionProps, 'canWrite'
                   required: true,
                   value: text(ranch.ranchName),
                 },
-                {
-                  name: 'country',
-                  label: 'País',
-                  required: true,
-                  value: text(ranch.country),
-                  options: ['Bolivia', 'Argentina', 'México', 'Chile'].map((value) => ({
-                    value,
-                    label: value,
-                  })),
-                },
-                { name: 'department', label: 'Departamento', value: text(ranch.department, '') },
-                { name: 'city', label: 'Ciudad', value: text(ranch.city, '') },
+                ...ranchLocationFields(
+                  text(ranch.country, 'Bolivia'),
+                  text(ranch.department, ''),
+                  text(ranch.city, ''),
+                ),
                 {
                   name: 'surface',
                   label: 'Superficie (hectáreas)',
@@ -3000,7 +3141,7 @@ function Suscripcion({ data, plans }: { data: OwnerData; plans: Array<Record<str
       {s ? (
         <Metrics>
           <Metric label="PLAN ACTUAL" value={text(s.plan)} Icon={CreditCard} />
-          <Metric label="ESTADO" value={text(s.status)} Icon={CheckCircle2} />
+          <Metric label="ESTADO" value={translatedText(s.status)} Icon={CheckCircle2} />
           <Metric label="FECHA FINAL" value={date(s.endDate)} Icon={CalendarDays} />
         </Metrics>
       ) : (
@@ -3039,8 +3180,9 @@ function Suscripcion({ data, plans }: { data: OwnerData; plans: Array<Record<str
             typeof p.limits === 'string' ? JSON.parse(p.limits) : (p.limits ?? {})
           ) as Record<string, number>;
           const isCurrent = text(s?.planCode) === text(p.code).toUpperCase();
+          const planClass = styles[`plan${text(p.code).toUpperCase()}`] ?? '';
           return (
-            <Card key={text(p.id)}>
+            <Card key={text(p.id)} className={`${styles.subscriptionPlan} ${planClass}`}>
               <CreditCard />
               <h2>{text(p.name)}</h2>
               <strong className={styles.metricValue}>
@@ -3084,6 +3226,7 @@ function Suscripcion({ data, plans }: { data: OwnerData; plans: Array<Record<str
 }
 const roleLabels: Record<AuthUser['role'], string> = {
   PLATFORM_ADMIN: 'Administrador de plataforma',
+  SUPPORT: 'Soporte',
   RANCH_OWNER: 'Propietario',
   CO_OWNER: 'Co-Propietario',
   VETERINARIAN: 'Veterinario',
@@ -3092,9 +3235,10 @@ const roleLabels: Record<AuthUser['role'], string> = {
 };
 const sectionsByRole: Record<AuthUser['role'], OwnerSection[]> = {
   PLATFORM_ADMIN: ownerNavigation.map((item) => item.id),
+  SUPPORT: [],
   RANCH_OWNER: ownerNavigation.map((item) => item.id),
   CO_OWNER: ownerNavigation.filter((item) => item.id !== 'ranchos').map((item) => item.id),
-  VETERINARIAN: ['dashboard', 'pesajes', 'veterinaria', 'notificaciones', 'perfil'],
+  VETERINARIAN: ['dashboard', 'pesajes', 'veterinaria', 'notificaciones', 'soporte', 'perfil'],
   FIELD_COLLABORATOR: [
     'dashboard',
     'ganado',
@@ -3102,9 +3246,10 @@ const sectionsByRole: Record<AuthUser['role'], OwnerSection[]> = {
     'inventario',
     'campo',
     'notificaciones',
+    'soporte',
     'perfil',
   ],
-  PARTNER: ['dashboard', 'finanzas', 'reportes', 'notificaciones', 'perfil'],
+  PARTNER: ['dashboard', 'finanzas', 'reportes', 'notificaciones', 'soporte', 'perfil'],
 };
 export function OwnerDashboardPage() {
   const { section = 'dashboard' } = useParams(),
@@ -3245,6 +3390,9 @@ export function OwnerDashboardPage() {
     suscripcion: <Suscripcion data={data} plans={plans} />,
     ranchos: <Ranchos data={data} onChanged={load} notify={setToast} />,
     perfil: <ProfileSettings user={user} notify={setToast} onUpdated={setUser} />,
+    soporte: (
+      <SupportCenter ranchId={num(data.context?.ranchId) || selectedRanch} notify={setToast} />
+    ),
   };
   const ranch = text(data.context?.ranchName, 'Mi Rancho');
   const usesOwnerSelector = ['CO_OWNER', 'VETERINARIAN', 'FIELD_COLLABORATOR', 'PARTNER'].includes(
