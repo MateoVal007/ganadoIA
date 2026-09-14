@@ -60,7 +60,8 @@ export const identityCodeSchema = z.object({ code });
 export const onboardingSchema = z.object({
   organizationName: z.string().trim().min(2).max(150),
   ranchName: z.string().trim().min(2).max(150),
-  country: z.enum(['Bolivia', 'Argentina', 'México']),
+  country: z.enum(['Bolivia', 'Argentina', 'México', 'Chile']),
+  department: z.string().trim().min(2).max(100),
   city: z.string().trim().min(2).max(100),
   surface: z.string().trim().max(40).optional().default(''),
   productionType: z.string().trim().min(2).max(100),
@@ -68,17 +69,33 @@ export const onboardingSchema = z.object({
   zones: z
     .array(
       z.object({
-        zoneName: z.string().trim().min(1).max(150),
-        corralName: z.string().trim().min(1).max(150),
+        id: z.string().uuid(),
+        name: z.string().trim().min(1).max(150),
+        zoneType: z.enum([
+          'WATER',
+          'FEEDING',
+          'CORRAL',
+          'GRAZING',
+          'VETERINARY',
+          'ISOLATION',
+          'OTHER',
+        ]),
+        capacity: z.number().int().positive().max(100000).optional(),
+        description: z.string().trim().max(1000).optional(),
       }),
     )
     .max(100),
   animals: z
     .array(
       z.object({
-        tag: z.string().trim().min(1).max(100),
+        code: z.string().trim().min(1).max(100),
+        earTag: z.string().trim().min(1).max(100),
         breed: z.string().trim().min(1).max(120),
         sex: z.enum(['Hembra', 'Macho']),
+        birthDate: z.string().date().optional(),
+        initialWeight: z.number().positive().max(5000).optional(),
+        zoneEntryId: z.string().uuid().optional(),
+        estimatedValue: z.number().nonnegative().optional(),
       }),
     )
     .max(1000),

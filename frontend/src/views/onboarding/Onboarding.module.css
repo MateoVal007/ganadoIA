@@ -58,7 +58,8 @@
   font-weight: 700;
 }
 .field input,
-.field select {
+.field select,
+.field textarea {
   width: 100%;
   padding: 13px;
   border: 1px solid #d4d7d1;
@@ -66,8 +67,13 @@
   border-radius: 12px;
   background: #fbfdfc;
 }
+.field textarea {
+  min-height: 112px;
+  resize: vertical;
+}
 .field input:focus,
-.field select:focus {
+.field select:focus,
+.field textarea:focus {
   border-color: #25835b;
   outline: 0;
   box-shadow: 0 0 0 4px rgb(25 135 84 / 11%);
@@ -197,7 +203,8 @@
   color: #b7c7bf;
 }
 :global(:root[data-theme='dark']) .field input,
-:global(:root[data-theme='dark']) .field select {
+:global(:root[data-theme='dark']) .field select,
+:global(:root[data-theme='dark']) .field textarea {
   border-color: #49665a;
   background: #192a23;
   color: #edf7f1;
