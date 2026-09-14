@@ -862,6 +862,14 @@ th {
 .reportGrid .card {
   margin: 0;
 }
+.reportActions {
+  display: flex;
+  gap: 0.65rem;
+  flex-wrap: wrap;
+}
+.reportActions button {
+  flex: 1 1 135px;
+}
 .reportButtons {
   display: flex;
   gap: 7px;
@@ -1179,6 +1187,66 @@ tbody tr:hover {
 }
 .planGrid .card {
   margin: 0;
+}
+.subscriptionPlan {
+  position: relative;
+  overflow: hidden;
+  border-width: 1px;
+  color: #fff;
+}
+.subscriptionPlan::before {
+  position: absolute;
+  inset: -100px -80px auto auto;
+  width: 210px;
+  height: 210px;
+  border-radius: 50%;
+  background: rgb(255 255 255 / 9%);
+  content: '';
+  pointer-events: none;
+}
+.subscriptionPlan h2,
+.subscriptionPlan p,
+.subscriptionPlan small,
+.subscriptionPlan .metricValue,
+.subscriptionPlan .planFeatures {
+  position: relative;
+  color: inherit !important;
+}
+.planBASIC {
+  border-color: #285743;
+  background: linear-gradient(145deg, #194b37 0%, #102d23 58%, #0b2119 100%);
+}
+.planSTANDARD {
+  border-color: #59d193;
+  background: linear-gradient(145deg, #1f9d62 0%, #117649 52%, #0b4f34 100%);
+}
+.planPREMIUM {
+  border-color: #efd778;
+  background: linear-gradient(
+    135deg,
+    #5b410d 0%,
+    #a87918 18%,
+    #efd778 42%,
+    #b98520 62%,
+    #6b4b0e 100%
+  );
+  color: #211805;
+}
+.planPLATINUM {
+  border-color: #dfe6ea;
+  background: linear-gradient(
+    135deg,
+    #303a42 0%,
+    #7f8c96 20%,
+    #e3e8eb 44%,
+    #a9b3ba 63%,
+    #525e67 100%
+  );
+  color: #111b20;
+}
+.subscriptionPlan .currentPlan {
+  background: rgb(255 255 255 / 72%) !important;
+  color: #435048 !important;
 }
 .planGrid button {
   width: 100%;

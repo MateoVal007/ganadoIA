@@ -1,10 +1,11 @@
 import type { ResultSetHeader, RowDataPacket } from 'mysql2';
 import { databasePool } from '../config/database.js';
 import { AppError } from '../middleware/error-handler.js';
+import bcrypt from 'bcrypt';
 
 async function requireAdmin(userId: number) {
   const [rows] = await databasePool.query<RowDataPacket[]>(
-    'SELECT id FROM platform_admins WHERE user_id=? AND is_active=1 LIMIT 1',
+    "SELECT id FROM platform_admins WHERE user_id=? AND admin_type<>'SUPPORT' AND is_active=1 LIMIT 1",
     [userId],
   );
   if (!rows[0]) throw new AppError(403, 'No tienes acceso al panel administrativo.');
@@ -13,7 +14,7 @@ async function requireAdmin(userId: number) {
 export const platformAdminRepository = {
   async data(userId: number) {
     await requireAdmin(userId);
-    const [clients, plans, subscriptions, payments, tickets] = await Promise.all([
+    const [clients, plans, subscriptions, payments, tickets, supportAgents] = await Promise.all([
       databasePool.query<RowDataPacket[]>(
         `SELECT o.id organizationId,o.name organization,o.country,o.city,o.status organizationStatus,
          o.created_at registeredAt,u.id ownerId,CONCAT(u.first_name,' ',u.last_name) owner,u.email,
@@ -53,6 +54,13 @@ export const platformAdminRepository = {
          FROM support_tickets st JOIN organizations o ON o.id=st.organization_id JOIN users u ON u.id=st.created_by
          ORDER BY st.created_at DESC`,
       ),
+      databasePool.query<RowDataPacket[]>(
+        `SELECT pa.id,u.id userId,CONCAT(u.first_name,' ',u.last_name) name,u.email,u.status,pa.is_active active,
+         COUNT(DISTINCT CASE WHEN st.status NOT IN ('RESOLVED','CLOSED') THEN st.id END) activeCases
+         FROM platform_admins pa JOIN users u ON u.id=pa.user_id
+         LEFT JOIN support_tickets st ON st.assigned_platform_admin_id=pa.id
+         WHERE pa.admin_type='SUPPORT' GROUP BY pa.id,u.id ORDER BY pa.created_at DESC`,
+      ),
     ]);
     return {
       clients: clients[0],
@@ -60,7 +68,36 @@ export const platformAdminRepository = {
       subscriptions: subscriptions[0],
       payments: payments[0],
       tickets: tickets[0],
+      supportAgents: supportAgents[0],
     };
+  },
+
+  async createSupportAgent(
+    userId: number,
+    input: { firstName: string; lastName: string; email: string; password: string },
+  ) {
+    await requireAdmin(userId);
+    const connection = await databasePool.getConnection();
+    try {
+      await connection.beginTransaction();
+      const passwordHash = await bcrypt.hash(input.password, 12);
+      const [user] = await connection.execute<ResultSetHeader>(
+        `INSERT INTO users (first_name,last_name,email,password_hash,email_verified_at,must_change_password,onboarding_completed,status)
+         VALUES (?,?,?,?,NOW(),1,1,'ACTIVE')`,
+        [input.firstName, input.lastName, input.email.toLowerCase(), passwordHash],
+      );
+      await connection.execute(
+        "INSERT INTO platform_admins (user_id,admin_type,is_active) VALUES (?,'SUPPORT',1)",
+        [user.insertId],
+      );
+      await connection.commit();
+      return { message: 'Cuenta de soporte creada. Deberá cambiar su contraseña al ingresar.' };
+    } catch (error) {
+      await connection.rollback();
+      throw error;
+    } finally {
+      connection.release();
+    }
   },
 
   async savePlan(

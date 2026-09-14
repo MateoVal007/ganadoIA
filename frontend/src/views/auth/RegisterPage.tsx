@@ -1,4 +1,5 @@
 import { useState, type FormEvent } from 'react';
+import { ChevronDown } from 'lucide-react';
 import { Link, Navigate, useNavigate } from 'react-router-dom';
 import { countries, type CountryCode } from '../../models/commerce.model';
 import type { RegisterUserInput } from '../../models/auth.model';
@@ -8,6 +9,7 @@ import { AuthShell } from './AuthShell';
 export function RegisterPage() {
   const navigate = useNavigate();
   const [countryCode, setCountryCode] = useState<CountryCode>('BO');
+  const [countryOpen, setCountryOpen] = useState(false);
   const selectedPlan = sessionStorage.getItem('selectedPlan');
   if (!selectedPlan) return <Navigate to="/planes" replace />;
   const country = countries.find((item) => item.code === countryCode)!;
@@ -47,24 +49,47 @@ export function RegisterPage() {
           Correo
           <input name="email" type="email" required />
         </label>
-        <label className={styles.field}>
-          País
-          <select
-            value={countryCode}
-            onChange={(event) => setCountryCode(event.target.value as CountryCode)}
-          >
-            {countries.map((item) => (
-              <option key={item.code} value={item.code}>
-                {item.flag} {item.name}
-              </option>
-            ))}
-          </select>
-        </label>
+        <div className={styles.field}>
+          <span>País</span>
+          <div className={styles.countrySelect}>
+            <button
+              type="button"
+              className={styles.countryTrigger}
+              aria-haspopup="listbox"
+              aria-expanded={countryOpen}
+              onClick={() => setCountryOpen((open) => !open)}
+            >
+              <span className={styles.flag} data-country={country.code} aria-hidden="true" />
+              <span>{country.name}</span>
+              <ChevronDown className={styles.chevron} size={19} aria-hidden="true" />
+            </button>
+            {countryOpen && (
+              <div className={styles.countryOptions} role="listbox" aria-label="País">
+                {countries.map((item) => (
+                  <button
+                    type="button"
+                    role="option"
+                    aria-selected={item.code === countryCode}
+                    key={item.code}
+                    onClick={() => {
+                      setCountryCode(item.code);
+                      setCountryOpen(false);
+                    }}
+                  >
+                    <span className={styles.flag} data-country={item.code} aria-hidden="true" />
+                    <span>{item.name}</span>
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+        </div>
         <label className={styles.field}>
           Número de teléfono
           <div className={styles.phoneInput}>
             <span>
-              {country.flag} {country.dialCode}
+              <span className={styles.flag} data-country={country.code} aria-hidden="true" />
+              {country.dialCode}
             </span>
             <input
               name="phone"

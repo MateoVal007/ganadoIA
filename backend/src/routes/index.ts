@@ -3,6 +3,7 @@ import { authRouter } from './auth.routes.js';
 import { healthRouter } from '../modules/health/health.routes.js';
 import { ownerDashboardRouter } from './owner-dashboard.routes.js';
 import { platformAdminRouter } from './platform-admin.routes.js';
+import { supportRouter } from './support.routes.js';
 
 export const apiRouter = Router();
 
@@ -10,3 +11,4 @@ apiRouter.use('/health', healthRouter);
 apiRouter.use('/auth', authRouter);
 apiRouter.use('/owner', ownerDashboardRouter);
 apiRouter.use('/admin', platformAdminRouter);
+apiRouter.use('/support', supportRouter);

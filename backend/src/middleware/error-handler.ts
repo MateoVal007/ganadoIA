@@ -11,7 +11,7 @@ export class AppError extends Error {
 }
 
 export const notFoundHandler: RequestHandler = (_request, response) => {
-  response.status(404).json({ message: 'Resource not found' });
+  response.status(404).json({ message: 'Recurso no encontrado.' });
 };
 
 export const errorHandler: ErrorRequestHandler = (error, _request, response, _next) => {
@@ -40,5 +40,5 @@ export const errorHandler: ErrorRequestHandler = (error, _request, response, _ne
   }
 
   console.error(error);
-  response.status(500).json({ message: 'Internal server error' });
+  response.status(500).json({ message: 'Error interno del servidor.' });
 };

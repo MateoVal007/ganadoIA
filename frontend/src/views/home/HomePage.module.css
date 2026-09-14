@@ -3,9 +3,7 @@
   min-height: 100vh;
   padding: 24px;
   place-items: center;
-  background:
-    radial-gradient(circle at 20% 10%, rgb(34 139 87 / 12%), transparent 24rem),
-    #f4f8f5;
+  background: radial-gradient(circle at 20% 10%, rgb(34 139 87 / 12%), transparent 24rem), #f4f8f5;
 }
 .card {
   width: min(100%, 560px);
@@ -30,4 +28,18 @@
   font-weight: 700;
   letter-spacing: 0.12em;
   text-transform: uppercase;
+}
+:global(:root[data-theme='dark']) .page {
+  background: radial-gradient(circle at 20% 10%, rgb(34 139 87 / 12%), transparent 24rem), #0d1713;
+}
+:global(:root[data-theme='dark']) .card {
+  border-color: #30473d;
+  background: #14231d;
+  color: #edf7f1;
+}
+:global(:root[data-theme='dark']) .card p {
+  color: #b7c7bf;
+}
+:global(:root[data-theme='dark']) .eyebrow {
+  color: #78d5a4;
 }

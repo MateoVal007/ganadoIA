@@ -33,7 +33,7 @@ import styles from './PlatformAdmin.module.css';
 type Section =
   'dashboard' | 'clientes' | 'planes' | 'suscripciones' | 'pagos' | 'soporte' | 'perfil';
 const navigation: Array<{ id: Section; label: string; Icon: typeof LayoutDashboard }> = [
-  { id: 'dashboard', label: 'Dashboard', Icon: LayoutDashboard },
+  { id: 'dashboard', label: 'Panel principal', Icon: LayoutDashboard },
   { id: 'clientes', label: 'Clientes', Icon: Users },
   { id: 'planes', label: 'Planes', Icon: FileText },
   { id: 'suscripciones', label: 'Suscripciones', Icon: CreditCard },
@@ -47,6 +47,7 @@ const empty: PlatformAdminData = {
   subscriptions: [],
   payments: [],
   tickets: [],
+  supportAgents: [],
 };
 const text = (value: unknown, fallback = '—') =>
   value === null || value === undefined || value === '' ? fallback : String(value);
@@ -93,8 +94,42 @@ function Table({ headers, rows }: { headers: string[]; rows: ReactNode[][] }) {
   );
 }
 function Status({ children }: { children: ReactNode }) {
-  return <span className={styles.badge}>{children}</span>;
+  const raw = text(children);
+  const labels: Record<string, string> = {
+    ACTIVE: 'Activo',
+    INACTIVE: 'Inactivo',
+    SUSPENDED: 'Suspendido',
+    TRIAL: 'Prueba',
+    PENDING: 'Pendiente',
+    PAYMENT_PENDING: 'Pago pendiente',
+    APPROVED: 'Aprobado',
+    REJECTED: 'Rechazado',
+    FAILED: 'Fallido',
+    EXPIRED: 'Vencido',
+    CANCELLED: 'Cancelado',
+    ARCHIVED: 'Archivado',
+    NEW: 'Nuevo',
+    IN_REVIEW: 'En revisión',
+    WAITING_RESPONSE: 'Esperando respuesta',
+    RESOLVED: 'Resuelto',
+    CLOSED: 'Cerrado',
+  };
+  return <span className={styles.badge}>{labels[raw.trim().toUpperCase()] ?? raw}</span>;
 }
+const translatedAdminText = (value: unknown) => {
+  const raw = text(value);
+  const labels: Record<string, string> = {
+    LOW: 'Baja',
+    MEDIUM: 'Media',
+    HIGH: 'Alta',
+    CRITICAL: 'Crítica',
+    MONTHLY: 'Mensual',
+    ANNUAL: 'Anual',
+    CARD: 'Tarjeta',
+    TRANSFER: 'Transferencia',
+  };
+  return labels[raw.trim().toUpperCase()] ?? raw;
+};
 const parseLimits = (plan: Record<string, unknown>) =>
   (typeof plan.limits === 'string' ? JSON.parse(plan.limits) : (plan.limits ?? {})) as Record<
     string,
@@ -528,7 +563,7 @@ function Records({ section, data }: { section: Section; data: PlatformAdminData 
               text(p.owner),
               text(p.plan),
               formatDate(p.paymentDate),
-              text(p.provider),
+              translatedAdminText(p.provider),
               money(p.amount, text(p.currency)),
               <Status>{text(p.status)}</Status>,
             ])}
@@ -545,12 +580,105 @@ function Records({ section, data }: { section: Section; data: PlatformAdminData 
           text(t.owner),
           text(t.organization),
           text(t.subject),
-          text(t.priority),
+          translatedAdminText(t.priority),
           <Status>{text(t.status)}</Status>,
           formatDate(t.createdAt),
         ])}
       />
     </Card>
+  );
+}
+function SupportAgents({
+  data,
+  reload,
+  notify,
+}: {
+  data: PlatformAdminData;
+  reload: () => void;
+  notify: (message: string, kind?: 'success' | 'error') => void;
+}) {
+  const [open, setOpen] = useState(false),
+    [saving, setSaving] = useState(false);
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const form = event.currentTarget,
+      d = new FormData(form);
+    setSaving(true);
+    try {
+      const r = await platformAdminApi.createSupportAgent({
+        firstName: text(d.get('firstName'), ''),
+        lastName: text(d.get('lastName'), ''),
+        email: text(d.get('email'), ''),
+        password: text(d.get('password'), ''),
+      });
+      notify(r.message);
+      setOpen(false);
+      form.reset();
+      reload();
+    } catch (e) {
+      notify(getFormError(e), 'error');
+    } finally {
+      setSaving(false);
+    }
+  }
+  return (
+    <>
+      <div className={styles.actions}>
+        <button className={styles.primary} onClick={() => setOpen(true)}>
+          <Plus />
+          Crear cuenta de soporte
+        </button>
+      </div>
+      <Card className={styles.tableCard}>
+        <Table
+          headers={['AGENTE', 'CORREO', 'ESTADO', 'CASOS ACTIVOS']}
+          rows={data.supportAgents.map((a) => [
+            text(a.name),
+            text(a.email),
+            <Status>{a.active ? 'Activo' : 'Inactivo'}</Status>,
+            text(a.activeCases),
+          ])}
+        />
+      </Card>
+      {open && (
+        <div className={styles.modalBackdrop}>
+          <div className={styles.modal}>
+            <header>
+              <h2>Nueva cuenta de soporte</h2>
+              <button onClick={() => setOpen(false)} aria-label="Cerrar">
+                <X />
+              </button>
+            </header>
+            <form className={styles.formGrid} onSubmit={submit}>
+              <label>
+                Nombre
+                <input name="firstName" minLength={2} required />
+              </label>
+              <label>
+                Apellido
+                <input name="lastName" minLength={2} required />
+              </label>
+              <label className={styles.fullField}>
+                Correo
+                <input name="email" type="email" required />
+              </label>
+              <label className={styles.fullField}>
+                Contraseña temporal
+                <input name="password" type="password" minLength={8} required />
+              </label>
+              <footer>
+                <button type="button" onClick={() => setOpen(false)}>
+                  Cancelar
+                </button>
+                <button className={styles.primary} disabled={saving}>
+                  {saving ? 'Creando…' : 'Crear agente'}
+                </button>
+              </footer>
+            </form>
+          </div>
+        </div>
+      )}
+    </>
   );
 }
 export function PlatformAdminPage() {
@@ -573,7 +701,7 @@ export function PlatformAdminPage() {
   if (!user || !persistentSession.token()) return <Navigate to="/login" replace />;
   if (user.role !== 'PLATFORM_ADMIN') return <Navigate to="/propietario/dashboard" replace />;
   const titles: Record<Section, [string, string]> = {
-    dashboard: ['Dashboard administrativo', 'Visión general de la plataforma GanadoIA'],
+    dashboard: ['Panel administrativo', 'Visión general de la plataforma GanadoIA'],
     clientes: ['Gestión de clientes', `${data.clients.length} propietarios registrados`],
     planes: ['Gestión de planes', 'Crea y administra los planes comerciales'],
     suscripciones: ['Suscripciones', 'Estado de las suscripciones de clientes'],
@@ -648,6 +776,12 @@ export function PlatformAdminPage() {
             />
           ) : active === 'perfil' ? (
             <ProfileSettings user={user} notify={setToast} onUpdated={setUser} />
+          ) : active === 'soporte' ? (
+            <SupportAgents
+              data={data}
+              reload={load}
+              notify={(message, kind = 'success') => setToast({ message, kind })}
+            />
           ) : (
             <Records section={active} data={data} />
           )}

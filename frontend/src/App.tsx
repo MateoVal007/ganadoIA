@@ -11,6 +11,7 @@ import { PlansPage } from './views/commerce/PlansPage';
 import { OnboardingPage } from './views/onboarding/OnboardingPage';
 import { OwnerDashboardPage } from './views/owner/OwnerDashboardPage';
 import { PlatformAdminPage } from './views/admin/PlatformAdminPage';
+import { SupportDashboardPage } from './views/support/SupportDashboardPage';
 import { persistentSession } from './models/session.model';
 import { homeForRole } from './models/auth.model';
 
@@ -37,6 +38,7 @@ function App() {
       <Route path="/security" element={<SecurityPage />} />
       <Route path="/propietario/:section?" element={<OwnerDashboardPage />} />
       <Route path="/admin/:section?" element={<PlatformAdminPage />} />
+      <Route path="/soporte/:section?" element={<SupportDashboardPage />} />
       <Route path="*" element={<Navigate to="/login" replace />} />
     </Routes>
   );

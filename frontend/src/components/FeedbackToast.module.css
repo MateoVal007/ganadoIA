@@ -59,6 +59,7 @@
 }
 .title {
   margin: 0 34px 7px;
+  color: #16382b !important;
   font-size: 1.16rem;
   font-weight: 850;
 }
@@ -149,4 +150,19 @@
   .iconRing {
     animation: none;
   }
+}
+:global(:root[data-theme='dark']) .toast {
+  border-color: #4a665a;
+  background: #f8fbf9;
+  color: #16382b;
+}
+:global(:root[data-theme='dark']) .message {
+  color: #566860 !important;
+}
+:global(:root[data-theme='dark']) .title {
+  color: #16382b !important;
+}
+:global(:root[data-theme='dark']) .close {
+  background: #e4ece8;
+  color: #29483b;
 }

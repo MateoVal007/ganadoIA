@@ -10,6 +10,7 @@ export interface AuthUser {
   onboardingCompleted: boolean;
   role:
     | 'PLATFORM_ADMIN'
+    | 'SUPPORT'
     | 'RANCH_OWNER'
     | 'CO_OWNER'
     | 'VETERINARIAN'
@@ -20,6 +21,7 @@ export interface AuthUser {
 
 export function homeForRole(user: AuthUser) {
   if (user.role === 'PLATFORM_ADMIN') return '/admin/dashboard';
+  if (user.role === 'SUPPORT') return '/soporte/casos';
   if (user.role !== 'RANCH_OWNER') return '/propietario/dashboard';
   return '/propietario/dashboard';
 }

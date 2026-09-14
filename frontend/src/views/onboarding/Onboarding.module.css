@@ -1,9 +1,7 @@
 .page {
   min-height: 100vh;
   padding: 36px 18px;
-  background:
-    radial-gradient(circle at 85% 0%, rgb(32 139 84 / 9%), transparent 28rem),
-    #f5f8f6;
+  background: radial-gradient(circle at 85% 0%, rgb(32 139 84 / 9%), transparent 28rem), #f5f8f6;
   color: #17352b;
 }
 .header {
@@ -173,6 +171,48 @@
 .count {
   color: #17643f;
   font-weight: 800;
+}
+:global(:root[data-theme='dark']) .page {
+  background: radial-gradient(circle at 85% 0%, rgb(32 139 84 / 12%), transparent 28rem), #0d1713;
+  color: #edf7f1;
+}
+:global(:root[data-theme='dark']) .progress,
+:global(:root[data-theme='dark']) .card {
+  border-color: #30473d;
+  background: #14231d;
+  color: #edf7f1;
+}
+:global(:root[data-theme='dark']) .bar {
+  background: #304139;
+}
+:global(:root[data-theme='dark']) .summary,
+:global(:root[data-theme='dark']) .entryForm,
+:global(:root[data-theme='dark']) .listItem {
+  border-color: #30473d;
+  background: #1a2b24;
+  color: #edf7f1;
+}
+:global(:root[data-theme='dark']) .listItem small,
+:global(:root[data-theme='dark']) .field input[readonly] {
+  color: #b7c7bf;
+}
+:global(:root[data-theme='dark']) .field input,
+:global(:root[data-theme='dark']) .field select {
+  border-color: #49665a;
+  background: #192a23;
+  color: #edf7f1;
+}
+:global(:root[data-theme='dark']) .secondary {
+  background: #264137;
+  color: #9ae4ba;
+}
+:global(:root[data-theme='dark']) .skip,
+:global(:root[data-theme='dark']) .count,
+:global(:root[data-theme='dark']) .brand {
+  color: #78d5a4;
+}
+:global(:root[data-theme='dark']) .actions {
+  border-color: #30473d;
 }
 @media (max-width: 620px) {
   .row {

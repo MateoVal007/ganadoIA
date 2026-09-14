@@ -73,13 +73,144 @@
   grid-template-columns: auto 1fr;
 }
 .phoneInput span {
-  display: grid;
+  display: flex;
   padding: 0 12px;
   border: 1px solid #cad7d0;
   border-right: 0;
   border-radius: 9px 0 0 9px;
   background: #edf5f1;
-  place-items: center;
+  align-items: center;
+  color: #17352b;
+  gap: 8px;
+}
+.countrySelect {
+  position: relative;
+}
+.countryTrigger {
+  display: flex;
+  width: 100%;
+  min-height: 50px;
+  padding: 12px 14px;
+  border: 1px solid #cad7d0;
+  border-radius: 12px;
+  background: #fbfdfc;
+  color: #17352b;
+  cursor: pointer;
+  align-items: center;
+  gap: 10px;
+  text-align: left;
+}
+.countryTrigger:focus-visible {
+  border-color: #23845f;
+  outline: 0;
+  box-shadow: 0 0 0 3px rgb(35 132 95 / 12%);
+}
+.chevron {
+  margin-left: auto;
+  flex: 0 0 auto;
+  transition: transform 160ms ease;
+}
+.countryTrigger[aria-expanded='true'] .chevron {
+  transform: rotate(180deg);
+}
+.countryOptions {
+  position: absolute;
+  z-index: 5;
+  top: calc(100% + 6px);
+  right: 0;
+  left: 0;
+  overflow: hidden;
+  padding: 6px;
+  border: 1px solid #cad7d0;
+  border-radius: 12px;
+  background: #fff;
+  box-shadow: 0 16px 38px rgb(7 45 30 / 16%);
+}
+.countryOptions button {
+  display: flex;
+  width: 100%;
+  padding: 10px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: #17352b;
+  cursor: pointer;
+  align-items: center;
+  gap: 10px;
+  text-align: left;
+}
+.countryOptions button:hover,
+.countryOptions button[aria-selected='true'] {
+  background: #e8f4ed;
+}
+.flag {
+  position: relative;
+  display: inline-block;
+  overflow: hidden;
+  width: 24px;
+  height: 16px;
+  flex: 0 0 24px;
+  padding: 0 !important;
+  border: 0 !important;
+  border-radius: 1px !important;
+  box-shadow: none;
+}
+.flag[data-country='BO'] {
+  background: linear-gradient(#d52b1e 0 33.33%, #f9e300 33.33% 66.66%, #007934 66.66%);
+}
+.flag[data-country='AR'] {
+  background: linear-gradient(#74acdf 0 33.33%, #fff 33.33% 66.66%, #74acdf 66.66%);
+}
+.flag[data-country='AR']::after {
+  position: absolute;
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: #f6b40e;
+  content: '';
+  inset: 5px auto auto 9px;
+}
+.flag[data-country='MX'] {
+  background: linear-gradient(90deg, #006847 0 33.33%, #fff 33.33% 66.66%, #ce1126 66.66%);
+}
+.flag[data-country='MX']::after {
+  position: absolute;
+  width: 4px;
+  height: 6px;
+  border-radius: 50%;
+  background: #8c6b2d;
+  content: '';
+  inset: 4px auto auto 9px;
+}
+.flag[data-country='CL'] {
+  background:
+    linear-gradient(90deg, #0039a6 0 33.33%, transparent 33.33%) 0 0 / 100% 50% no-repeat,
+    linear-gradient(#fff 0 50%, #d52b1e 50%);
+}
+.flag[data-country='CL']::after {
+  position: absolute;
+  color: #fff;
+  content: '★';
+  font-size: 7px;
+  inset: 0 auto auto 3px;
+}
+:global(:root[data-theme='dark']) .phoneInput > span {
+  border-color: #49665a;
+  background: #dce9e2;
+  color: #10281f !important;
+}
+:global(:root[data-theme='dark']) .countryTrigger,
+:global(:root[data-theme='dark']) .countryOptions {
+  border-color: #49665a;
+  background: #192a23;
+  color: #edf7f1;
+}
+:global(:root[data-theme='dark']) .countryOptions button {
+  color: #edf7f1;
+}
+:global(:root[data-theme='dark']) .countryOptions button:hover,
+:global(:root[data-theme='dark']) .countryOptions button[aria-selected='true'] {
+  background: #264137;
 }
 .phoneInput input {
   border-radius: 0 9px 9px 0;
@@ -180,7 +311,9 @@
   height: 420px;
   border: 1px solid rgb(255 255 255 / 20%);
   border-radius: 50%;
-  box-shadow: 0 0 0 70px rgb(255 255 255 / 5%), 0 0 0 140px rgb(255 255 255 / 3%);
+  box-shadow:
+    0 0 0 70px rgb(255 255 255 / 5%),
+    0 0 0 140px rgb(255 255 255 / 3%);
   content: '';
 }
 .heroContent {
@@ -217,4 +350,36 @@
   .row {
     grid-template-columns: 1fr;
   }
+}
+
+:global(:root[data-theme='dark']) .page,
+:global(:root[data-theme='dark']) .panel {
+  background: #102019;
+  color: #edf7f1;
+}
+:global(:root[data-theme='dark']) .panel h1 {
+  color: #f2faf5 !important;
+}
+:global(:root[data-theme='dark']) .subtitle,
+:global(:root[data-theme='dark']) .help {
+  color: #b7c7bf !important;
+}
+:global(:root[data-theme='dark']) .brand,
+:global(:root[data-theme='dark']) .link {
+  color: #78d5a4 !important;
+}
+:global(:root[data-theme='dark']) .passwordToggle {
+  color: #8edeb2;
+}
+:global(:root[data-theme='dark']) .passwordToggle:hover,
+:global(:root[data-theme='dark']) .passwordToggle:focus-visible {
+  background: #264137;
+}
+:global(:root[data-theme='dark']) .message {
+  background: #193c2c;
+  color: #9ae4ba;
+}
+:global(:root[data-theme='dark']) .error {
+  background: #3b1d1f;
+  color: #ffb8ba;
 }
