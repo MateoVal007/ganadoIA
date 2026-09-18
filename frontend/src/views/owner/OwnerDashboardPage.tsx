@@ -1,10 +1,11 @@
-import { useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import type React from 'react';
 import { Navigate, useNavigate, useParams } from 'react-router-dom';
 import {
   Activity,
   AlertTriangle,
   Bell,
+  Beef,
   Bot,
   Boxes,
   Building2,
@@ -18,39 +19,46 @@ import {
   FileUp,
   FileBarChart,
   HeartPulse,
+  Headphones,
   LayoutDashboard,
   LoaderCircle,
   LogOut,
   MapPin,
   Package,
-  PawPrint,
   Pencil,
   Plus,
   Scale,
   Search,
+  Settings,
   Send,
   Save,
   Stethoscope,
   Syringe,
+  Trash2,
   TrendingUp,
+  UserMinus,
   UserPlus,
   Users,
   Warehouse,
   Wheat,
   X,
-  XCircle,
   type LucideIcon,
 } from 'lucide-react';
 import { ownerDashboardApi, type OwnerData } from '../../controllers/owner-dashboard.controller';
 import { ownerNavigation, type OwnerSection } from '../../models/owner-dashboard.model';
 import { persistentSession } from '../../models/session.model';
 import type { AuthUser } from '../../models/auth.model';
+import { ranchLocations } from '../../models/ranch-locations.model';
 import { getFormError } from '../auth/form-error';
+import { FeedbackToast } from '../../components/FeedbackToast';
+import { ThemeToggle } from '../../components/ThemeToggle';
+import { ProfileSettings } from '../../components/ProfileSettings';
+import { SupportCenter } from '../../components/SupportCenter';
 import styles from './OwnerDashboard.module.css';
 
 const icons: Record<OwnerSection, LucideIcon> = {
   dashboard: LayoutDashboard,
-  ganado: PawPrint,
+  ganado: Beef,
   movimientos: Activity,
   zonas: MapPin,
   pesajes: Scale,
@@ -64,9 +72,12 @@ const icons: Record<OwnerSection, LucideIcon> = {
   colaboradores: Users,
   campo: ClipboardList,
   suscripcion: CreditCard,
+  ranchos: Warehouse,
+  perfil: Settings,
+  soporte: Headphones,
 };
 const titles: Record<OwnerSection, [string, string]> = {
-  dashboard: ['Dashboard', 'Resumen general de tu operación ganadera'],
+  dashboard: ['Panel principal', 'Resumen general de tu operación ganadera'],
   ganado: ['Gestión de Ganado', 'Animales registrados en el rancho activo'],
   movimientos: ['Movimientos y Ubicación', 'Historial de traslados entre zonas y ranchos'],
   zonas: ['Zonas y corrales', 'Administra los espacios y capacidades del rancho'],
@@ -81,6 +92,9 @@ const titles: Record<OwnerSection, [string, string]> = {
   colaboradores: ['Colaboradores y Socios', 'Usuarios vinculados a tu organización'],
   campo: ['Reportes de campo', 'Novedades enviadas desde el rancho'],
   suscripcion: ['Mi Suscripción', 'Plan activo y límites contratados'],
+  ranchos: ['Mis ranchos', 'Administra los ranchos permitidos por tu plan'],
+  perfil: ['Configuración del perfil', 'Administra tus datos personales y preferencias'],
+  soporte: ['Centro de soporte', 'Abre consultas y conversa con nuestro equipo'],
 };
 const empty: OwnerData = {
   context: null,
@@ -101,14 +115,70 @@ const empty: OwnerData = {
   financialCategories: [],
   fieldReports: [],
   feedingPlans: [],
+  pendingInvitations: [],
   subscription: null,
 };
 const text = (v: unknown, f = '—') => (v === null || v === undefined || v === '' ? f : String(v));
 const num = (v: unknown) => Number(v ?? 0);
 const date = (v: unknown) =>
   v ? new Intl.DateTimeFormat('es-BO', { dateStyle: 'medium' }).format(new Date(String(v))) : '—';
+const datetimeLocal = (v: unknown) => {
+  const parsed = new Date(String(v ?? ''));
+  return Number.isNaN(parsed.getTime())
+    ? ''
+    : new Date(parsed.getTime() - parsed.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
+};
 const money = (v: unknown, c = 'BOB') =>
   new Intl.NumberFormat('es-BO', { style: 'currency', currency: c }).format(num(v));
+const ranchCountries = [
+  { value: 'Bolivia', label: 'Bolivia' },
+  { value: 'Argentina', label: 'Argentina' },
+  { value: 'México', label: 'México' },
+  { value: 'Chile', label: 'Chile' },
+];
+function ranchLocationFields(country = 'Bolivia', department = '', city = ''): ActionField[] {
+  const departments = Object.entries(ranchLocations).flatMap(([countryName, subdivisions]) =>
+    Object.keys(subdivisions).map((name) => ({ value: name, label: name, when: countryName })),
+  );
+  if (
+    department &&
+    !departments.some((option) => option.value === department && option.when === country)
+  )
+    departments.push({ value: department, label: department, when: country });
+  const cities = Object.values(ranchLocations).flatMap((subdivisions) =>
+    Object.entries(subdivisions as Record<string, readonly string[]>).flatMap(
+      ([subdivision, locations]) =>
+        locations.map((name) => ({ value: name, label: name, when: subdivision })),
+    ),
+  );
+  if (city && !cities.some((option) => option.value === city && option.when === department))
+    cities.push({ value: city, label: city, when: department });
+  return [
+    {
+      name: 'country',
+      label: 'País',
+      required: true,
+      value: country,
+      options: ranchCountries.map(({ value, label }) => ({ value, label })),
+    },
+    {
+      name: 'department',
+      label: 'Departamento, estado o provincia',
+      required: true,
+      value: department || undefined,
+      dependsOn: 'country',
+      options: departments,
+    },
+    {
+      name: 'city',
+      label: 'Ciudad o municipio',
+      required: true,
+      value: city || undefined,
+      dependsOn: 'department',
+      options: cities,
+    },
+  ];
+}
 function Card({ children, className = '' }: { children: ReactNode; className?: string }) {
   return <section className={`${styles.card} ${className}`}>{children}</section>;
 }
@@ -154,7 +224,7 @@ type ActionField = {
   searchable?: boolean;
   multiple?: boolean;
   dependsOn?: string;
-  showWhen?: { field: string; value: string };
+  showWhen?: { field: string; value: string; mode?: 'equals' | 'includes' };
   step?: string;
   min?: string;
   max?: string;
@@ -179,6 +249,8 @@ function RoleAction({
   onChanged,
   method = 'post',
   inline = false,
+  disabled = false,
+  iconOnly = false,
 }: {
   title: string;
   path: string;
@@ -188,6 +260,8 @@ function RoleAction({
   onChanged: () => void;
   method?: 'post' | 'put';
   inline?: boolean;
+  disabled?: boolean;
+  iconOnly?: boolean;
 }) {
   const ActionIcon = title.startsWith('Editar')
     ? Pencil
@@ -198,25 +272,35 @@ function RoleAction({
         : title.toLowerCase().includes('tratamiento')
           ? HeartPulse
           : title.toLowerCase().includes('animal')
-            ? PawPrint
+            ? Beef
             : title.toLowerCase().includes('producto')
               ? Package
               : title.toLowerCase().includes('colaborador')
                 ? UserPlus
-                : Plus;
+                : title.toLowerCase().includes('rancho')
+                  ? Warehouse
+                  : Plus;
   const [open, setOpen] = useState(false),
     [saving, setSaving] = useState(false),
-    [selections, setSelections] = useState<Record<string, string>>(() => actionDefaults(fields));
+    [selections, setSelections] = useState<Record<string, string>>(() => actionDefaults(fields)),
+    [multiSelections, setMultiSelections] = useState<Record<string, string[]>>({});
   const openForm = () => {
     setSelections(actionDefaults(fields));
+    setMultiSelections({});
     setOpen(true);
+  };
+  const isVisible = (field: ActionField) => {
+    if (!field.showWhen) return true;
+    return field.showWhen.mode === 'includes'
+      ? (multiSelections[field.showWhen.field] ?? []).includes(field.showWhen.value)
+      : selections[field.showWhen.field] === field.showWhen.value;
   };
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const values = new FormData(event.currentTarget);
     const input: Record<string, unknown> = { ranchId };
     for (const field of fields) {
-      if (field.showWhen && selections[field.showWhen.field] !== field.showWhen.value) continue;
+      if (!isVisible(field)) continue;
       if (field.multiple) {
         const selected = values.getAll(field.name).map(String).filter(Boolean);
         if (field.required && !selected.length) {
@@ -239,6 +323,17 @@ function RoleAction({
       input.category = String(input.categoryCustom ?? '').trim();
       delete input.categoryCustom;
     }
+    if (path === 'inventory' && input.category === 'OTHER') {
+      input.customCategory = String(input.categoryCustom ?? '').trim();
+      delete input.categoryCustom;
+    }
+    if (Array.isArray(input.treatmentNames)) {
+      const custom = String(input.customTreatmentName ?? '').trim();
+      input.treatmentNames = input.treatmentNames.map((name) =>
+        name === '__OTHER_TREATMENT__' ? custom : name,
+      );
+      delete input.customTreatmentName;
+    }
     setSaving(true);
     try {
       const result = await ownerDashboardApi.createRoleRecord(path, input, method);
@@ -254,9 +349,15 @@ function RoleAction({
   return (
     <>
       <div className={inline ? styles.inlineAction : styles.actions}>
-        <button className={styles.primary} onClick={openForm}>
+        <button
+          className={`${styles.primary} ${iconOnly ? styles.iconOnly : ''}`}
+          onClick={openForm}
+          disabled={disabled}
+          aria-label={iconOnly ? title : undefined}
+          title={iconOnly ? title : undefined}
+        >
           <ActionIcon size={17} />
-          {title}
+          {!iconOnly && title}
         </button>
       </div>
       {open && (
@@ -276,8 +377,7 @@ function RoleAction({
             <form onSubmit={submit}>
               <div className={styles.formGrid}>
                 {fields.map((field) => {
-                  if (field.showWhen && selections[field.showWhen.field] !== field.showWhen.value)
-                    return null;
+                  if (!isVisible(field)) return null;
                   const availableOptions = field.dependsOn
                     ? (field.options ?? []).filter(
                         (option) =>
@@ -291,7 +391,23 @@ function RoleAction({
                         <div className={styles.checkboxList}>
                           {availableOptions.map((option) => (
                             <label key={option.value}>
-                              <input type="checkbox" name={field.name} value={option.value} />
+                              <input
+                                type="checkbox"
+                                name={field.name}
+                                value={option.value}
+                                checked={(multiSelections[field.name] ?? []).includes(option.value)}
+                                onChange={(event) =>
+                                  setMultiSelections((current) => {
+                                    const selected = current[field.name] ?? [];
+                                    return {
+                                      ...current,
+                                      [field.name]: event.target.checked
+                                        ? [...selected, option.value]
+                                        : selected.filter((value) => value !== option.value),
+                                    };
+                                  })
+                                }
+                              />
                               <span>{option.label}</span>
                             </label>
                           ))}
@@ -299,72 +415,77 @@ function RoleAction({
                       </fieldset>
                     );
                   return (
-                  <label key={field.name}>
-                    {field.label}
-                    {field.options ? (
-                      <>
-                        {field.searchable && (
-                          <div className={styles.search}>
-                            <Search size={17} />
-                            <input
-                              type="search"
-                              placeholder="Buscar por código o nombre"
-                              onChange={(event) => {
-                                const query = event.target.value.toLowerCase().trim();
-                                const match = availableOptions.find((option) =>
-                                  option.label.toLowerCase().includes(query),
-                                );
-                                if (match)
-                                  setSelections((current) => ({
-                                    ...current,
-                                    [field.name]: match.value,
-                                  }));
-                              }}
-                            />
-                          </div>
-                        )}
-                        <select
-                          name={field.name}
-                          required={field.required}
-                          value={selections[field.name] ?? ''}
-                          onChange={(event) => {
-                            const value = event.target.value;
-                            setSelections((current) => {
-                              const next = { ...current, [field.name]: value };
-                              for (const dependent of fields.filter(
-                                (candidate) => candidate.dependsOn === field.name,
-                              )) {
-                                const options = (dependent.options ?? []).filter(
-                                  (option) => !option.when || option.when === value,
-                                );
-                                next[dependent.name] = options[0]?.value ?? '';
-                              }
-                              return next;
-                            });
-                          }}
-                        >
-                          {!availableOptions.length && (
-                            <option value="">No hay opciones disponibles</option>
+                    <label key={field.name}>
+                      {field.label}
+                      {field.options ? (
+                        <>
+                          {field.searchable && (
+                            <div className={styles.search}>
+                              <Search size={17} />
+                              <input
+                                type="search"
+                                placeholder="Buscar por código o nombre"
+                                onChange={(event) => {
+                                  const query = event.target.value.toLowerCase().trim();
+                                  const match = availableOptions.find((option) =>
+                                    option.label.toLowerCase().includes(query),
+                                  );
+                                  if (match)
+                                    setSelections((current) => ({
+                                      ...current,
+                                      [field.name]: match.value,
+                                    }));
+                                }}
+                              />
+                            </div>
                           )}
-                          {availableOptions.map((option) => (
-                            <option value={option.value} key={option.value}>
-                              {option.label}
-                            </option>
-                          ))}
-                        </select>
-                      </>
-                    ) : (
-                      <input
-                        name={field.name}
-                        type={field.type ?? 'text'}
-                        required={field.required}
-                        defaultValue={field.value}
-                        step={field.step}
-                        min={field.min}
-                        max={field.max}
-                      />
-                    )}
-                  </label>
+                          <select
+                            name={field.name}
+                            required={field.required}
+                            value={selections[field.name] ?? ''}
+                            onChange={(event) => {
+                              const value = event.target.value;
+                              setSelections((current) => {
+                                const next = { ...current, [field.name]: value };
+                                for (const dependent of fields.filter(
+                                  (candidate) => candidate.dependsOn,
+                                )) {
+                                  const options = (dependent.options ?? []).filter(
+                                    (option) =>
+                                      !option.when || option.when === next[dependent.dependsOn!],
+                                  );
+                                  if (
+                                    dependent.dependsOn === field.name ||
+                                    !options.some((option) => option.value === next[dependent.name])
+                                  )
+                                    next[dependent.name] = options[0]?.value ?? '';
+                                }
+                                return next;
+                              });
+                            }}
+                          >
+                            {!availableOptions.length && (
+                              <option value="">No hay opciones disponibles</option>
+                            )}
+                            {availableOptions.map((option, optionIndex) => (
+                              <option value={option.value} key={`${option.value}-${optionIndex}`}>
+                                {option.label}
+                              </option>
+                            ))}
+                          </select>
+                        </>
+                      ) : (
+                        <input
+                          name={field.name}
+                          type={field.type ?? 'text'}
+                          required={field.required}
+                          defaultValue={field.value}
+                          step={field.step}
+                          min={field.min}
+                          max={field.max}
+                        />
+                      )}
+                    </label>
                   );
                 })}
               </div>
@@ -409,22 +530,409 @@ function Table({ headers, rows }: { headers: string[]; rows: ReactNode[][] }) {
     </div>
   );
 }
+const statusLabels: Record<string, string> = {
+  ACTIVE: 'Activo',
+  INVITED: 'Invitación pendiente',
+  INACTIVE: 'Inactivo',
+  PENDING: 'Pendiente',
+  TRIAL: 'Prueba',
+  HEALTHY: 'Sana',
+  SICK: 'Enferma',
+  IN_TREATMENT: 'En tratamiento',
+  OBSERVATION: 'En observación',
+  SOLD: 'Vendida',
+  DEAD: 'Fallecida',
+  TRANSFERRED: 'Transferida',
+  MISSING: 'Extraviada',
+  PLANNED: 'Planificado',
+  COMPLETED: 'Completado',
+  CANCELLED: 'Cancelado',
+  APPROVED: 'Aprobado',
+  REJECTED: 'Rechazado',
+  EXPIRED: 'Vencido',
+  AVAILABLE: 'Disponible',
+  LOW_STOCK: 'Bajo stock',
+  NEW: 'Nueva',
+  IN_REVIEW: 'En revisión',
+  WAITING_RESPONSE: 'Esperando respuesta',
+  RESOLVED: 'Resuelto',
+  CLOSED: 'Cerrado',
+  MALE: 'Macho',
+  FEMALE: 'Hembra',
+  FOOD: 'Alimento',
+  MEDICATION: 'Medicamento',
+  VACCINE: 'Vacuna',
+  TOOL: 'Herramienta',
+  SUPPLY: 'Insumo',
+  OTHER: 'Otro',
+  INCOME: 'Ingreso',
+  EXPENSE: 'Gasto',
+  LOW: 'Baja',
+  MEDIUM: 'Media',
+  HIGH: 'Alta',
+  CRITICAL: 'Crítica',
+};
+const translatedText = (value: unknown) => {
+  const raw = text(value);
+  return statusLabels[raw.trim().toUpperCase()] ?? raw;
+};
+const statusTone: Record<string, string> = {
+  ACTIVE: 'statusSuccess',
+  HEALTHY: 'statusSuccess',
+  COMPLETED: 'statusSuccess',
+  APPROVED: 'statusSuccess',
+  AVAILABLE: 'statusSuccess',
+  DISPONIBLE: 'statusSuccess',
+  TRIAL: 'statusInfo',
+  IN_TREATMENT: 'statusInfo',
+  TRANSFERRED: 'statusInfo',
+  NEW: 'statusInfo',
+  NUEVA: 'statusInfo',
+  PENDING: 'statusWarning',
+  INVITED: 'statusWarning',
+  PLANNED: 'statusWarning',
+  OBSERVATION: 'statusWarning',
+  LOW_STOCK: 'statusWarning',
+  'BAJO STOCK': 'statusWarning',
+  SICK: 'statusDanger',
+  DEAD: 'statusDanger',
+  MISSING: 'statusDanger',
+  REJECTED: 'statusDanger',
+  EXPIRED: 'statusDanger',
+  VENCIDO: 'statusDanger',
+  CANCELLED: 'statusNeutral',
+  INACTIVE: 'statusNeutral',
+  SOLD: 'statusNeutral',
+};
 function Status({ children }: { children: ReactNode }) {
-  return <span className={styles.badge}>{children}</span>;
+  const raw = typeof children === 'string' ? children : String(children ?? '');
+  const key = raw.trim().toUpperCase();
+  return (
+    <span className={`${styles.badge} ${styles[statusTone[key] ?? 'statusNeutral']}`}>
+      {statusLabels[key] ?? raw}
+    </span>
+  );
+}
+type ChartSeries = { label: string; color: string; values: number[] };
+const monthKey = (value: unknown) => {
+  const parsed = new Date(String(value ?? ''));
+  return Number.isNaN(parsed.getTime())
+    ? ''
+    : `${parsed.getFullYear()}-${String(parsed.getMonth() + 1).padStart(2, '0')}`;
+};
+function DashboardChart({ data, role }: { data: OwnerData; role: AuthUser['role'] }) {
+  const months = Array.from({ length: 6 }, (_, index) => {
+    const month = new Date();
+    month.setDate(1);
+    month.setMonth(month.getMonth() - (5 - index));
+    return {
+      key: `${month.getFullYear()}-${String(month.getMonth() + 1).padStart(2, '0')}`,
+      label: new Intl.DateTimeFormat('es-BO', { month: 'short' }).format(month).replace('.', ''),
+    };
+  });
+  const sumByMonth = (
+    rows: Array<Record<string, unknown>>,
+    dateField: string,
+    valueField?: string,
+  ) =>
+    months.map(({ key }) =>
+      rows
+        .filter((row) => monthKey(row[dateField]) === key)
+        .reduce((sum, row) => sum + (valueField ? num(row[valueField]) : 1), 0),
+    );
+  const financeIncome = data.finances.filter((item) => item.type === 'INCOME');
+  const financeExpense = data.finances.filter((item) => item.type === 'EXPENSE');
+  const weightsByMonth = months.map(({ key }) => {
+    const values = data.weights
+      .filter((item) => monthKey(item.weighingDate) === key)
+      .map((item) => num(item.weight));
+    return values.length ? values.reduce((sum, value) => sum + value, 0) / values.length : 0;
+  });
+  const availableSeries: Array<ChartSeries & { id: string }> = [];
+  if (['RANCH_OWNER', 'CO_OWNER', 'PARTNER'].includes(role)) {
+    availableSeries.push(
+      {
+        id: 'income',
+        label: 'Ingresos',
+        color: '#188754',
+        values: sumByMonth(financeIncome, 'transactionDate', 'amount'),
+      },
+      {
+        id: 'expenses',
+        label: 'Gastos',
+        color: '#d14343',
+        values: sumByMonth(financeExpense, 'transactionDate', 'amount'),
+      },
+    );
+  }
+  if (['RANCH_OWNER', 'CO_OWNER', 'VETERINARIAN'].includes(role))
+    availableSeries.push(
+      {
+        id: 'weights',
+        label: 'Peso promedio (kg)',
+        color: '#2878c8',
+        values: weightsByMonth,
+      },
+      {
+        id: 'vaccinations',
+        label: 'Vacunaciones',
+        color: '#00a7a7',
+        values: sumByMonth(data.vaccinations, 'applicationDate'),
+      },
+      {
+        id: 'treatments',
+        label: 'Tratamientos',
+        color: '#8b5fc7',
+        values: sumByMonth(data.treatments, 'startDate'),
+      },
+    );
+  if (['RANCH_OWNER', 'CO_OWNER', 'FIELD_COLLABORATOR'].includes(role))
+    availableSeries.push({
+      id: 'feeding',
+      label: 'Planes de alimentación',
+      color: '#c57a19',
+      values: sumByMonth(data.feedingPlans, 'startDate'),
+    });
+  const [selectedIds, setSelectedIds] = useState<string[]>(() =>
+    availableSeries
+      .slice(0, ['RANCH_OWNER', 'CO_OWNER', 'PARTNER'].includes(role) ? 2 : 1)
+      .map((series) => series.id),
+  );
+  if (!availableSeries.length) return null;
+  const selectedSeries = availableSeries.filter((series) => selectedIds.includes(series.id));
+  const toggleSeries = (id: string) =>
+    setSelectedIds((current) =>
+      current.includes(id)
+        ? current.length === 1
+          ? current
+          : current.filter((selectedId) => selectedId !== id)
+        : [...current, id],
+    );
+  const financeIds = new Set(['income', 'expenses']);
+  const financeOnly = selectedSeries.every((series) => financeIds.has(series.id));
+  const maximum = Math.max(1, ...selectedSeries.flatMap((series) => series.values));
+  const width = 820,
+    height = 270,
+    left = 54,
+    right = 22,
+    top = 20,
+    bottom = 42,
+    innerWidth = width - left - right,
+    innerHeight = height - top - bottom;
+  const seriesMaximum = (series: ChartSeries & { id: string }) =>
+    financeOnly ? maximum : Math.max(1, ...series.values);
+  const chartPoints = (series: ChartSeries & { id: string }) =>
+    series.values.map((value, index) => ({
+      x: left + (innerWidth * index) / 5,
+      y: top + innerHeight - (value / seriesMaximum(series)) * innerHeight,
+    }));
+  const curvePath = (series: ChartSeries & { id: string }) => {
+    const values = chartPoints(series);
+    return values.reduce((path, point, index) => {
+      if (index === 0) return `M ${point.x} ${point.y}`;
+      const previous = values[index - 1];
+      const middle = (previous.x + point.x) / 2;
+      return `${path} C ${middle} ${previous.y}, ${middle} ${point.y}, ${point.x} ${point.y}`;
+    }, '');
+  };
+  const formatSeriesValue = (series: ChartSeries & { id: string }, value: number) => {
+    if (financeIds.has(series.id)) return `Bs ${value.toLocaleString('es-BO')}`;
+    if (series.id === 'weights')
+      return `${value.toLocaleString('es-BO', { maximumFractionDigits: 1 })} kg`;
+    return value.toLocaleString('es-BO');
+  };
+  return (
+    <Card className={styles.dashboardChart}>
+      <div className={styles.chartHeader}>
+        <div>
+          <h2>Evolución del rancho</h2>
+          <p className={styles.muted}>
+            {financeOnly
+              ? 'Compara valores mensuales en una misma escala.'
+              : 'Compara la evolución relativa de indicadores con distintas unidades.'}
+          </p>
+        </div>
+        <details className={styles.chartSelector}>
+          <summary>Indicadores ({selectedSeries.length})</summary>
+          <fieldset className={styles.chartChoices}>
+            <legend>Indicadores visibles</legend>
+            {availableSeries.map((series) => (
+              <label key={series.id}>
+                <input
+                  type="checkbox"
+                  checked={selectedIds.includes(series.id)}
+                  onChange={() => toggleSeries(series.id)}
+                />
+                <i style={{ background: series.color }} />
+                {series.label}
+              </label>
+            ))}
+          </fieldset>
+        </details>
+      </div>
+      <div className={styles.chartStats}>
+        {selectedSeries.map((series) => {
+          const current = series.values.at(-1) ?? 0;
+          const previous = series.values.at(-2) ?? 0;
+          const change = previous ? ((current - previous) / previous) * 100 : 0;
+          return (
+            <article key={series.id}>
+              <span>
+                <i style={{ background: series.color }} />
+                {series.label}
+              </span>
+              <strong>{formatSeriesValue(series, current)}</strong>
+              <small>
+                {change >= 0 ? '↑' : '↓'}{' '}
+                {Math.abs(change).toLocaleString('es-BO', { maximumFractionDigits: 1 })}% frente al
+                mes anterior
+              </small>
+            </article>
+          );
+        })}
+      </div>
+      <div className={styles.chartPanels}>
+        {selectedSeries.map((activeSeries) => (
+          <section className={styles.chartPanel} key={activeSeries.id}>
+            <header>
+              <span>
+                <i style={{ background: activeSeries.color }} />
+                {activeSeries.label}
+              </span>
+              <strong>{formatSeriesValue(activeSeries, activeSeries.values.at(-1) ?? 0)}</strong>
+            </header>
+            <div className={styles.lineChart}>
+              <svg viewBox={`0 0 ${width} ${height}`} role="img" aria-label={activeSeries.label}>
+                <defs>
+                  {[activeSeries].map((series) => (
+                    <linearGradient
+                      key={series.id}
+                      id={`chart-fill-${series.id}`}
+                      x1="0"
+                      y1="0"
+                      x2="0"
+                      y2="1"
+                    >
+                      <stop offset="0%" stopColor={series.color} stopOpacity="0.2" />
+                      <stop offset="100%" stopColor={series.color} stopOpacity="0" />
+                    </linearGradient>
+                  ))}
+                </defs>
+                {[0, 0.25, 0.5, 0.75, 1].map((ratio) => (
+                  <g key={ratio}>
+                    <line
+                      x1={left}
+                      x2={width - right}
+                      y1={top + innerHeight * ratio}
+                      y2={top + innerHeight * ratio}
+                    />
+                    <text x={left - 9} y={top + innerHeight * ratio + 4} textAnchor="end">
+                      {Math.round(seriesMaximum(activeSeries) * (1 - ratio)).toLocaleString(
+                        'es-BO',
+                      )}
+                    </text>
+                  </g>
+                ))}
+                {months.map((month, index) => (
+                  <text
+                    key={month.key}
+                    x={left + (innerWidth * index) / 5}
+                    y={height - 13}
+                    textAnchor="middle"
+                  >
+                    {month.label}
+                  </text>
+                ))}
+                {[activeSeries].map((series) => {
+                  const path = curvePath(series);
+                  const points = chartPoints(series);
+                  const areaPath = `${path} L ${points.at(-1)?.x ?? left} ${top + innerHeight} L ${left} ${top + innerHeight} Z`;
+                  return (
+                    <g key={series.label}>
+                      <path
+                        className={styles.chartArea}
+                        d={areaPath}
+                        fill={`url(#chart-fill-${series.id})`}
+                      />
+                      <path
+                        className={styles.chartLine}
+                        d={path}
+                        style={{ stroke: series.color }}
+                      />
+                      {series.values.map((value, index) => (
+                        <circle
+                          key={`${series.label}-${index}`}
+                          cx={left + (innerWidth * index) / 5}
+                          cy={points[index].y}
+                          r="4"
+                          style={{ fill: series.color }}
+                        >
+                          <title>
+                            {series.label}: {formatSeriesValue(series, value)}
+                          </title>
+                        </circle>
+                      ))}
+                    </g>
+                  );
+                })}
+              </svg>
+            </div>
+          </section>
+        ))}
+      </div>
+    </Card>
+  );
 }
 function Dashboard({
   data,
   role,
   onSelect,
+  onInvitationRespond,
 }: {
   data: OwnerData;
   role: AuthUser['role'];
   onSelect: (id: number) => void;
+  onInvitationRespond: (id: number, accept: boolean) => void;
 }) {
   const unread = data.notifications.filter((n) => !n.isRead).length,
     active = data.treatments.filter((t) => t.status === 'ACTIVE').length;
   return (
     <>
+      {data.pendingInvitations.length > 0 && (
+        <Card>
+          <h2>Invitaciones pendientes</h2>
+          <p className={styles.muted}>Confirma si deseas participar en estos ranchos.</p>
+          <div className={styles.invitationList}>
+            {data.pendingInvitations.map((invitation) => (
+              <div className={styles.invitationRow} key={text(invitation.id)}>
+                <div>
+                  <strong>{text(invitation.ranchName)}</strong>
+                  <span>
+                    {text(invitation.organizationName)} · {text(invitation.role)}
+                  </span>
+                </div>
+                <div className={styles.invitationActions}>
+                  <button
+                    type="button"
+                    className={styles.rejectInvitation}
+                    onClick={() => onInvitationRespond(num(invitation.id), false)}
+                  >
+                    Rechazar
+                  </button>
+                  <button
+                    type="button"
+                    className={styles.primary}
+                    onClick={() => onInvitationRespond(num(invitation.id), true)}
+                  >
+                    <CheckCircle2 size={17} />
+                    Aceptar invitación
+                  </button>
+                </div>
+              </div>
+            ))}
+          </div>
+        </Card>
+      )}
       {role !== 'RANCH_OWNER' && role !== 'CO_OWNER' && (
         <Card>
           <h2>Ranchos asignados</h2>
@@ -436,7 +944,7 @@ function Dashboard({
                 key={text(ranch.ranchId)}
                 onClick={() => onSelect(num(ranch.ranchId))}
               >
-                <Building2 />
+                <Warehouse />
                 <strong>{text(ranch.ranchName)}</strong>
                 <span>{text(ranch.organizationName)}</span>
                 <small>
@@ -448,19 +956,26 @@ function Dashboard({
         </Card>
       )}
       <Metrics>
-        <Metric label="TOTAL ANIMALES" value={String(data.animals.length)} Icon={PawPrint} />
+        <Metric label="TOTAL ANIMALES" value={String(data.animals.length)} Icon={Beef} />
         <Metric label="EN TRATAMIENTO" value={String(active)} Icon={HeartPulse} />
         <Metric label="ZONAS ACTIVAS" value={String(data.zones.length)} Icon={Building2} />
         <Metric label="ALERTAS SIN LEER" value={String(unread)} Icon={Bell} />
       </Metrics>
+      <DashboardChart data={data} role={role} />
       <div className={styles.twoColumns}>
         <Card>
           <h2>Animales recientes</h2>
           <Table
-            headers={['ARETE', 'RAZA', 'PESO', 'ZONA']}
+            headers={['CÓDIGO', 'CARAVANA', 'RAZA', 'PESO', 'ZONA']}
             rows={data.animals
               .slice(0, 5)
-              .map((a) => [text(a.code), text(a.breed), `${text(a.weight, '0')} kg`, text(a.zone)])}
+              .map((a) => [
+                text(a.code),
+                text(a.earTag),
+                text(a.breed),
+                `${text(a.weight, '0')} kg`,
+                text(a.zone),
+              ])}
           />
         </Card>
         <Card>
@@ -486,7 +1001,7 @@ function Dashboard({
 type Notice = { kind: 'success' | 'error'; message: string };
 type AnimalInput = {
   code: string;
-  name?: string;
+  earTag: string;
   sex: 'MALE' | 'FEMALE';
   breed: string;
   birthDate?: string;
@@ -495,8 +1010,8 @@ type AnimalInput = {
   estimatedValue?: number;
 };
 const excelHeaders = [
+  'Código',
   'Caravana',
-  'Nombre',
   'Sexo',
   'Raza',
   'FechaNacimiento',
@@ -514,11 +1029,13 @@ async function saveWorkbook(rows: Record<string, unknown>[], name: string) {
 function Ganado({
   data,
   canWrite,
+  canManage,
   onChanged,
   notify,
 }: {
   data: OwnerData;
   canWrite: boolean;
+  canManage: boolean;
   onChanged: () => void;
   notify: (notice: Notice) => void;
 }) {
@@ -527,7 +1044,9 @@ function Ganado({
     [breed, setBreed] = useState('ALL'),
     [open, setOpen] = useState(false),
     [saving, setSaving] = useState(false),
-    [selected, setSelected] = useState<number[]>([]);
+    [selected, setSelected] = useState<number[]>([]),
+    [animalToRemove, setAnimalToRemove] = useState<null | { id: number; code: string }>(null),
+    [removing, setRemoving] = useState(false);
   const file = useRef<HTMLInputElement>(null);
   const breeds = data.breeds.map((item) => text(item.name, '')).filter(Boolean);
   const list = data.animals.filter(
@@ -540,8 +1059,8 @@ function Ganado({
     saveWorkbook(
       [
         {
-          Caravana: '0013',
-          Nombre: '',
+          Código: '0013',
+          Caravana: 'CAR-0013',
           Sexo: 'Macho',
           Raza: 'Angus',
           FechaNacimiento: '2023-01-15',
@@ -555,8 +1074,8 @@ function Ganado({
   const exportExcel = () =>
     saveWorkbook(
       list.map((a) => ({
-        Caravana: a.code,
-        Nombre: a.name,
+        Código: a.code,
+        Caravana: a.earTag,
         Sexo: a.sex === 'MALE' ? 'Macho' : 'Hembra',
         Raza: a.breed,
         FechaNacimiento: a.birthDate,
@@ -590,7 +1109,7 @@ function Ganado({
     create([
       {
         code: text(form.get('code'), ''),
-        name: text(form.get('name'), '') || undefined,
+        earTag: text(form.get('earTag'), ''),
         sex: text(form.get('sex')) as AnimalInput['sex'],
         breed: text(form.get('breed'), ''),
         birthDate: text(form.get('birthDate'), '') || undefined,
@@ -611,11 +1130,12 @@ function Ganado({
       const rows = XLSX.utils.sheet_to_json<Record<string, unknown>>(sheet, { defval: '' });
       if (!rows.length) throw new Error('La plantilla está vacía.');
       const animals = rows.map((row, index) => {
-        const code = text(row.Caravana, '').trim(),
+        const code = text(row.Código, '').trim(),
+          earTag = text(row.Caravana, '').trim(),
           breedName = text(row.Raza, '').trim(),
           sexName = text(row.Sexo, '').trim().toLowerCase();
-        if (!code || !breedName || !['macho', 'hembra'].includes(sexName))
-          throw new Error(`Fila ${index + 2}: revisa Caravana, Sexo y Raza.`);
+        if (!code || !earTag || !breedName || !['macho', 'hembra'].includes(sexName))
+          throw new Error(`Fila ${index + 2}: revisa Código, Caravana, Sexo y Raza.`);
         const zone = data.zones.find(
           (z) => text(z.name, '').toLowerCase() === text(row.Zona, '').trim().toLowerCase(),
         );
@@ -623,7 +1143,7 @@ function Ganado({
           throw new Error(`Fila ${index + 2}: la zona no existe en el rancho.`);
         return {
           code,
-          name: text(row.Nombre, '') || undefined,
+          earTag,
           sex: sexName === 'macho' ? 'MALE' : 'FEMALE',
           breed: breedName,
           birthDate: text(row.FechaNacimiento, '') || undefined,
@@ -640,6 +1160,25 @@ function Ganado({
       });
     } finally {
       event.target.value = '';
+    }
+  };
+  const removeAnimal = async (mode: 'delete' | 'sold') => {
+    if (!animalToRemove) return;
+    setRemoving(true);
+    try {
+      const ranchId = num(data.context?.ranchId);
+      const result =
+        mode === 'sold'
+          ? await ownerDashboardApi.markAnimalSold(animalToRemove.id, ranchId)
+          : await ownerDashboardApi.deleteAnimal(animalToRemove.id, ranchId);
+      notify({ kind: 'success', message: result.message });
+      setAnimalToRemove(null);
+      setSelected((current) => current.filter((id) => id !== animalToRemove.id));
+      onChanged();
+    } catch (error) {
+      notify({ kind: 'error', message: getFormError(error) });
+    } finally {
+      setRemoving(false);
     }
   };
   return (
@@ -664,7 +1203,7 @@ function Ganado({
         </button>
         {canWrite && (
           <button className={styles.primary} onClick={() => setOpen(true)}>
-            <PawPrint size={17} />
+            <Beef size={17} />
             Registrar animal
           </button>
         )}
@@ -676,7 +1215,7 @@ function Ganado({
             <input
               value={q}
               onChange={(e) => setQ(e.target.value)}
-              placeholder="Buscar por caravana, nombre o raza"
+              placeholder="Buscar por código, caravana o raza"
             />
           </div>
           <select value={sex} onChange={(e) => setSex(e.target.value)}>
@@ -709,8 +1248,8 @@ function Ganado({
                     />
                   </th>
                   {[
+                    'CÓDIGO',
                     'CARAVANA',
-                    'NOMBRE',
                     'SEXO',
                     'RAZA',
                     'EDAD',
@@ -718,6 +1257,7 @@ function Ganado({
                     'ZONA',
                     'CONDICIÓN',
                     'VALOR',
+                    ...(canWrite ? ['ACCIÓN'] : []),
                   ].map((h) => (
                     <th key={h}>{h}</th>
                   ))}
@@ -749,9 +1289,8 @@ function Ganado({
                       </td>
                       <td>
                         <strong>{text(a.code)}</strong>
-                        <span className={styles.cellSecondary}>{text(a.earTag)}</span>
                       </td>
-                      <td>{text(a.name)}</td>
+                      <td>{text(a.earTag)}</td>
                       <td>{a.sex === 'MALE' ? 'Macho' : 'Hembra'}</td>
                       <td>{text(a.breed)}</td>
                       <td>{age === null ? '—' : `${age} años`}</td>
@@ -761,6 +1300,88 @@ function Ganado({
                         <Status>{text(a.healthStatus)}</Status>
                       </td>
                       <td>{money(a.estimatedValue)}</td>
+                      {canWrite && (
+                        <td>
+                          <div className={styles.rowActions}>
+                            <RoleAction
+                              inline
+                              iconOnly
+                              title="Editar animal"
+                              path={`records/animals/${text(a.id)}`}
+                              method="put"
+                              ranchId={num(data.context?.ranchId)}
+                              notify={notify}
+                              onChanged={onChanged}
+                              fields={[
+                                {
+                                  name: 'code',
+                                  label: 'Código',
+                                  required: true,
+                                  value: text(a.code),
+                                },
+                                {
+                                  name: 'earTag',
+                                  label: 'Caravana',
+                                  required: true,
+                                  value: text(a.earTag),
+                                },
+                                {
+                                  name: 'sex',
+                                  label: 'Sexo',
+                                  required: true,
+                                  value: text(a.sex),
+                                  options: [
+                                    { value: 'MALE', label: 'Macho' },
+                                    { value: 'FEMALE', label: 'Hembra' },
+                                  ],
+                                },
+                                {
+                                  name: 'breed',
+                                  label: 'Raza',
+                                  required: true,
+                                  value: text(a.breed),
+                                  options: breeds.map((value) => ({ value, label: value })),
+                                },
+                                {
+                                  name: 'birthDate',
+                                  label: 'Fecha de nacimiento',
+                                  type: 'date',
+                                  value: String(a.birthDate ?? '').slice(0, 10),
+                                },
+                                {
+                                  name: 'zoneId',
+                                  label: 'Zona',
+                                  type: 'number',
+                                  value: text(data.zones.find((z) => z.name === a.zone)?.id, ''),
+                                  options: data.zones.map((z) => ({
+                                    value: text(z.id),
+                                    label: text(z.name),
+                                  })),
+                                },
+                                {
+                                  name: 'estimatedValue',
+                                  label: 'Valor estimado',
+                                  type: 'number',
+                                  value: text(a.estimatedValue, '0'),
+                                },
+                              ]}
+                            />
+                            {canManage && (
+                              <button
+                                className={styles.deleteIconButton}
+                                type="button"
+                                title="Eliminar o marcar como vendido"
+                                aria-label={`Eliminar o marcar como vendido el animal ${text(a.code)}`}
+                                onClick={() =>
+                                  setAnimalToRemove({ id: num(a.id), code: text(a.code) })
+                                }
+                              >
+                                <Trash2 size={18} />
+                              </button>
+                            )}
+                          </div>
+                        </td>
+                      )}
                     </tr>
                   );
                 })}
@@ -771,6 +1392,60 @@ function Ganado({
           <Empty label="No hay animales que coincidan con los filtros." />
         )}
       </Card>
+      {animalToRemove && (
+        <div
+          className={styles.modalBackdrop}
+          onMouseDown={() => !removing && setAnimalToRemove(null)}
+        >
+          <section
+            className={`${styles.modal} ${styles.confirmModal}`}
+            role="alertdialog"
+            aria-modal="true"
+            aria-labelledby="remove-animal-title"
+            onMouseDown={(event) => event.stopPropagation()}
+          >
+            <header>
+              <h2 id="remove-animal-title">Gestionar animal {animalToRemove.code}</h2>
+              <button
+                aria-label="Cerrar"
+                onClick={() => setAnimalToRemove(null)}
+                disabled={removing}
+              >
+                <X />
+              </button>
+            </header>
+            <div className={styles.confirmCopy}>
+              <strong>¿Seguro que deseas eliminar este registro de animal?</strong>
+              <p>
+                También puedes marcarlo como vendido. En ese caso, su valor estimado se registrará
+                automáticamente como ingreso en Finanzas.
+              </p>
+            </div>
+            <footer>
+              <button type="button" onClick={() => setAnimalToRemove(null)} disabled={removing}>
+                Cancelar
+              </button>
+              <button
+                className={styles.saleButton}
+                type="button"
+                onClick={() => removeAnimal('sold')}
+                disabled={removing}
+              >
+                Marcar como vendido
+              </button>
+              <button
+                className={styles.dangerButton}
+                type="button"
+                onClick={() => removeAnimal('delete')}
+                disabled={removing}
+              >
+                {removing ? <LoaderCircle className={styles.spin} /> : <Trash2 size={17} />}
+                Sí, eliminar
+              </button>
+            </footer>
+          </section>
+        </div>
+      )}
       {open && (
         <div
           className={styles.modalBackdrop}
@@ -793,11 +1468,10 @@ function Ganado({
             <form onSubmit={submit}>
               <div className={styles.formGrid}>
                 <label>
-                  Número de caravana *<input name="code" required maxLength={100} />
+                  Código del animal *<input name="code" required maxLength={100} />
                 </label>
                 <label>
-                  Nombre
-                  <input name="name" maxLength={100} />
+                  Caravana *<input name="earTag" required maxLength={100} />
                 </label>
                 <label>
                   Sexo *
@@ -928,7 +1602,7 @@ function Zonas({
         <Metric
           label="ANIMALES ASIGNADOS"
           value={String(data.zones.reduce((sum, z) => sum + num(z.occupancy), 0))}
-          Icon={PawPrint}
+          Icon={Beef}
         />
       </Metrics>
       <Card>
@@ -954,6 +1628,32 @@ function Zonas({
                     <i style={{ width: `${Math.min(100, (occupancy / capacity) * 100)}%` }} />
                   </div>
                 )}
+                <RoleAction
+                  inline
+                  title="Editar zona"
+                  path={`records/zones/${text(z.id)}`}
+                  method="put"
+                  ranchId={num(data.context?.ranchId)}
+                  notify={notify}
+                  onChanged={onChanged}
+                  fields={[
+                    { name: 'name', label: 'Nombre', required: true, value: text(z.name) },
+                    {
+                      name: 'zoneType',
+                      label: 'Tipo',
+                      required: true,
+                      value: text(z.zoneType),
+                      options: zoneTypes.map(([value, label]) => ({ value, label })),
+                    },
+                    {
+                      name: 'capacity',
+                      label: 'Capacidad',
+                      type: 'number',
+                      value: text(z.capacity, ''),
+                    },
+                    { name: 'description', label: 'Descripción', value: text(z.description, '') },
+                  ]}
+                />
               </div>
             );
           })}
@@ -1045,7 +1745,7 @@ function Movimientos({ data }: { data: OwnerData }) {
     <>
       <Metrics>
         <Metric label="MOVIMIENTOS" value={String(data.movements.length)} Icon={Activity} />
-        <Metric label="ANIMALES" value={String(data.animals.length)} Icon={PawPrint} />
+        <Metric label="ANIMALES" value={String(data.animals.length)} Icon={Beef} />
         <Metric label="ZONAS" value={String(data.zones.length)} Icon={Building2} />
       </Metrics>
       <Card>
@@ -1094,9 +1794,10 @@ type ModuleActionProps = {
 const animalOptions = (data: OwnerData) =>
   data.animals.map((a) => ({
     value: text(a.id),
-    label: `${text(a.code)}${a.name ? ` · ${text(a.name)}` : ''}`,
+    label: `${text(a.code)} · Caravana ${text(a.earTag)}`,
   }));
 function Pesajes({ data, canWrite, onChanged, notify }: ModuleActionProps) {
+  const currentUserId = persistentSession.user()?.id;
   const avg = data.weights.length
     ? data.weights.reduce((s, w) => s + num(w.weight), 0) / data.weights.length
     : 0;
@@ -1110,7 +1811,7 @@ function Pesajes({ data, canWrite, onChanged, notify }: ModuleActionProps) {
         <h2>Historial de pesajes</h2>
         <Table
           headers={[
-            'ARETE',
+            'CÓDIGO',
             'FECHA',
             'PESO',
             'MÉTODO',
@@ -1123,7 +1824,7 @@ function Pesajes({ data, canWrite, onChanged, notify }: ModuleActionProps) {
             `${text(w.weight)} kg`,
             text(w.method),
             text(w.responsible),
-            ...(canWrite
+            ...(canWrite && num(w.createdBy) === currentUserId
               ? [
                   <RoleAction
                     inline
@@ -1153,7 +1854,9 @@ function Pesajes({ data, canWrite, onChanged, notify }: ModuleActionProps) {
                     ]}
                   />,
                 ]
-              : []),
+              : canWrite
+                ? ['—']
+                : []),
           ])}
         />
       </Card>
@@ -1162,6 +1865,7 @@ function Pesajes({ data, canWrite, onChanged, notify }: ModuleActionProps) {
 }
 function Veterinaria({ data, canWrite, onChanged, notify }: ModuleActionProps) {
   const [mode, setMode] = useState<'vaccine' | 'treatment'>('vaccine');
+  const currentUserId = persistentSession.user()?.id;
   const treatmentTypes = [
     'Antibiótico',
     'Antiinflamatorio y analgésico',
@@ -1264,7 +1968,20 @@ function Veterinaria({ data, canWrite, onChanged, notify }: ModuleActionProps) {
                   label: 'Tipos de tratamiento (puedes elegir varios)',
                   required: true,
                   multiple: true,
-                  options: treatmentTypes.map((name) => ({ value: name, label: name })),
+                  options: treatmentTypes.map((name) => ({
+                    value: name === 'Otro tratamiento veterinario' ? '__OTHER_TREATMENT__' : name,
+                    label: name,
+                  })),
+                },
+                {
+                  name: 'customTreatmentName',
+                  label: 'Especifica el otro tratamiento',
+                  required: true,
+                  showWhen: {
+                    field: 'treatmentNames',
+                    value: '__OTHER_TREATMENT__',
+                    mode: 'includes',
+                  },
                 },
                 { name: 'startDate', label: 'Fecha inicial', type: 'date', required: true },
                 { name: 'endDate', label: 'Fecha final', type: 'date' },
@@ -1292,13 +2009,68 @@ function Veterinaria({ data, canWrite, onChanged, notify }: ModuleActionProps) {
         <Card className={styles.tableCard}>
           <h2>Tratamientos</h2>
           <Table
-            headers={['ANIMAL', 'TRATAMIENTO', 'INICIO', 'FIN PREVISTO', 'ESTADO']}
+            headers={[
+              'ANIMAL',
+              'TRATAMIENTO',
+              'INICIO',
+              'FIN PREVISTO',
+              'ESTADO',
+              ...(canWrite ? ['ACCIÓN'] : []),
+            ]}
             rows={data.treatments.map((t) => [
               text(t.code),
               text(t.name),
               date(t.startDate),
               date(t.expectedEndDate),
               <Status>{text(t.status)}</Status>,
+              ...(canWrite && num(t.createdBy) === currentUserId
+                ? [
+                    <RoleAction
+                      inline
+                      title="Editar tratamiento"
+                      path={`records/treatments/${text(t.id)}`}
+                      method="put"
+                      ranchId={num(data.context?.ranchId)}
+                      notify={notify}
+                      onChanged={onChanged}
+                      fields={[
+                        { name: 'name', label: 'Tratamiento', required: true, value: text(t.name) },
+                        {
+                          name: 'startDate',
+                          label: 'Fecha inicial',
+                          type: 'date',
+                          required: true,
+                          value: String(t.startDate ?? '').slice(0, 10),
+                        },
+                        {
+                          name: 'endDate',
+                          label: 'Fecha final',
+                          type: 'date',
+                          value: String(t.expectedEndDate ?? '').slice(0, 10),
+                        },
+                        {
+                          name: 'status',
+                          label: 'Estado',
+                          required: true,
+                          value: text(t.status),
+                          options: [
+                            { value: 'PLANNED', label: 'Planificado' },
+                            { value: 'ACTIVE', label: 'Activo' },
+                            { value: 'COMPLETED', label: 'Completado' },
+                            { value: 'CANCELLED', label: 'Cancelado' },
+                          ],
+                        },
+                        {
+                          name: 'description',
+                          label: 'Descripción',
+                          value: text(t.description, ''),
+                        },
+                      ]}
+                    />,
+                  ]
+                : canWrite
+                  ? ['—']
+                  : []),
             ])}
           />
         </Card>
@@ -1306,13 +2078,85 @@ function Veterinaria({ data, canWrite, onChanged, notify }: ModuleActionProps) {
         <Card className={styles.tableCard}>
           <h2>Vacunas</h2>
           <Table
-            headers={['ANIMAL', 'VACUNA', 'APLICACIÓN', 'DOSIS', 'PRÓXIMA DOSIS']}
+            headers={[
+              'ANIMAL',
+              'VACUNA',
+              'APLICACIÓN',
+              'DOSIS',
+              'PRÓXIMA DOSIS',
+              ...(canWrite ? ['ACCIÓN'] : []),
+            ]}
             rows={data.vaccinations.map((v) => [
               text(v.code),
               text(v.vaccine),
               date(v.applicationDate),
               `${text(v.dose)} ${text(v.doseUnit, 'mL')}`,
               date(v.nextDoseDate),
+              ...(canWrite && num(v.createdBy) === currentUserId
+                ? [
+                    <RoleAction
+                      inline
+                      title="Editar vacunación"
+                      path={`records/vaccinations/${text(v.id)}`}
+                      method="put"
+                      ranchId={num(data.context?.ranchId)}
+                      notify={notify}
+                      onChanged={onChanged}
+                      fields={[
+                        {
+                          name: 'vaccineName',
+                          label: 'Vacuna',
+                          required: true,
+                          value: text(v.vaccine),
+                          options: data.vaccineCatalog.map((item) => ({
+                            value: text(item.name),
+                            label: text(item.name),
+                          })),
+                        },
+                        {
+                          name: 'applicationDate',
+                          label: 'Fecha de aplicación',
+                          type: 'datetime-local',
+                          required: true,
+                          value: datetimeLocal(v.applicationDate),
+                        },
+                        {
+                          name: 'dose',
+                          label: 'Dosis (mL)',
+                          type: 'number',
+                          step: '0.01',
+                          required: true,
+                          value: text(v.dose),
+                        },
+                        {
+                          name: 'nextDoseDate',
+                          label: 'Próxima dosis',
+                          type: 'date',
+                          value: String(v.nextDoseDate ?? '').slice(0, 10),
+                        },
+                        {
+                          name: 'route',
+                          label: 'Vía',
+                          value: text(v.route, ''),
+                          options: [
+                            'Subcutánea',
+                            'Intramuscular',
+                            'Intravenosa',
+                            'Oral',
+                            'Intranasal',
+                          ].map((value) => ({ value, label: value })),
+                        },
+                        {
+                          name: 'observations',
+                          label: 'Observaciones',
+                          value: text(v.observations, ''),
+                        },
+                      ]}
+                    />,
+                  ]
+                : canWrite
+                  ? ['—']
+                  : []),
             ])}
           />
         </Card>
@@ -1321,6 +2165,7 @@ function Veterinaria({ data, canWrite, onChanged, notify }: ModuleActionProps) {
   );
 }
 function Alimentacion({ data, canWrite, onChanged, notify }: ModuleActionProps) {
+  const currentUserId = persistentSession.user()?.id;
   return (
     <>
       {canWrite && (
@@ -1355,13 +2200,63 @@ function Alimentacion({ data, canWrite, onChanged, notify }: ModuleActionProps) 
       <Card>
         <h2>Planes de alimentación</h2>
         <Table
-          headers={['PLAN', 'OBJETIVO', 'INICIO', 'FIN', 'ESTADO']}
+          headers={['PLAN', 'OBJETIVO', 'INICIO', 'FIN', 'ESTADO', ...(canWrite ? ['ACCIÓN'] : [])]}
           rows={data.feedingPlans.map((plan) => [
             text(plan.name),
             text(plan.objective),
             date(plan.startDate),
             date(plan.endDate),
             <Status>{text(plan.status)}</Status>,
+            ...(canWrite && num(plan.createdBy) === currentUserId
+              ? [
+                  <RoleAction
+                    inline
+                    title="Editar plan"
+                    path={`records/feeding/${text(plan.id)}`}
+                    method="put"
+                    ranchId={num(data.context?.ranchId)}
+                    notify={notify}
+                    onChanged={onChanged}
+                    fields={[
+                      { name: 'name', label: 'Nombre', required: true, value: text(plan.name) },
+                      {
+                        name: 'objective',
+                        label: 'Objetivo',
+                        required: true,
+                        value: text(plan.objective),
+                        options: [
+                          'MAINTENANCE',
+                          'GROWTH',
+                          'FATTENING',
+                          'REPRODUCTION',
+                          'MILK',
+                          'RECOVERY',
+                          'OTHER',
+                        ].map((value) => ({ value, label: value })),
+                      },
+                      {
+                        name: 'startDate',
+                        label: 'Fecha inicial',
+                        type: 'date',
+                        value: String(plan.startDate ?? '').slice(0, 10),
+                      },
+                      {
+                        name: 'endDate',
+                        label: 'Fecha final',
+                        type: 'date',
+                        value: String(plan.endDate ?? '').slice(0, 10),
+                      },
+                      {
+                        name: 'description',
+                        label: 'Descripción',
+                        value: text(plan.description, ''),
+                      },
+                    ]}
+                  />,
+                ]
+              : canWrite
+                ? ['—']
+                : []),
           ])}
         />
       </Card>
@@ -1370,6 +2265,7 @@ function Alimentacion({ data, canWrite, onChanged, notify }: ModuleActionProps) 
 }
 function Inventario({ data, canWrite, onChanged, notify }: ModuleActionProps) {
   const low = data.inventory.filter((i) => num(i.quantity) < num(i.minimumStock)).length;
+  const currentUserId = persistentSession.user()?.id;
   return (
     <>
       {canWrite && (
@@ -1396,17 +2292,39 @@ function Inventario({ data, canWrite, onChanged, notify }: ModuleActionProps) {
               ],
             },
             {
+              name: 'categoryCustom',
+              label: 'Especifica la otra categoría',
+              required: true,
+              showWhen: { field: 'category', value: 'OTHER' },
+            },
+            {
               name: 'unit',
               label: 'Unidad',
               required: true,
               options: [
-                ['kg', 'Kilogramo (kg)'], ['g', 'Gramo (g)'], ['mg', 'Miligramo (mg)'],
-                ['t', 'Tonelada (t)'], ['L', 'Litro (L)'], ['mL', 'Mililitro (mL)'],
-                ['m', 'Metro (m)'], ['cm', 'Centímetro (cm)'], ['m²', 'Metro cuadrado (m²)'],
-                ['m³', 'Metro cúbico (m³)'], ['unidad', 'Unidad'], ['dosis', 'Dosis'],
-                ['tableta', 'Tableta'], ['cápsula', 'Cápsula'], ['ampolla', 'Ampolla'],
-                ['vial', 'Vial'], ['frasco', 'Frasco'], ['bolsa', 'Bolsa'], ['saco', 'Saco'],
-                ['paquete', 'Paquete'], ['caja', 'Caja'], ['rollo', 'Rollo'], ['par', 'Par'],
+                ['kg', 'Kilogramo (kg)'],
+                ['g', 'Gramo (g)'],
+                ['mg', 'Miligramo (mg)'],
+                ['t', 'Tonelada (t)'],
+                ['L', 'Litro (L)'],
+                ['mL', 'Mililitro (mL)'],
+                ['m', 'Metro (m)'],
+                ['cm', 'Centímetro (cm)'],
+                ['m²', 'Metro cuadrado (m²)'],
+                ['m³', 'Metro cúbico (m³)'],
+                ['unidad', 'Unidad'],
+                ['dosis', 'Dosis'],
+                ['tableta', 'Tableta'],
+                ['cápsula', 'Cápsula'],
+                ['ampolla', 'Ampolla'],
+                ['vial', 'Vial'],
+                ['frasco', 'Frasco'],
+                ['bolsa', 'Bolsa'],
+                ['saco', 'Saco'],
+                ['paquete', 'Paquete'],
+                ['caja', 'Caja'],
+                ['rollo', 'Rollo'],
+                ['par', 'Par'],
                 ['gal', 'Galón (gal)'],
               ].map(([value, label]) => ({ value, label })),
             },
@@ -1422,17 +2340,84 @@ function Inventario({ data, canWrite, onChanged, notify }: ModuleActionProps) {
       </Metrics>
       <Card className={styles.tableCard}>
         <Table
-          headers={['CÓDIGO', 'PRODUCTO', 'CATEGORÍA', 'CANTIDAD', 'MÍNIMO', 'COSTO', 'ESTADO']}
+          headers={[
+            'CÓDIGO',
+            'PRODUCTO',
+            'CATEGORÍA',
+            'CANTIDAD',
+            'MÍNIMO',
+            'COSTO',
+            'ESTADO',
+            ...(canWrite ? ['ACCIÓN'] : []),
+          ]}
           rows={data.inventory.map((i) => {
             const isLow = num(i.quantity) < num(i.minimumStock);
             return [
               text(i.code),
               text(i.name),
-              text(i.category),
+              translatedText(i.category),
               `${text(i.quantity)} ${text(i.unit, '')}`,
               text(i.minimumStock),
               money(i.unitCost),
               <Status>{isLow ? 'Bajo stock' : 'Disponible'}</Status>,
+              ...(canWrite && num(i.createdBy) === currentUserId
+                ? [
+                    <RoleAction
+                      inline
+                      title="Editar producto"
+                      path={`records/inventory/${text(i.id)}`}
+                      method="put"
+                      ranchId={num(data.context?.ranchId)}
+                      notify={notify}
+                      onChanged={onChanged}
+                      fields={[
+                        { name: 'code', label: 'Código', required: true, value: text(i.code) },
+                        { name: 'name', label: 'Producto', required: true, value: text(i.name) },
+                        {
+                          name: 'category',
+                          label: 'Categoría',
+                          required: true,
+                          value: text(i.category),
+                          options: ['FOOD', 'MEDICATION', 'VACCINE', 'TOOL', 'SUPPLY', 'OTHER'].map(
+                            (value) => ({ value, label: value }),
+                          ),
+                        },
+                        {
+                          name: 'customCategory',
+                          label: 'Categoría personalizada',
+                          value: text(i.category, ''),
+                        },
+                        { name: 'unit', label: 'Unidad', required: true, value: text(i.unit) },
+                        {
+                          name: 'quantity',
+                          label: 'Cantidad actual',
+                          type: 'number',
+                          required: true,
+                          value: text(i.quantity, '0'),
+                        },
+                        {
+                          name: 'minimumStock',
+                          label: 'Stock mínimo',
+                          type: 'number',
+                          value: text(i.minimumStock, '0'),
+                        },
+                        {
+                          name: 'unitCost',
+                          label: 'Costo unitario',
+                          type: 'number',
+                          value: text(i.unitCost, '0'),
+                        },
+                        {
+                          name: 'description',
+                          label: 'Descripción',
+                          value: text(i.description, ''),
+                        },
+                      ]}
+                    />,
+                  ]
+                : canWrite
+                  ? ['—']
+                  : []),
             ];
           })}
         />
@@ -1441,6 +2426,7 @@ function Inventario({ data, canWrite, onChanged, notify }: ModuleActionProps) {
   );
 }
 function Finanzas({ data, canWrite, onChanged, notify }: ModuleActionProps) {
+  const currentUserId = persistentSession.user()?.id;
   const income = data.finances
       .filter((f) => f.type === 'INCOME')
       .reduce((s, f) => s + num(f.amount), 0),
@@ -1448,8 +2434,29 @@ function Finanzas({ data, canWrite, onChanged, notify }: ModuleActionProps) {
       .filter((f) => f.type === 'EXPENSE')
       .reduce((s, f) => s + num(f.amount), 0),
     standardCategories = [
-      ...['Venta de ganado', 'Venta de leche', 'Venta de productos', 'Servicios prestados', 'Subsidios y apoyos', 'Reembolsos', 'Otros ingresos'].map((label) => ({ value: label, label, when: 'INCOME' })),
-      ...['Alimentación', 'Veterinaria y medicamentos', 'Nómina', 'Transporte', 'Mantenimiento', 'Infraestructura', 'Servicios', 'Compra de ganado', 'Seguros', 'Impuestos', 'Equipamiento', 'Otros gastos'].map((label) => ({ value: label, label, when: 'EXPENSE' })),
+      ...[
+        'Venta de ganado',
+        'Venta de leche',
+        'Venta de productos',
+        'Servicios prestados',
+        'Subsidios y apoyos',
+        'Reembolsos',
+        'Otros ingresos',
+      ].map((label) => ({ value: label, label, when: 'INCOME' })),
+      ...[
+        'Alimentación',
+        'Veterinaria y medicamentos',
+        'Nómina',
+        'Transporte',
+        'Mantenimiento',
+        'Infraestructura',
+        'Servicios',
+        'Compra de ganado',
+        'Seguros',
+        'Impuestos',
+        'Equipamiento',
+        'Otros gastos',
+      ].map((label) => ({ value: label, label, when: 'EXPENSE' })),
     ],
     existingCategories = data.financialCategories.map((category) => ({
       value: text(category.name),
@@ -1457,7 +2464,14 @@ function Finanzas({ data, canWrite, onChanged, notify }: ModuleActionProps) {
       when: text(category.type),
     })),
     categoryOptions = [...existingCategories, ...standardCategories]
-      .filter((option, index, all) => all.findIndex((item) => item.value.toLocaleLowerCase() === option.value.toLocaleLowerCase() && item.when === option.when) === index)
+      .filter(
+        (option, index, all) =>
+          all.findIndex(
+            (item) =>
+              item.value.toLocaleLowerCase() === option.value.toLocaleLowerCase() &&
+              item.when === option.when,
+          ) === index,
+      )
       .concat([
         { value: '__OTHER__', label: 'Otros (escribir nueva categoría)', when: 'INCOME' },
         { value: '__OTHER__', label: 'Otros (escribir nueva categoría)', when: 'EXPENSE' },
@@ -1503,6 +2517,7 @@ function Finanzas({ data, canWrite, onChanged, notify }: ModuleActionProps) {
                 { value: 'BOB', label: 'BOB' },
                 { value: 'ARS', label: 'ARS' },
                 { value: 'MXN', label: 'MXN' },
+                { value: 'CLP', label: 'CLP' },
                 { value: 'USD', label: 'USD' },
               ],
             },
@@ -1518,13 +2533,78 @@ function Finanzas({ data, canWrite, onChanged, notify }: ModuleActionProps) {
       </Metrics>
       <Card className={styles.tableCard}>
         <Table
-          headers={['FECHA', 'CATEGORÍA', 'TIPO', 'DESCRIPCIÓN', 'MONTO']}
+          headers={[
+            'FECHA',
+            'CATEGORÍA',
+            'TIPO',
+            'DESCRIPCIÓN',
+            'MONTO',
+            ...(canWrite ? ['ACCIÓN'] : []),
+          ]}
           rows={data.finances.map((f) => [
             date(f.transactionDate),
-            text(f.category),
-            text(f.type),
+            translatedText(f.category),
+            translatedText(f.type),
             text(f.description),
             money(f.amount, text(f.currency, 'BOB')),
+            ...(canWrite && num(f.createdBy) === currentUserId
+              ? [
+                  <RoleAction
+                    inline
+                    title="Editar movimiento"
+                    path={`records/finances/${text(f.id)}`}
+                    method="put"
+                    ranchId={num(data.context?.ranchId)}
+                    notify={notify}
+                    onChanged={onChanged}
+                    fields={[
+                      {
+                        name: 'type',
+                        label: 'Tipo',
+                        required: true,
+                        value: text(f.type),
+                        options: [
+                          { value: 'INCOME', label: 'Ingreso' },
+                          { value: 'EXPENSE', label: 'Gasto' },
+                        ],
+                      },
+                      {
+                        name: 'category',
+                        label: 'Categoría',
+                        required: true,
+                        value: text(f.category),
+                      },
+                      {
+                        name: 'amount',
+                        label: 'Monto',
+                        type: 'number',
+                        required: true,
+                        value: text(f.amount),
+                      },
+                      {
+                        name: 'currency',
+                        label: 'Moneda',
+                        required: true,
+                        value: text(f.currency),
+                        options: ['BOB', 'ARS', 'MXN', 'CLP', 'USD'].map((value) => ({
+                          value,
+                          label: value,
+                        })),
+                      },
+                      {
+                        name: 'date',
+                        label: 'Fecha y hora',
+                        type: 'datetime-local',
+                        required: true,
+                        value: datetimeLocal(f.transactionDate),
+                      },
+                      { name: 'description', label: 'Descripción', value: text(f.description, '') },
+                    ]}
+                  />,
+                ]
+              : canWrite
+                ? ['—']
+                : []),
           ])}
         />
       </Card>
@@ -1558,23 +2638,86 @@ function printReport(title: string, ranch: string, sections: ReportSection[]) {
     .join('');
   popup.document
     .write(`<!doctype html><html lang="es"><head><meta charset="utf-8"><title>${safeHtml(title)}</title><style>
-    @page{size:A4 landscape;margin:12mm}*{box-sizing:border-box}body{font:12px Arial,sans-serif;color:#17352c;margin:0}header{border-bottom:3px solid #14683f;margin-bottom:22px;padding-bottom:14px}h1{margin:0 0 7px;font-size:25px}h2{margin:22px 0 3px;font-size:17px;color:#14683f}.meta,.count{color:#6a625b}.table{overflow:hidden;border:1px solid #ddd6cd;border-radius:8px}table{border-collapse:collapse;width:100%;table-layout:auto}th,td{padding:8px;border-bottom:1px solid #e5ded6;text-align:left;vertical-align:top;overflow-wrap:anywhere}th{background:#f3f6f4;font-size:10px;text-transform:uppercase}section{break-inside:avoid;margin-bottom:20px}@media print{button{display:none}}
+    @page{size:A4 landscape;margin:12mm}*{box-sizing:border-box}body{max-width:1500px;margin:0 auto;padding:24px clamp(18px,4vw,64px);font:12px Arial,sans-serif;color:#17352c;background:#f7f9f8}header,section{background:#fff}header{padding:22px 24px 16px;border:1px solid #d7e1dc;border-bottom:3px solid #14683f;border-radius:12px 12px 0 0;margin-bottom:24px}h1{margin:0 0 7px;font-size:25px}h2{margin:0;padding:20px 20px 3px;font-size:17px;color:#14683f}.meta,.count{color:#6a625b}.count{padding:0 20px}.table{margin:0 20px 20px;overflow:auto;border:1px solid #ddd6cd;border-radius:8px}table{border-collapse:collapse;width:100%;table-layout:auto}th,td{padding:9px 12px;border-bottom:1px solid #e5ded6;text-align:left;vertical-align:top;overflow-wrap:anywhere}th{background:#f3f6f4;font-size:10px;text-transform:uppercase}section{max-width:1320px;margin:0 auto 24px;padding-bottom:1px;border:1px solid #d7e1dc;border-radius:12px;break-inside:avoid}@media(max-width:700px){body{padding:12px}.table{margin:0 10px 12px}h2,.count{padding-left:10px;padding-right:10px}}@media print{body{max-width:none;padding:0;background:#fff}header,section{border-left:0;border-right:0}.table{overflow:visible}}
   </style></head><body><header><h1>${safeHtml(title)}</h1><div class="meta">${safeHtml(ranch)} · Generado ${safeHtml(new Date().toLocaleString('es-BO'))}</div></header>${content}<script>window.onload=()=>setTimeout(()=>window.print(),150)</script></body></html>`);
   popup.document.close();
+}
+async function downloadReport(title: string, ranch: string, sections: ReportSection[]) {
+  const [{ jsPDF }, { default: autoTable }] = await Promise.all([
+    import('jspdf'),
+    import('jspdf-autotable'),
+  ]);
+  const document = new jsPDF({ orientation: 'landscape', unit: 'mm', format: 'a4' });
+  const pageWidth = document.internal.pageSize.getWidth();
+  let cursor = 18;
+  document.setTextColor(20, 104, 63);
+  document.setFontSize(20);
+  document.text(title, pageWidth / 2, cursor, { align: 'center' });
+  cursor += 8;
+  document.setTextColor(92, 105, 98);
+  document.setFontSize(9);
+  document.text(
+    `${ranch} · Generado ${new Date().toLocaleString('es-BO')}`,
+    pageWidth / 2,
+    cursor,
+    {
+      align: 'center',
+    },
+  );
+  cursor += 9;
+  for (const section of sections) {
+    if (cursor > 175) {
+      document.addPage();
+      cursor = 16;
+    }
+    document.setTextColor(20, 104, 63);
+    document.setFontSize(13);
+    document.text(section.title, 14, cursor);
+    document.setTextColor(92, 105, 98);
+    document.setFontSize(8);
+    document.text(`${section.rows.length} registro(s)`, pageWidth - 14, cursor, { align: 'right' });
+    autoTable(document, {
+      startY: cursor + 3,
+      head: [section.headers],
+      body: section.rows.length ? section.rows : [['Sin registros disponibles']],
+      margin: { left: 14, right: 14 },
+      theme: 'grid',
+      styles: { fontSize: 7.5, cellPadding: 2.2, textColor: [23, 53, 44] },
+      headStyles: { fillColor: [20, 104, 63], textColor: [255, 255, 255], fontStyle: 'bold' },
+      alternateRowStyles: { fillColor: [245, 248, 246] },
+    });
+    cursor =
+      ((document as unknown as { lastAutoTable?: { finalY: number } }).lastAutoTable?.finalY ??
+        cursor + 15) + 12;
+  }
+  const pages = document.getNumberOfPages();
+  for (let page = 1; page <= pages; page += 1) {
+    document.setPage(page);
+    document.setFontSize(8);
+    document.setTextColor(110, 120, 115);
+    document.text(`Página ${page} de ${pages}`, pageWidth / 2, 202, { align: 'center' });
+  }
+  const filename = title
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-|-$/g, '');
+  document.save(`${filename || 'reporte'}.pdf`);
 }
 function Reportes({ data }: { data: OwnerData }) {
   const sections: ReportSection[] = [
     {
       title: 'Ganado',
-      headers: ['Código', 'Nombre', 'Sexo', 'Raza', 'Peso', 'Zona', 'Estado'],
+      headers: ['Código', 'Caravana', 'Sexo', 'Raza', 'Peso', 'Zona', 'Estado'],
       rows: data.animals.map((a) => [
         text(a.code),
-        text(a.name),
-        text(a.sex),
+        text(a.earTag),
+        translatedText(a.sex),
         text(a.breed),
         `${text(a.weight)} kg`,
         text(a.zone),
-        text(a.healthStatus),
+        translatedText(a.healthStatus),
       ]),
     },
     {
@@ -1628,7 +2771,7 @@ function Reportes({ data }: { data: OwnerData }) {
         text(t.name),
         date(t.startDate),
         date(t.expectedEndDate),
-        text(t.status),
+        translatedText(t.status),
       ]),
     },
     {
@@ -1639,7 +2782,7 @@ function Reportes({ data }: { data: OwnerData }) {
         text(p.objective),
         date(p.startDate),
         date(p.endDate),
-        text(p.status),
+        translatedText(p.status),
       ]),
     },
     {
@@ -1648,7 +2791,7 @@ function Reportes({ data }: { data: OwnerData }) {
       rows: data.inventory.map((i) => [
         text(i.code),
         text(i.name),
-        text(i.category),
+        translatedText(i.category),
         `${text(i.quantity)} ${text(i.unit, '')}`,
         text(i.minimumStock),
         money(i.unitCost),
@@ -1659,16 +2802,11 @@ function Reportes({ data }: { data: OwnerData }) {
       headers: ['Fecha', 'Tipo', 'Categoría', 'Monto', 'Descripción'],
       rows: data.finances.map((f) => [
         date(f.transactionDate),
-        text(f.type),
-        text(f.category),
+        translatedText(f.type),
+        translatedText(f.category),
         money(f.amount, text(f.currency, 'BOB')),
         text(f.description),
       ]),
-    },
-    {
-      title: 'Reportes de campo',
-      headers: ['Fecha', 'Responsable', 'Descripción'],
-      rows: data.fieldReports.map((r) => [date(r.createdAt), text(r.author), text(r.description)]),
     },
   ];
   const ranch = text(data.context?.ranchName, 'Rancho');
@@ -1676,13 +2814,19 @@ function Reportes({ data }: { data: OwnerData }) {
     <>
       <div className={styles.reportHeader}>
         <p>Genera un informe por módulo o reúne toda la información del rancho.</p>
-        <button
-          className={styles.primary}
-          onClick={() => printReport('Reporte general del rancho', ranch, sections)}
-        >
-          <FileDown size={18} />
-          Reporte general PDF
-        </button>
+        <div className={styles.reportActions}>
+          <button onClick={() => printReport('Reporte general del rancho', ranch, sections)}>
+            <FileDown size={18} />
+            Vista previa
+          </button>
+          <button
+            className={styles.primary}
+            onClick={() => void downloadReport('Reporte general del rancho', ranch, sections)}
+          >
+            <Download size={18} />
+            Descargar PDF
+          </button>
+        </div>
       </div>
       <div className={styles.reportGrid}>
         {sections.map((section) => (
@@ -1690,10 +2834,18 @@ function Reportes({ data }: { data: OwnerData }) {
             <ClipboardList />
             <h2>{section.title}</h2>
             <p>{section.rows.length} registro(s) disponibles</p>
-            <button onClick={() => printReport(`Reporte de ${section.title}`, ranch, [section])}>
-              <FileDown size={17} />
-              Generar PDF
-            </button>
+            <div className={styles.reportActions}>
+              <button onClick={() => printReport(`Reporte de ${section.title}`, ranch, [section])}>
+                <FileDown size={17} />
+                Vista previa
+              </button>
+              <button
+                onClick={() => void downloadReport(`Reporte de ${section.title}`, ranch, [section])}
+              >
+                <Download size={17} />
+                Descargar PDF
+              </button>
+            </div>
           </Card>
         ))}
       </div>
@@ -1833,6 +2985,25 @@ function Campo({ data, canWrite, onChanged, notify }: ModuleActionProps) {
               <strong>{text(report.author)}</strong>
               <span>{date(report.createdAt)}</span>
               <p>{text(report.description)}</p>
+              {canWrite && num(report.createdBy) === persistentSession.user()?.id && (
+                <RoleAction
+                  inline
+                  title="Editar reporte"
+                  path={`records/fieldReports/${text(report.id)}`}
+                  method="put"
+                  ranchId={num(data.context?.ranchId)}
+                  notify={notify}
+                  onChanged={onChanged}
+                  fields={[
+                    {
+                      name: 'description',
+                      label: 'Descripción',
+                      required: true,
+                      value: text(report.description),
+                    },
+                  ]}
+                />
+              )}
             </article>
           ))
         ) : (
@@ -1885,6 +3056,12 @@ function Colaboradores({
 }) {
   const [open, setOpen] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [memberToRemove, setMemberToRemove] = useState<null | {
+    id: number;
+    name: string;
+    pending: boolean;
+    stage: 1 | 2;
+  }>(null);
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -1907,6 +3084,21 @@ function Colaboradores({
     }
   }
 
+  async function removeMember() {
+    if (!memberToRemove) return;
+    setSaving(true);
+    try {
+      const result = await ownerDashboardApi.removeCollaborator(memberToRemove.id);
+      notify({ kind: 'success', message: result.message });
+      setMemberToRemove(null);
+      onChanged();
+    } catch (error) {
+      notify({ kind: 'error', message: getFormError(error) });
+    } finally {
+      setSaving(false);
+    }
+  }
+
   return (
     <>
       {canInvite && (
@@ -1919,16 +3111,140 @@ function Colaboradores({
       )}
       <Card className={styles.tableCard}>
         <Table
-          headers={['USUARIO', 'CORREO', 'ROL', 'ESTADO', 'ÚLTIMA ACTUALIZACIÓN']}
-          rows={data.collaborators.map((c) => [
-            text(c.name),
-            text(c.email),
-            text(c.role),
-            <Status>{text(c.status)}</Status>,
-            date(c.lastAccess),
-          ])}
+          headers={[
+            'USUARIO',
+            'CORREO',
+            'ROL',
+            'ESTADO',
+            'ÚLTIMA ACTUALIZACIÓN',
+            ...(canInvite ? ['ACCIÓN'] : []),
+          ]}
+          rows={data.collaborators.map((c) => {
+            const collaboratorName = text(c.name);
+            const collaboratorPhoto =
+              typeof c.profileImageData === 'string' ? c.profileImageData.trim() : '';
+            const collaboratorInitials = collaboratorName
+              .trim()
+              .split(/\s+/)
+              .filter(Boolean)
+              .slice(0, 2)
+              .map((part) => part.charAt(0))
+              .join('')
+              .toUpperCase();
+            const row: ReactNode[] = [
+              <span className={styles.memberIdentity}>
+                <span className={styles.memberAvatar} aria-hidden="true">
+                  {collaboratorInitials || '?'}
+                  {collaboratorPhoto && (
+                    <img
+                      src={collaboratorPhoto}
+                      alt=""
+                      onError={(event) => {
+                        event.currentTarget.style.display = 'none';
+                      }}
+                    />
+                  )}
+                </span>
+                <span className={styles.memberName}>{collaboratorName}</span>
+              </span>,
+              text(c.email),
+              text(c.role),
+              <Status>{text(c.status)}</Status>,
+              date(c.lastAccess),
+            ];
+            if (canInvite)
+              row.push(
+                text(c.role) === 'Propietario' ? (
+                  '—'
+                ) : (
+                  <button
+                    className={styles.removeMemberButton}
+                    type="button"
+                    onClick={() =>
+                      setMemberToRemove({
+                        id: num(c.id),
+                        name: text(c.name),
+                        pending: text(c.status) === 'INVITED',
+                        stage: 1,
+                      })
+                    }
+                  >
+                    <UserMinus size={17} />
+                    {text(c.status) === 'INVITED' ? 'Cancelar invitación' : 'Expulsar'}
+                  </button>
+                ),
+              );
+            return row;
+          })}
         />
       </Card>
+      {memberToRemove && (
+        <div
+          className={styles.modalBackdrop}
+          onMouseDown={() => !saving && setMemberToRemove(null)}
+        >
+          <section
+            className={`${styles.modal} ${styles.confirmModal}`}
+            role="alertdialog"
+            aria-modal="true"
+            aria-labelledby="remove-member-title"
+            onMouseDown={(event) => event.stopPropagation()}
+          >
+            <header>
+              <h2 id="remove-member-title">
+                {memberToRemove.stage === 1
+                  ? memberToRemove.pending
+                    ? 'Cancelar invitación'
+                    : 'Expulsar miembro'
+                  : 'Confirmación final'}
+              </h2>
+              <button aria-label="Cerrar" onClick={() => setMemberToRemove(null)} disabled={saving}>
+                <X />
+              </button>
+            </header>
+            <div className={styles.confirmCopy}>
+              <strong>
+                {memberToRemove.stage === 1
+                  ? memberToRemove.pending
+                    ? `¿Deseas cancelar la invitación de ${memberToRemove.name}?`
+                    : `¿Deseas expulsar a ${memberToRemove.name} del rancho?`
+                  : memberToRemove.pending
+                    ? `¿Confirmas definitivamente la cancelación de la invitación de ${memberToRemove.name}?`
+                    : `¿Confirmas definitivamente la expulsión de ${memberToRemove.name}?`}
+              </strong>
+              <p>
+                {memberToRemove.pending
+                  ? 'La invitación quedará anulada y el espacio volverá a estar disponible.'
+                  : 'Se revocarán sus accesos y el espacio ocupado volverá a estar disponible para una nueva invitación.'}
+              </p>
+            </div>
+            <footer>
+              <button type="button" onClick={() => setMemberToRemove(null)} disabled={saving}>
+                Cancelar
+              </button>
+              {memberToRemove.stage === 1 ? (
+                <button
+                  className={styles.dangerButton}
+                  type="button"
+                  onClick={() => setMemberToRemove({ ...memberToRemove, stage: 2 })}
+                >
+                  Continuar
+                </button>
+              ) : (
+                <button
+                  className={styles.dangerButton}
+                  type="button"
+                  onClick={removeMember}
+                  disabled={saving}
+                >
+                  {saving ? <LoaderCircle className={styles.spin} /> : <UserMinus size={17} />}
+                  {memberToRemove.pending ? 'Sí, cancelar invitación' : 'Sí, expulsar'}
+                </button>
+              )}
+            </footer>
+          </section>
+        </div>
+      )}
       {open && (
         <div className={styles.modalBackdrop} onMouseDown={() => !saving && setOpen(false)}>
           <section
@@ -1982,6 +3298,114 @@ function Colaboradores({
     </>
   );
 }
+function Ranchos({ data, onChanged, notify }: Omit<ModuleActionProps, 'canWrite'>) {
+  const limits = (
+    typeof data.subscription?.limits === 'string'
+      ? JSON.parse(data.subscription.limits)
+      : (data.subscription?.limits ?? {})
+  ) as Record<string, number>;
+  const limit = Number(limits.RANCHES ?? 0);
+  const atLimit = limit === 0 || (limit > 0 && data.ranches.length >= limit);
+  return (
+    <>
+      <div className={styles.moduleToolbar}>
+        <div>
+          <strong>
+            {data.ranches.length} de {limit < 0 ? 'ranchos ilimitados' : `${limit} ranchos`}
+          </strong>
+          <span className={styles.muted}>
+            {atLimit
+              ? 'Alcanzaste el límite de tu plan. Puedes ampliarlo desde Mi suscripción.'
+              : 'Puedes registrar otro rancho con tu plan actual.'}
+          </span>
+        </div>
+        <RoleAction
+          inline
+          title="Registrar rancho"
+          path="ranches"
+          ranchId={num(data.context?.ranchId)}
+          notify={notify}
+          onChanged={onChanged}
+          disabled={atLimit}
+          fields={[
+            { name: 'name', label: 'Nombre del rancho', required: true },
+            ...ranchLocationFields(),
+            {
+              name: 'surface',
+              label: 'Superficie (hectáreas)',
+              type: 'number',
+              step: '0.01',
+              min: '0.01',
+            },
+            {
+              name: 'productionType',
+              label: 'Tipo de producción',
+              required: true,
+              options: ['Cría', 'Leche', 'Engorde', 'Doble propósito', 'Mixto', 'Otro'].map(
+                (value) => ({ value, label: value }),
+              ),
+            },
+          ]}
+        />
+      </div>
+      <div className={styles.zoneGrid}>
+        {data.ranches.map((ranch) => (
+          <Card key={text(ranch.ranchId)}>
+            <Warehouse className={styles.metricIcon} />
+            <h2>{text(ranch.ranchName)}</h2>
+            <p>
+              {[text(ranch.city, ''), text(ranch.department, ''), text(ranch.country, '')]
+                .filter(Boolean)
+                .join(', ')}
+            </p>
+            <span className={styles.muted}>
+              {text(ranch.productionType, 'Producción no especificada')}
+              {ranch.surface ? ` · ${text(ranch.surface)} ha` : ''}
+            </span>
+            <RoleAction
+              inline
+              title="Editar rancho"
+              path={`records/ranches/${text(ranch.ranchId)}`}
+              method="put"
+              ranchId={num(ranch.ranchId)}
+              notify={notify}
+              onChanged={onChanged}
+              fields={[
+                {
+                  name: 'name',
+                  label: 'Nombre del rancho',
+                  required: true,
+                  value: text(ranch.ranchName),
+                },
+                ...ranchLocationFields(
+                  text(ranch.country, 'Bolivia'),
+                  text(ranch.department, ''),
+                  text(ranch.city, ''),
+                ),
+                {
+                  name: 'surface',
+                  label: 'Superficie (hectáreas)',
+                  type: 'number',
+                  step: '0.01',
+                  value: text(ranch.surface, ''),
+                },
+                {
+                  name: 'productionType',
+                  label: 'Tipo de producción',
+                  required: true,
+                  value: text(ranch.productionType),
+                  options: ['Cría', 'Leche', 'Engorde', 'Doble propósito', 'Mixto', 'Otro'].map(
+                    (value) => ({ value, label: value }),
+                  ),
+                },
+              ]}
+            />
+          </Card>
+        ))}
+      </div>
+    </>
+  );
+}
 function Suscripcion({ data, plans }: { data: OwnerData; plans: Array<Record<string, unknown>> }) {
   const s = data.subscription;
   const navigate = useNavigate();
@@ -1998,17 +3422,22 @@ function Suscripcion({ data, plans }: { data: OwnerData; plans: Array<Record<str
     ['Ranchos', data.ranches.length, currentLimits.RANCHES],
   ] as Array<[string, number, number]>;
   const choosePlan = (plan: Record<string, unknown>) => {
-    sessionStorage.setItem('changePlan', JSON.stringify(plan));
+    sessionStorage.setItem(
+      'changePlan',
+      JSON.stringify({ ...plan, ranchId: num(data.context?.ranchId) }),
+    );
     navigate('/cambiar-plan');
   };
   return (
     <>
       {s ? (
-        <Metrics>
-          <Metric label="PLAN ACTUAL" value={text(s.plan)} Icon={CreditCard} />
-          <Metric label="ESTADO" value={text(s.status)} Icon={CheckCircle2} />
-          <Metric label="FECHA FINAL" value={date(s.endDate)} Icon={CalendarDays} />
-        </Metrics>
+        <div className={styles.currentPlanSummary} data-plan={text(s.planCode).toLowerCase()}>
+          <Metrics>
+            <Metric label="PLAN ACTUAL" value={text(s.plan)} Icon={CreditCard} />
+            <Metric label="ESTADO" value={translatedText(s.status)} Icon={CheckCircle2} />
+            <Metric label="FECHA FINAL" value={date(s.endDate)} Icon={CalendarDays} />
+          </Metrics>
+        </div>
       ) : (
         <Card>
           <Empty label="No existe una suscripción activa para la organización." />
@@ -2045,8 +3474,9 @@ function Suscripcion({ data, plans }: { data: OwnerData; plans: Array<Record<str
             typeof p.limits === 'string' ? JSON.parse(p.limits) : (p.limits ?? {})
           ) as Record<string, number>;
           const isCurrent = text(s?.planCode) === text(p.code).toUpperCase();
+          const planClass = styles[`plan${text(p.code).toUpperCase()}`] ?? '';
           return (
-            <Card key={text(p.id)}>
+            <Card key={text(p.id)} className={`${styles.subscriptionPlan} ${planClass}`}>
               <CreditCard />
               <h2>{text(p.name)}</h2>
               <strong className={styles.metricValue}>
@@ -2078,6 +3508,9 @@ function Suscripcion({ data, plans }: { data: OwnerData; plans: Array<Record<str
               >
                 {isCurrent ? 'Plan actual' : 'Cambiar a este plan'}
               </button>
+              <small className={styles.muted}>
+                Convertido desde USD para {text(p.country)} · tipo de cambio referencial
+              </small>
             </Card>
           );
         })}
@@ -2087,6 +3520,7 @@ function Suscripcion({ data, plans }: { data: OwnerData; plans: Array<Record<str
 }
 const roleLabels: Record<AuthUser['role'], string> = {
   PLATFORM_ADMIN: 'Administrador de plataforma',
+  SUPPORT: 'Soporte',
   RANCH_OWNER: 'Propietario',
   CO_OWNER: 'Co-Propietario',
   VETERINARIAN: 'Veterinario',
@@ -2095,9 +3529,12 @@ const roleLabels: Record<AuthUser['role'], string> = {
 };
 const sectionsByRole: Record<AuthUser['role'], OwnerSection[]> = {
   PLATFORM_ADMIN: ownerNavigation.map((item) => item.id),
-  RANCH_OWNER: ownerNavigation.map((item) => item.id),
-  CO_OWNER: ownerNavigation.map((item) => item.id),
-  VETERINARIAN: ['dashboard', 'pesajes', 'veterinaria', 'notificaciones'],
+  SUPPORT: [],
+  RANCH_OWNER: ownerNavigation.filter((item) => item.id !== 'campo').map((item) => item.id),
+  CO_OWNER: ownerNavigation
+    .filter((item) => !['ranchos', 'campo'].includes(item.id))
+    .map((item) => item.id),
+  VETERINARIAN: ['dashboard', 'pesajes', 'veterinaria', 'notificaciones', 'soporte', 'perfil'],
   FIELD_COLLABORATOR: [
     'dashboard',
     'ganado',
@@ -2105,13 +3542,15 @@ const sectionsByRole: Record<AuthUser['role'], OwnerSection[]> = {
     'inventario',
     'campo',
     'notificaciones',
+    'soporte',
+    'perfil',
   ],
-  PARTNER: ['dashboard', 'finanzas', 'reportes', 'notificaciones'],
+  PARTNER: ['dashboard', 'finanzas', 'reportes', 'notificaciones', 'soporte', 'perfil'],
 };
 export function OwnerDashboardPage() {
   const { section = 'dashboard' } = useParams(),
     navigate = useNavigate();
-  const user = useMemo(() => persistentSession.user(), []);
+  const [user, setUser] = useState<AuthUser | null>(() => persistentSession.user());
   const allowedSections = user ? sectionsByRole[user.role] : [];
   const active = (
     allowedSections.includes(section as OwnerSection) ? section : 'dashboard'
@@ -2125,7 +3564,12 @@ export function OwnerDashboardPage() {
     [toast, setToast] = useState<{ kind: 'success' | 'error'; message: string } | null>(null);
   const load = (ranchId = selectedRanch) => {
     setLoading(true);
-    Promise.all([ownerDashboardApi.data(ranchId), ownerDashboardApi.plans()])
+    ownerDashboardApi
+      .data(ranchId)
+      .then(
+        async (d) =>
+          [d, await ownerDashboardApi.plans(text(d.context?.country, 'Bolivia'))] as const,
+      )
       .then(([d, p]) => {
         setData(d);
         setPlans(p);
@@ -2146,11 +3590,6 @@ export function OwnerDashboardPage() {
     else if (user?.role === 'PARTNER') navigate('/propietario/finanzas');
     else if (user?.role === 'FIELD_COLLABORATOR') navigate('/propietario/ganado');
   };
-  useEffect(() => {
-    if (!toast) return;
-    const id = setTimeout(() => setToast(null), 3500);
-    return () => clearTimeout(id);
-  }, [toast]);
   if (!persistentSession.token() || !user) return <Navigate to="/login" replace />;
   const markRead = () =>
     ownerDashboardApi
@@ -2162,12 +3601,28 @@ export function OwnerDashboardPage() {
       .catch(() =>
         setToast({ kind: 'error', message: 'No se pudieron actualizar las notificaciones.' }),
       );
+  const respondInvitation = (invitationId: number, accept: boolean) =>
+    ownerDashboardApi
+      .respondInvitation(invitationId, accept)
+      .then((result) => {
+        setToast({ kind: 'success', message: result.message });
+        load();
+      })
+      .catch((error) => setToast({ kind: 'error', message: getFormError(error) }));
   const views: Record<OwnerSection, ReactNode> = {
-    dashboard: <Dashboard data={data} role={user.role} onSelect={selectRanch} />,
+    dashboard: (
+      <Dashboard
+        data={data}
+        role={user.role}
+        onSelect={selectRanch}
+        onInvitationRespond={respondInvitation}
+      />
+    ),
     ganado: (
       <Ganado
         data={data}
         canWrite={['RANCH_OWNER', 'CO_OWNER', 'FIELD_COLLABORATOR'].includes(user.role)}
+        canManage={['RANCH_OWNER', 'CO_OWNER'].includes(user.role)}
         onChanged={load}
         notify={setToast}
       />
@@ -2229,47 +3684,85 @@ export function OwnerDashboardPage() {
       />
     ),
     suscripcion: <Suscripcion data={data} plans={plans} />,
+    ranchos: <Ranchos data={data} onChanged={load} notify={setToast} />,
+    perfil: <ProfileSettings user={user} notify={setToast} onUpdated={setUser} />,
+    soporte: (
+      <SupportCenter ranchId={num(data.context?.ranchId) || selectedRanch} notify={setToast} />
+    ),
   };
   const ranch = text(data.context?.ranchName, 'Mi Rancho');
+  const usesOwnerSelector = ['CO_OWNER', 'VETERINARIAN', 'FIELD_COLLABORATOR', 'PARTNER'].includes(
+    user.role,
+  );
+  const owners = data.ranches.reduce<Array<{ id: string; name: string }>>((result, item) => {
+    const id = text(item.ownerUserId, '');
+    if (id && !result.some((owner) => owner.id === id))
+      result.push({ id, name: text(item.ownerName, text(item.organizationName)) });
+    return result;
+  }, []);
+  const activeOwnerId = text(data.context?.ownerUserId, owners[0]?.id ?? '');
+  const visibleRanches = usesOwnerSelector
+    ? data.ranches.filter((item) => text(item.ownerUserId, '') === activeOwnerId)
+    : data.ranches;
   return (
     <div className={styles.shell}>
-      {toast && (
-        <div
-          className={`${styles.toast} ${toast.kind === 'error' ? styles.toastError : styles.toastSuccess}`}
-          role="alert"
-          aria-live="assertive"
-        >
-          {toast.kind === 'error' ? <XCircle /> : <CheckCircle2 />}
-          {toast.message}
-        </div>
-      )}
+      {toast && <FeedbackToast notice={toast} onClose={() => setToast(null)} />}
       <aside className={styles.sidebar}>
         <div className={styles.brand}>
           <b>G</b>GanadoIA
         </div>
-        <label>
-          Rancho activo
-          <select
-            value={text(data.context?.ranchId, '')}
-            onChange={(event) => selectRanch(Number(event.target.value))}
-          >
-            {data.ranches.map((item) => (
-              <option value={text(item.ranchId)} key={text(item.ranchId)}>
-                {text(item.ranchName)}
-              </option>
-            ))}
-          </select>
-        </label>
+        <div className={styles.ranchSelectors}>
+          {usesOwnerSelector && (
+            <label>
+              Propietario
+              <select
+                value={activeOwnerId}
+                disabled={!owners.length}
+                onChange={(event) => {
+                  const firstRanch = data.ranches.find(
+                    (item) => text(item.ownerUserId, '') === event.target.value,
+                  );
+                  if (firstRanch) selectRanch(num(firstRanch.ranchId));
+                }}
+              >
+                {owners.map((owner) => (
+                  <option value={owner.id} key={owner.id}>
+                    {owner.name}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
+          <label>
+            Rancho activo
+            <select
+              value={text(data.context?.ranchId, '')}
+              disabled={!visibleRanches.length}
+              onChange={(event) => selectRanch(Number(event.target.value))}
+            >
+              {visibleRanches.map((item) => (
+                <option value={text(item.ranchId)} key={text(item.ranchId)}>
+                  {text(item.ranchName)}
+                </option>
+              ))}
+            </select>
+          </label>
+        </div>
         <nav>
           {[
             ...new Set(
-              ownerNavigation.filter((n) => allowedSections.includes(n.id)).map((n) => n.group),
+              ownerNavigation
+                .filter((n) => allowedSections.includes(n.id) && n.id !== 'notificaciones')
+                .map((n) => n.group),
             ),
           ].map((g) => (
             <div key={g}>
               <small>{g}</small>
               {ownerNavigation
-                .filter((n) => n.group === g && allowedSections.includes(n.id))
+                .filter(
+                  (n) =>
+                    n.group === g && allowedSections.includes(n.id) && n.id !== 'notificaciones',
+                )
                 .map((n) => {
                   const Icon = icons[n.id];
                   return (
@@ -2291,7 +3784,13 @@ export function OwnerDashboardPage() {
           ))}
         </nav>
         <div className={styles.profile}>
-          <b>{user.firstName[0]}</b>
+          <b>
+            {user.profileImageData ? (
+              <img src={user.profileImageData} alt="Foto de perfil" />
+            ) : (
+              user.firstName[0]
+            )}
+          </b>
           <div>
             <strong>
               {user.firstName} {user.lastName}
@@ -2304,6 +3803,19 @@ export function OwnerDashboardPage() {
         <header className={styles.topbar}>
           <strong>{ranch}</strong>
           <div>
+            <ThemeToggle />
+            {allowedSections.includes('notificaciones') && (
+              <button
+                className={styles.notificationButton}
+                aria-label="Abrir notificaciones"
+                onClick={() => navigate('/propietario/notificaciones')}
+              >
+                <Bell size={19} />
+                {data.notifications.some((item) => !item.isRead) && (
+                  <i>{data.notifications.filter((item) => !item.isRead).length}</i>
+                )}
+              </button>
+            )}
             <span className={styles.connected}>
               <CheckCircle2 size={16} />
               Conectado

@@ -1,0 +1,320 @@
+.page {
+  min-height: 100vh;
+  padding: 36px 18px;
+  background: radial-gradient(circle at 85% 0%, rgb(32 139 84 / 9%), transparent 28rem), #f5f8f6;
+  color: #17352b;
+}
+.header {
+  max-width: 840px;
+  margin: auto;
+  text-align: center;
+}
+.brand {
+  color: #17643f;
+  font-size: 1.4rem;
+  font-weight: 800;
+}
+.progress {
+  display: grid;
+  max-width: 840px;
+  margin: 28px auto;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 7px;
+  padding: 5px;
+  border-radius: 999px;
+  background: rgb(255 255 255 / 65%);
+}
+.bar {
+  height: 8px;
+  border-radius: 8px;
+  background: #e5e2db;
+}
+.active {
+  background: linear-gradient(90deg, #23915e, #11683f);
+  box-shadow: 0 3px 10px rgb(20 115 71 / 20%);
+}
+.card {
+  max-width: 840px;
+  margin: auto;
+  padding: clamp(24px, 5vw, 44px);
+  border: 1px solid #ddd8ce;
+  border-color: #dfe7e2;
+  border-radius: 22px;
+  background: white;
+  box-shadow: 0 22px 60px rgb(12 61 40 / 9%);
+}
+.form {
+  display: grid;
+  gap: 18px;
+}
+.row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px;
+}
+.field {
+  display: grid;
+  gap: 7px;
+  font-weight: 700;
+}
+.field input,
+.field select,
+.field textarea {
+  width: 100%;
+  padding: 13px;
+  border: 1px solid #d4d7d1;
+  min-height: 50px;
+  border-radius: 12px;
+  background: #fbfdfc;
+}
+.field textarea {
+  min-height: 112px;
+  resize: vertical;
+}
+.field input:focus,
+.field select:focus,
+.field textarea:focus {
+  border-color: #25835b;
+  outline: 0;
+  box-shadow: 0 0 0 4px rgb(25 135 84 / 11%);
+}
+.field input[readonly] {
+  background: #f1f3f1;
+  color: #637069;
+}
+.actions {
+  display: flex;
+  margin-top: 26px;
+  padding-top: 20px;
+  border-top: 1px solid #e1ddd5;
+  gap: 12px;
+  justify-content: space-between;
+}
+.button {
+  min-height: 46px;
+  padding: 0 22px;
+  border: 0;
+  border-radius: 12px;
+  background: linear-gradient(135deg, #177d4c, #0f5d3a);
+  color: white;
+  cursor: pointer;
+  font-weight: 800;
+}
+.button:not(:disabled):hover {
+  box-shadow: 0 10px 24px rgb(18 104 63 / 22%);
+  transform: translateY(-1px);
+}
+.secondary {
+  background: #eaf2ee;
+  color: #17643f;
+}
+.skip {
+  border: 0;
+  background: transparent;
+  color: #17643f;
+  cursor: pointer;
+  font-weight: 700;
+}
+.summary {
+  display: grid;
+  padding: 20px;
+  border-radius: 12px;
+  background: #f4f8f5;
+  grid-template-columns: 1fr auto;
+  gap: 12px;
+}
+.success {
+  padding: 14px;
+  border: 1px solid #a8e9c2;
+  border-radius: 10px;
+  background: #effcf4;
+  color: #087c3a;
+}
+.error {
+  padding: 12px;
+  border-radius: 9px;
+  background: #fff0f0;
+  color: #a52a2a;
+}
+.entryForm {
+  display: grid;
+  padding: 18px;
+  border: 1px solid #e1ddd5;
+  border-radius: 12px;
+  border-color: #dce8e1;
+  background: #f6faf8;
+  gap: 14px;
+}
+.list {
+  display: grid;
+  margin: 22px 0 0;
+  padding: 0;
+  gap: 10px;
+  list-style: none;
+}
+.listItem {
+  display: flex;
+  padding: 13px 15px;
+  border: 1px solid #d9e3dd;
+  border-radius: 10px;
+  background: #fff;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+}
+.listItem small {
+  display: block;
+  margin-top: 3px;
+  color: #69766f;
+}
+.remove {
+  border: 0;
+  background: transparent;
+  color: #a52a2a;
+  cursor: pointer;
+  font-weight: 700;
+}
+.count {
+  color: #17643f;
+  font-weight: 800;
+}
+:global(:root[data-theme='dark']) .page {
+  background: radial-gradient(circle at 85% 0%, rgb(32 139 84 / 12%), transparent 28rem), #0d1713;
+  color: #edf7f1;
+}
+:global(:root[data-theme='dark']) .progress,
+:global(:root[data-theme='dark']) .card {
+  border-color: #30473d;
+  background: #14231d;
+  color: #edf7f1;
+}
+:global(:root[data-theme='dark']) .bar {
+  background: #304139;
+}
+:global(:root[data-theme='dark']) .summary,
+:global(:root[data-theme='dark']) .entryForm,
+:global(:root[data-theme='dark']) .listItem {
+  border-color: #30473d;
+  background: #1a2b24;
+  color: #edf7f1;
+}
+:global(:root[data-theme='dark']) .listItem small,
+:global(:root[data-theme='dark']) .field input[readonly] {
+  color: #b7c7bf;
+}
+:global(:root[data-theme='dark']) .field input,
+:global(:root[data-theme='dark']) .field select,
+:global(:root[data-theme='dark']) .field textarea {
+  border-color: #49665a;
+  background: #192a23;
+  color: #edf7f1;
+}
+:global(:root[data-theme='dark']) .secondary {
+  background: #264137;
+  color: #9ae4ba;
+}
+:global(:root[data-theme='dark']) .skip,
+:global(:root[data-theme='dark']) .count,
+:global(:root[data-theme='dark']) .brand {
+  color: #78d5a4;
+}
+:global(:root[data-theme='dark']) .actions {
+  border-color: #30473d;
+}
+@media (max-width: 620px) {
+  .row {
+    grid-template-columns: 1fr;
+  }
+}
+
+.page {
+  padding: clamp(16px, 3vw, 38px);
+}
+
+.header,
+.progress,
+.card {
+  width: min(100%, 920px);
+}
+
+.card {
+  padding: clamp(20px, 3vw, 32px);
+}
+
+.card h1,
+.card h2 {
+  font-size: clamp(1.65rem, 2.5vw, 2.1rem);
+}
+
+.header,
+.progress,
+.card {
+  width: min(100%, 980px);
+  margin-inline: auto;
+}
+.header {
+  margin-bottom: 24px;
+}
+.progress {
+  margin-bottom: 22px;
+  padding: 20px 24px;
+}
+.card h1,
+.card h2 {
+  margin-top: 0;
+  font-size: clamp(1.75rem, 3vw, 2.35rem);
+}
+.entryForm,
+.summary {
+  padding: 22px;
+  border-radius: 16px;
+}
+.actions {
+  margin-top: 28px;
+}
+
+/* Estructura más clara para completar configuraciones extensas. */
+.page {
+  padding: clamp(18px, 4vw, 52px);
+}
+.progress,
+.card {
+  border-radius: 20px;
+  box-shadow: 0 12px 34px rgb(15 45 32 / 8%);
+}
+.card {
+  padding: clamp(24px, 4vw, 42px);
+}
+.row {
+  gap: 18px;
+}
+.field {
+  gap: 8px;
+}
+.field input,
+.field select {
+  min-height: 48px;
+}
+.actions {
+  gap: 12px;
+  padding-top: 22px;
+}
+.actions button {
+  min-height: 46px;
+}
+.listItem {
+  min-height: 58px;
+  border-radius: 12px;
+}
+:global(:root[data-theme='dark']) .progress,
+:global(:root[data-theme='dark']) .card {
+  box-shadow: 0 16px 40px rgb(0 0 0 / 24%);
+}
+@media (max-width: 620px) {
+  .page {
+    padding: 14px;
+  }
+  .card {
+    padding: 22px 18px;
+  }
+}
