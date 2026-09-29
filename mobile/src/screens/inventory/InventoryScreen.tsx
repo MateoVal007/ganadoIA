@@ -21,11 +21,6 @@ import { typography } from '../../theme/typography';
 
 const categories: Array<{ value: InventoryCategory; label: string }> = [
   { value: 'FOOD', label: 'Alimento' },
-  { value: 'MEDICATION', label: 'Medicamento' },
-  { value: 'VACCINE', label: 'Vacuna' },
-  { value: 'TOOL', label: 'Herramienta' },
-  { value: 'SUPPLY', label: 'Insumo' },
-  { value: 'OTHER', label: 'Otro' },
 ];
 const units = [
   ['kg', 'Kilogramo (kg)'],
@@ -106,7 +101,7 @@ export function InventoryScreen() {
     setForm({
       code: text(item.code, ''),
       name: text(item.name, ''),
-      category: (item.category as InventoryCategory) ?? 'OTHER',
+      category: 'FOOD',
       customCategory: '',
       unit: text(item.unit, 'kg'),
       quantity: text(item.quantity, '0'),
@@ -124,10 +119,6 @@ export function InventoryScreen() {
       setNotice({ kind: 'error', message: 'Completa código, producto y cantidad.' });
       return;
     }
-    if (form.category === 'OTHER' && !form.customCategory.trim()) {
-      setNotice({ kind: 'error', message: 'Especifica la categoría del producto.' });
-      return;
-    }
     setSaving(true);
     setNotice(null);
     const input: InventoryInput = {
@@ -135,7 +126,6 @@ export function InventoryScreen() {
       code: form.code.trim(),
       name: form.name.trim(),
       category: form.category,
-      customCategory: form.category === 'OTHER' ? form.customCategory.trim() : undefined,
       unit: form.unit,
       quantity: Number(form.quantity),
       minimumStock: form.minimumStock ? Number(form.minimumStock) : undefined,
@@ -256,13 +246,6 @@ export function InventoryScreen() {
               ))}
             </View>
           </View>
-          {form.category === 'OTHER' && (
-            <TextField
-              label="Especifica la otra categoría"
-              value={form.customCategory}
-              onChangeText={(v) => setForm((f) => ({ ...f, customCategory: v }))}
-            />
-          )}
           <View style={{ gap: spacing.s1 }}>
             <Text style={styles.label}>Unidad</Text>
             <View style={styles.chipRow}>

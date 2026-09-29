@@ -66,6 +66,11 @@ ownerDashboardRouter.post(
   authenticate,
   asyncHandler(ownerDashboardController.createFeedingPlan),
 );
+ownerDashboardRouter.put(
+  '/feeding-plans/:id',
+  authenticate,
+  asyncHandler(ownerDashboardController.updateFeedingPlan),
+);
 ownerDashboardRouter.post(
   '/animals',
   authenticate,

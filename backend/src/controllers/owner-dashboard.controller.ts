@@ -101,23 +101,17 @@ const financeSchema = z.object({
   date: z.string().datetime(),
   description: z.string().trim().max(255).optional(),
 });
-const inventorySchema = z
-  .object({
+const inventorySchema = z.object({
     ranchId,
     code: z.string().trim().min(1).max(100),
     name: z.string().trim().min(2).max(150),
-    category: z.enum(['FOOD', 'MEDICATION', 'VACCINE', 'TOOL', 'SUPPLY', 'OTHER']),
-    customCategory: z.string().trim().min(2).max(80).optional(),
+    category: z.literal('FOOD'),
     unit: z.string().trim().min(1).max(30),
     quantity: z.number().nonnegative(),
     minimumStock: z.number().nonnegative().optional(),
     unitCost: z.number().nonnegative().optional(),
     description: z.string().trim().max(2000).optional(),
-  })
-  .refine((input) => input.category !== 'OTHER' || Boolean(input.customCategory), {
-    path: ['customCategory'],
-    message: 'Especifica la categoría del producto.',
-  });
+});
 const ranchSchema = z.object({
   name: z.string().trim().min(2).max(150),
   country: z.string().trim().min(2).max(100),
@@ -135,22 +129,39 @@ const fieldReportSchema = z.object({
     .refine((v) => v.startsWith('data:image/'), 'El archivo debe ser una imagen.')
     .optional(),
 });
-const feedingPlanSchema = z.object({
-  ranchId,
-  name: z.string().trim().min(2).max(150),
-  objective: z.enum([
-    'MAINTENANCE',
-    'GROWTH',
-    'FATTENING',
-    'REPRODUCTION',
-    'MILK',
-    'RECOVERY',
-    'OTHER',
-  ]),
-  startDate: z.string().date().optional(),
-  endDate: z.string().date().optional(),
-  description: z.string().trim().max(2000).optional(),
-});
+const feedingPlanSchema = z
+  .object({
+    ranchId,
+    name: z.string().trim().min(2).max(150),
+    objective: z.enum([
+      'MAINTENANCE',
+      'GROWTH',
+      'FATTENING',
+      'REPRODUCTION',
+      'MILK',
+      'RECOVERY',
+      'OTHER',
+    ]),
+    startDate: z.string().date().optional(),
+    endDate: z.string().date().optional(),
+    description: z.string().trim().max(2000).optional(),
+    status: z.enum(['ACTIVE', 'PAUSED', 'COMPLETED', 'CANCELLED']).optional(),
+    // Ración diaria por animal de cada producto del inventario.
+    items: z
+      .array(
+        z.object({
+          inventoryItemId: z.number().int().positive(),
+          dailyQuantity: z.number().positive().max(100000),
+        }),
+      )
+      .max(30)
+      .optional(),
+    zoneIds: z.array(z.number().int().positive()).max(200).optional(),
+  })
+  .refine((input) => !input.endDate || !input.startDate || input.endDate >= input.startDate, {
+    path: ['endDate'],
+    message: 'La fecha final debe ser igual o posterior a la inicial.',
+  });
 const planChangeSchema = z.object({
   planCode: z.enum(['BASIC', 'STANDARD', 'PREMIUM', 'PLATINUM']),
   billingPeriod: z.enum(['MONTHLY', 'ANNUAL']),
@@ -445,5 +456,14 @@ export const ownerDashboardController = {
         feedingPlanSchema.parse(request.body),
       ),
       201,
+    )) satisfies RequestHandler,
+  updateFeedingPlan: (async (request, response) =>
+    jsonView(
+      response,
+      await roleActionsService.updateFeedingPlan(
+        userId(request),
+        ranchId.parse(request.params.id),
+        feedingPlanSchema.parse(request.body),
+      ),
     )) satisfies RequestHandler,
 };

@@ -20,6 +20,7 @@ export interface OwnerData {
   financialCategories: Array<Record<string, unknown>>;
   fieldReports: Array<Record<string, unknown>>;
   feedingPlans: Array<Record<string, unknown>>;
+  feedingRecords: Array<Record<string, unknown>>;
   pendingInvitations: Array<Record<string, unknown>>;
   subscription: null | Record<string, unknown>;
 }

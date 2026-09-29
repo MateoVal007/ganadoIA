@@ -115,6 +115,7 @@ const empty: OwnerData = {
   financialCategories: [],
   fieldReports: [],
   feedingPlans: [],
+  feedingRecords: [],
   pendingInvitations: [],
   subscription: null,
 };
@@ -323,6 +324,15 @@ function RoleAction({
       input.category = String(input.categoryCustom ?? '').trim();
       delete input.categoryCustom;
     }
+    // Se registra lo pagado por toda la compra; el sistema guarda el costo por unidad.
+    if (path === 'inventory' && input.totalPrice !== undefined) {
+      if (!num(input.quantity)) {
+        notify({ kind: 'error', message: 'Indica la cantidad para calcular el costo por unidad.' });
+        return;
+      }
+      input.unitCost = Math.round((num(input.totalPrice) / num(input.quantity)) * 100) / 100;
+      delete input.totalPrice;
+    }
     if (path === 'inventory' && input.category === 'OTHER') {
       input.customCategory = String(input.categoryCustom ?? '').trim();
       delete input.categoryCustom;
@@ -480,8 +490,8 @@ function RoleAction({
                           type={field.type ?? 'text'}
                           required={field.required}
                           defaultValue={field.value}
-                          step={field.step}
-                          min={field.min}
+                          step={field.step ?? (field.type === 'number' ? 'any' : undefined)}
+                          min={field.min ?? (field.type === 'number' ? '0' : undefined)}
                           max={field.max}
                         />
                       )}
@@ -545,6 +555,7 @@ const statusLabels: Record<string, string> = {
   TRANSFERRED: 'Transferida',
   MISSING: 'Extraviada',
   PLANNED: 'Planificado',
+  PAUSED: 'Pausado',
   COMPLETED: 'Completado',
   CANCELLED: 'Cancelado',
   APPROVED: 'Aprobado',
@@ -601,6 +612,7 @@ const statusTone: Record<string, string> = {
   EXPIRED: 'statusDanger',
   VENCIDO: 'statusDanger',
   CANCELLED: 'statusNeutral',
+  PAUSED: 'statusWarning',
   INACTIVE: 'statusNeutral',
   SOLD: 'statusNeutral',
 };
@@ -966,7 +978,7 @@ function Dashboard({
         <Card>
           <h2>Animales recientes</h2>
           <Table
-            headers={['CÓDIGO', 'CARAVANA', 'RAZA', 'PESO', 'ZONA']}
+            headers={['CÓDIGO', 'CARAVANA', 'RAZA', 'PESO', 'ZONA', 'ALIMENTACIÓN']}
             rows={data.animals
               .slice(0, 5)
               .map((a) => [
@@ -975,6 +987,7 @@ function Dashboard({
                 text(a.breed),
                 `${text(a.weight, '0')} kg`,
                 text(a.zone),
+                text(a.feedingPlan, 'Sin plan'),
               ])}
           />
         </Card>
@@ -1026,6 +1039,92 @@ async function saveWorkbook(rows: Record<string, unknown>[], name: string) {
   XLSX.utils.book_append_sheet(book, sheet, 'Ganado');
   XLSX.writeFile(book, name);
 }
+function AnimalDetail({
+  data,
+  animal,
+  onClose,
+}: {
+  data: OwnerData;
+  animal: Record<string, unknown>;
+  onClose: () => void;
+}) {
+  const plan = data.feedingPlans.find((item) => num(item.id) === num(animal.feedingPlanId));
+  const items = planItems(plan);
+  const corral = planZones(plan).find((zone) => zone.zoneId === num(animal.zoneId));
+  const heads = Math.max(corral?.headcount ?? 1, 1);
+  const facts: Array<[string, ReactNode]> = [
+    ['Caravana', text(animal.earTag)],
+    ['Sexo', animal.sex === 'MALE' ? 'Macho' : 'Hembra'],
+    ['Raza', text(animal.breed)],
+    ['Nacimiento', date(animal.birthDate)],
+    ['Peso', `${text(animal.weight, '0')} kg`],
+    ['Zona', text(animal.zone, 'Sin zona')],
+    ['Condición', <Status>{text(animal.healthStatus)}</Status>],
+    ['Valor estimado', money(animal.estimatedValue)],
+  ];
+  return (
+    <div className={styles.modalBackdrop} onMouseDown={onClose}>
+      <section
+        className={styles.modal}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="animal-detail-title"
+        onMouseDown={(event) => event.stopPropagation()}
+      >
+        <header>
+          <h2 id="animal-detail-title">Animal {text(animal.code)}</h2>
+          <button aria-label="Cerrar" onClick={onClose}>
+            <X />
+          </button>
+        </header>
+        <div className={styles.animalDetail}>
+          <dl className={styles.detailList}>
+            {facts.map(([label, value]) => (
+              <div key={label}>
+                <dt>{label}</dt>
+                <dd>{value}</dd>
+              </div>
+            ))}
+          </dl>
+          <h3>
+            <Wheat size={18} />
+            Plan de alimentación
+          </h3>
+          {plan ? (
+            <>
+              <p>
+                <strong>{text(plan.name)}</strong> ·{' '}
+                {feedingObjectives.find(([value]) => value === plan.objective)?.[1] ??
+                  text(plan.objective)}{' '}
+                · <Status>{text(plan.status)}</Status>
+              </p>
+              <Table
+                headers={[
+                  'ALIMENTO',
+                  'CONSUMO DEL CORRAL/DÍA',
+                  'PORCIÓN APROX. POR ANIMAL',
+                  'COSTO DEL CORRAL/DÍA',
+                ]}
+                rows={items.map((item) => [
+                  item.name,
+                  quantity(item.dailyQuantity, item.unit),
+                  quantity(item.dailyQuantity / heads, item.unit),
+                  money(item.dailyQuantity * item.unitCost),
+                ])}
+              />
+            </>
+          ) : (
+            <p className={styles.muted}>
+              {animal.zone
+                ? `La zona ${text(animal.zone)} no tiene un plan de alimentación asignado.`
+                : 'El animal no está asignado a ninguna zona, por eso no recibe un plan.'}
+            </p>
+          )}
+        </div>
+      </section>
+    </div>
+  );
+}
 function Ganado({
   data,
   canWrite,
@@ -1046,6 +1145,7 @@ function Ganado({
     [saving, setSaving] = useState(false),
     [selected, setSelected] = useState<number[]>([]),
     [animalToRemove, setAnimalToRemove] = useState<null | { id: number; code: string }>(null),
+    [detail, setDetail] = useState<Record<string, unknown> | null>(null),
     [removing, setRemoving] = useState(false);
   const file = useRef<HTMLInputElement>(null);
   const breeds = data.breeds.map((item) => text(item.name, '')).filter(Boolean);
@@ -1255,6 +1355,7 @@ function Ganado({
                     'EDAD',
                     'PESO',
                     'ZONA',
+                    'ALIMENTACIÓN',
                     'CONDICIÓN',
                     'VALOR',
                     ...(canWrite ? ['ACCIÓN'] : []),
@@ -1288,7 +1389,14 @@ function Ganado({
                         />
                       </td>
                       <td>
-                        <strong>{text(a.code)}</strong>
+                        <button
+                          type="button"
+                          className={styles.linkButton}
+                          title="Ver detalle del animal"
+                          onClick={() => setDetail(a)}
+                        >
+                          {text(a.code)}
+                        </button>
                       </td>
                       <td>{text(a.earTag)}</td>
                       <td>{a.sex === 'MALE' ? 'Macho' : 'Hembra'}</td>
@@ -1296,6 +1404,7 @@ function Ganado({
                       <td>{age === null ? '—' : `${age} años`}</td>
                       <td>{text(a.weight, '0')} kg</td>
                       <td>{text(a.zone)}</td>
+                      <td>{text(a.feedingPlan, 'Sin plan')}</td>
                       <td>
                         <Status>{text(a.healthStatus)}</Status>
                       </td>
@@ -1392,6 +1501,7 @@ function Ganado({
           <Empty label="No hay animales que coincidan con los filtros." />
         )}
       </Card>
+      {detail && <AnimalDetail data={data} animal={detail} onClose={() => setDetail(null)} />}
       {animalToRemove && (
         <div
           className={styles.modalBackdrop}
@@ -1623,6 +1733,10 @@ function Zonas({
                 <b>
                   {occupancy}/{capacity || 'Sin límite'}
                 </b>
+                <span className={styles.zoneFeeding}>
+                  <Wheat size={15} />
+                  {z.feedingPlan ? text(z.feedingPlan) : 'Sin plan de alimentación'}
+                </span>
                 {capacity > 0 && (
                   <div className={styles.track}>
                     <i style={{ width: `${Math.min(100, (occupancy / capacity) * 100)}%` }} />
@@ -2164,108 +2278,657 @@ function Veterinaria({ data, canWrite, onChanged, notify }: ModuleActionProps) {
     </>
   );
 }
+const feedingObjectives = [
+  ['MAINTENANCE', 'Mantenimiento'],
+  ['GROWTH', 'Crecimiento'],
+  ['FATTENING', 'Engorde'],
+  ['REPRODUCTION', 'Reproducción'],
+  ['MILK', 'Leche'],
+  ['RECOVERY', 'Recuperación'],
+  ['OTHER', 'Otro'],
+] as const;
+const feedingStatuses = [
+  ['ACTIVE', 'Activo'],
+  ['PAUSED', 'Pausado'],
+  ['COMPLETED', 'Finalizado'],
+  ['CANCELLED', 'Cancelado'],
+] as const;
+type FeedingItem = {
+  inventoryItemId: number;
+  name: string;
+  unit: string;
+  dailyQuantity: number;
+  unitCost: number;
+};
+type FeedingZone = { zoneId: number; name: string; headcount: number };
+// mysql2 entrega las columnas JSON ya parseadas, pero se acepta texto por seguridad.
+const jsonList = <T,>(value: unknown): T[] => {
+  if (Array.isArray(value)) return value as T[];
+  if (typeof value === 'string' && value)
+    try {
+      const parsed: unknown = JSON.parse(value);
+      return Array.isArray(parsed) ? (parsed as T[]) : [];
+    } catch {
+      return [];
+    }
+  return [];
+};
+const planItems = (plan?: Record<string, unknown>) =>
+  jsonList<FeedingItem>(plan?.items).map((item) => ({
+    ...item,
+    inventoryItemId: num(item.inventoryItemId),
+    dailyQuantity: num(item.dailyQuantity),
+    unitCost: num(item.unitCost),
+  }));
+const planZones = (plan?: Record<string, unknown>) =>
+  jsonList<FeedingZone>(plan?.zones).map((zone) => ({
+    ...zone,
+    zoneId: num(zone.zoneId),
+    headcount: num(zone.headcount),
+  }));
+const planHeadcount = (plan: Record<string, unknown>) =>
+  planZones(plan).reduce((sum, zone) => sum + zone.headcount, 0);
+// La cantidad del plan es por corral; los corrales vacíos no consumen.
+const feedingZoneCount = (plan: Record<string, unknown>) =>
+  planZones(plan).filter((zone) => zone.headcount > 0).length;
+const quantity = (value: number, unit = '') =>
+  `${new Intl.NumberFormat('es-BO', { maximumFractionDigits: 2 }).format(value)} ${unit}`.trim();
+/** Consumo diario total por producto de los planes activos del rancho. */
+function dailyConsumptionByItem(data: OwnerData) {
+  const totals = new Map<number, number>();
+  for (const plan of data.feedingPlans) {
+    if (plan.status !== 'ACTIVE') continue;
+    const corrals = feedingZoneCount(plan);
+    for (const item of planItems(plan))
+      totals.set(
+        item.inventoryItemId,
+        (totals.get(item.inventoryItemId) ?? 0) + item.dailyQuantity * corrals,
+      );
+  }
+  return totals;
+}
+// Mismos límites que valida el backend: ración diaria realista para un bovino.
+const massToKg: Record<string, number> = { mg: 0.000001, g: 0.001, kg: 1, t: 1000 };
+const volumeToL: Record<string, number> = { mL: 0.001, L: 1, gal: 3.785 };
+const cleanLimit = (value: number) => Number(value.toPrecision(6));
+function cattleRationRange(unit: string) {
+  if (massToKg[unit])
+    return { min: cleanLimit(0.02 / massToKg[unit]), max: cleanLimit(80 / massToKg[unit]) };
+  if (volumeToL[unit])
+    return { min: cleanLimit(0.02 / volumeToL[unit]), max: cleanLimit(150 / volumeToL[unit]) };
+  return { min: 0.01, max: 10 };
+}
+const feedableInventory = (data: OwnerData) =>
+  data.inventory.filter((item) => !['MEDICATION', 'VACCINE', 'TOOL'].includes(text(item.category)));
+function FeedingPlanForm({
+  data,
+  plan,
+  onClose,
+  onSaved,
+  notify,
+}: {
+  data: OwnerData;
+  plan?: Record<string, unknown>;
+  onClose: () => void;
+  onSaved: () => void;
+  notify: (notice: Notice) => void;
+}) {
+  const foods = feedableInventory(data);
+  const [rows, setRows] = useState(() =>
+    plan
+      ? planItems(plan).map((item) => ({
+          inventoryItemId: String(item.inventoryItemId),
+          dailyQuantity: String(item.dailyQuantity),
+        }))
+      : [{ inventoryItemId: text(foods[0]?.id, ''), dailyQuantity: '' }],
+  );
+  const [zoneIds, setZoneIds] = useState<number[]>(() =>
+    planZones(plan).map((zone) => zone.zoneId),
+  );
+  const [foodSearch, setFoodSearch] = useState('');
+  const [saving, setSaving] = useState(false);
+  const selectedZones = data.zones.filter((zone) => zoneIds.includes(num(zone.id)));
+  const populated = selectedZones.filter((zone) => num(zone.occupancy) > 0);
+  const headcount = selectedZones.reduce((sum, zone) => sum + num(zone.occupancy), 0);
+  const normalizedFoodSearch = foodSearch.trim().toLocaleLowerCase();
+  const filteredFoods = foods.filter((item) =>
+    `${text(item.name)} ${text(item.code)}`.toLocaleLowerCase().includes(normalizedFoodSearch),
+  );
+  const updateRow = (index: number, change: Partial<(typeof rows)[number]>) =>
+    setRows((current) => current.map((row, i) => (i === index ? { ...row, ...change } : row)));
+  const submit = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    const form = new FormData(event.currentTarget);
+    const items = rows
+      .filter((row) => row.inventoryItemId && Number(row.dailyQuantity) > 0)
+      .map((row) => ({
+        inventoryItemId: Number(row.inventoryItemId),
+        dailyQuantity: Number(row.dailyQuantity),
+      }));
+    if (!items.length) {
+      notify({ kind: 'error', message: 'Agrega al menos un alimento con su ración diaria.' });
+      return;
+    }
+    for (const item of items) {
+      const food = foods.find((candidate) => num(candidate.id) === item.inventoryItemId);
+      const unit = text(food?.unit, '');
+      const range = cattleRationRange(unit);
+      if (item.dailyQuantity < range.min) {
+        notify({
+          kind: 'error',
+          message: `El consumo de ${text(food?.name)} debe ser de al menos ${quantity(range.min, unit)} por corral al día.`,
+        });
+        return;
+      }
+      const crowded = populated.find(
+        (zone) => item.dailyQuantity > range.max * num(zone.occupancy),
+      );
+      if (crowded) {
+        notify({
+          kind: 'error',
+          message: `${text(crowded.name)} tiene ${num(crowded.occupancy)} animal(es): el consumo de ${text(food?.name)} no puede superar ${quantity(range.max * num(crowded.occupancy), unit)} al día.`,
+        });
+        return;
+      }
+    }
+    const totalKg = items.reduce((sum, item) => {
+      const unit = text(foods.find((f) => num(f.id) === item.inventoryItemId)?.unit, '');
+      return sum + item.dailyQuantity * (massToKg[unit] ?? 0);
+    }, 0);
+    const overfed = populated.find((zone) => totalKg > 80 * num(zone.occupancy));
+    if (overfed) {
+      notify({
+        kind: 'error',
+        message: `El plan suma ${quantity(totalKg, 'kg')} al día y ${text(overfed.name)} tiene ${num(overfed.occupancy)} animal(es); un bovino no consume más de 80 kg diarios.`,
+      });
+      return;
+    }
+    if (!zoneIds.length) {
+      notify({ kind: 'error', message: 'Selecciona al menos una zona o corral para el plan.' });
+      return;
+    }
+    const optional = (name: string) => text(form.get(name), '') || undefined;
+    const input = {
+      ranchId: num(data.context?.ranchId),
+      name: text(form.get('name'), ''),
+      objective: text(form.get('objective')),
+      startDate: optional('startDate'),
+      endDate: optional('endDate'),
+      description: optional('description'),
+      status: plan ? optional('status') : undefined,
+      items,
+      zoneIds,
+    };
+    setSaving(true);
+    try {
+      const result = plan
+        ? await ownerDashboardApi.createRoleRecord(`feeding-plans/${text(plan.id)}`, input, 'put')
+        : await ownerDashboardApi.createRoleRecord('feeding-plans', input);
+      notify({ kind: 'success', message: result.message });
+      onSaved();
+      onClose();
+    } catch (error) {
+      notify({ kind: 'error', message: getFormError(error) });
+    } finally {
+      setSaving(false);
+    }
+  };
+  return (
+    <div className={styles.modalBackdrop} onMouseDown={() => !saving && onClose()}>
+      <section
+        className={styles.modal}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="feeding-plan-title"
+        onMouseDown={(event) => event.stopPropagation()}
+      >
+        <header>
+          <h2 id="feeding-plan-title">
+            {plan ? 'Editar plan de alimentación' : 'Registrar plan de alimentación'}
+          </h2>
+          <button aria-label="Cerrar" onClick={onClose}>
+            <X />
+          </button>
+        </header>
+        <form onSubmit={submit}>
+          <div className={styles.formGrid}>
+            <label>
+              Nombre del plan *
+              <input
+                name="name"
+                required
+                minLength={2}
+                maxLength={150}
+                defaultValue={text(plan?.name, '')}
+                placeholder="Ej. Engorde corral norte"
+              />
+            </label>
+            <label>
+              Objetivo *
+              <select name="objective" required defaultValue={text(plan?.objective, 'MAINTENANCE')}>
+                {feedingObjectives.map(([value, label]) => (
+                  <option value={value} key={value}>
+                    {label}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label>
+              Fecha inicial
+              <input
+                name="startDate"
+                type="date"
+                defaultValue={String(plan?.startDate ?? '').slice(0, 10)}
+              />
+            </label>
+            <label>
+              Fecha final
+              <input
+                name="endDate"
+                type="date"
+                defaultValue={String(plan?.endDate ?? '').slice(0, 10)}
+              />
+            </label>
+            {plan && (
+              <label>
+                Estado
+                <select name="status" defaultValue={text(plan.status, 'ACTIVE')}>
+                  {feedingStatuses.map(([value, label]) => (
+                    <option value={value} key={value}>
+                      {label}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            )}
+            <label className={styles.fullField}>
+              Descripción
+              <textarea
+                name="description"
+                maxLength={2000}
+                rows={2}
+                defaultValue={text(plan?.description, '')}
+              />
+            </label>
+            <fieldset className={styles.choiceField}>
+              <legend>Consumo diario por corral *</legend>
+              {foods.length ? (
+                <div className={styles.feedingRows}>
+                  <div className={styles.search}>
+                    <Search size={18} aria-hidden="true" />
+                    <input
+                      type="search"
+                      value={foodSearch}
+                      onChange={(event) => setFoodSearch(event.target.value)}
+                      placeholder="Buscar alimento por nombre o código"
+                      aria-label="Buscar alimento"
+                    />
+                  </div>
+                  {normalizedFoodSearch && (
+                    <div className={styles.foodSuggestions} role="listbox" aria-label="Sugerencias de alimentos">
+                      {filteredFoods.length ? (
+                        filteredFoods.map((item) => {
+                          const isAdded = rows.some(
+                            (row) => row.inventoryItemId === text(item.id),
+                          );
+                          return (
+                            <div className={styles.foodSuggestion} role="option" key={text(item.id)}>
+                              <span>
+                                <strong>{text(item.name)}</strong>
+                                <small>
+                                  Código: {text(item.code, '—')} · Stock{' '}
+                                  {quantity(num(item.quantity), text(item.unit, ''))}
+                                </small>
+                              </span>
+                              <button
+                                type="button"
+                                disabled={isAdded}
+                                onClick={() => {
+                                  setRows((current) => [
+                                    ...current,
+                                    { inventoryItemId: text(item.id), dailyQuantity: '' },
+                                  ]);
+                                  setFoodSearch('');
+                                }}
+                              >
+                                <Plus size={16} />
+                                {isAdded ? 'Agregado' : 'Agregar'}
+                              </button>
+                            </div>
+                          );
+                        })
+                      ) : (
+                        <p>No se encontraron alimentos con ese nombre o código.</p>
+                      )}
+                    </div>
+                  )}
+                  {rows.map((row, index) => {
+                    const food = foods.find((item) => text(item.id) === row.inventoryItemId);
+                    const rowFoods = filteredFoods.some((item) => text(item.id) === row.inventoryItemId)
+                      ? filteredFoods
+                      : food
+                        ? [food, ...filteredFoods]
+                        : filteredFoods;
+                    const unit = text(food?.unit, '');
+                    const range = cattleRationRange(unit);
+                    const perCorral = Number(row.dailyQuantity);
+                    const perDay = perCorral * populated.length;
+                    const perAnimal = populated.map((zone) => perCorral / num(zone.occupancy));
+                    return (
+                      <div className={styles.feedingRow} key={index}>
+                        <select
+                          aria-label="Alimento del inventario"
+                          value={row.inventoryItemId}
+                          onChange={(event) =>
+                            updateRow(index, { inventoryItemId: event.target.value })
+                          }
+                        >
+                          {rowFoods.map((item) => (
+                            <option value={text(item.id)} key={text(item.id)}>
+                              {text(item.name)} · stock{' '}
+                              {quantity(num(item.quantity), text(item.unit, ''))}
+                            </option>
+                          ))}
+                        </select>
+                        <input
+                          aria-label="Consumo diario por corral"
+                          type="number"
+                          min={range.min}
+                          step="any"
+                          required
+                          value={row.dailyQuantity}
+                          placeholder={`Por corral al día (${unit})`}
+                          onChange={(event) =>
+                            updateRow(index, { dailyQuantity: event.target.value })
+                          }
+                        />
+                        <button
+                          type="button"
+                          className={styles.deleteIconButton}
+                          aria-label="Quitar alimento"
+                          disabled={rows.length === 1}
+                          onClick={() =>
+                            setRows((current) => current.filter((_, i) => i !== index))
+                          }
+                        >
+                          <Trash2 size={16} />
+                        </button>
+                        <span className={styles.cellSecondary}>
+                          {perDay > 0
+                            ? `${populated.length} corral(es) consumen ${quantity(perDay, unit)}/día · ≈ ${quantity(Math.min(...perAnimal), unit)}${perAnimal.length > 1 && Math.max(...perAnimal) !== Math.min(...perAnimal) ? ` a ${quantity(Math.max(...perAnimal), unit)}` : ''} por animal · el stock alcanza ${Math.floor(num(food?.quantity) / perDay)} día(s)`
+                            : `Cantidad que consume cada corral por día. Marca corrales con animales para ver cuánto le toca a cada vaca (un bovino come entre ${quantity(range.min, unit)} y ${quantity(range.max, unit)}).`}
+                        </span>
+                      </div>
+                    );
+                  })}
+                  <button
+                    type="button"
+                    className={styles.addRowButton}
+                    disabled={!filteredFoods.some(
+                      (item) => !rows.some((row) => row.inventoryItemId === text(item.id)),
+                    )}
+                    onClick={() =>
+                      setRows((current) => [
+                        ...current,
+                        {
+                          inventoryItemId: text(
+                            filteredFoods.find(
+                              (item) =>
+                                !current.some((row) => row.inventoryItemId === text(item.id)),
+                            )?.id,
+                            '',
+                          ),
+                          dailyQuantity: '',
+                        },
+                      ])
+                    }
+                  >
+                    <Plus size={16} />
+                    Agregar alimento
+                  </button>
+                </div>
+              ) : (
+                <p className={styles.muted}>
+                  Primero registra alimentos en el Inventario para poder armar el plan.
+                </p>
+              )}
+            </fieldset>
+            <fieldset className={styles.choiceField}>
+              <legend>Zonas o corrales que reciben el plan *</legend>
+              {data.zones.length ? (
+                <div className={styles.checkboxList}>
+                  {data.zones.map((zone) => {
+                    const id = num(zone.id);
+                    const takenBy =
+                      zone.feedingPlanId && num(zone.feedingPlanId) !== num(plan?.id)
+                        ? text(zone.feedingPlan)
+                        : '';
+                    return (
+                      <label key={id} title={takenBy ? `Ya tiene el plan ${takenBy}` : undefined}>
+                        <input
+                          type="checkbox"
+                          disabled={Boolean(takenBy)}
+                          checked={zoneIds.includes(id)}
+                          onChange={(event) =>
+                            setZoneIds((current) =>
+                              event.target.checked
+                                ? [...current, id]
+                                : current.filter((value) => value !== id),
+                            )
+                          }
+                        />
+                        <span>
+                          {text(zone.name)} · {num(zone.occupancy)} animal(es)
+                          {takenBy && (
+                            <small className={styles.cellSecondary}>Plan: {takenBy}</small>
+                          )}
+                        </span>
+                      </label>
+                    );
+                  })}
+                </div>
+              ) : (
+                <p className={styles.muted}>El rancho todavía no tiene zonas o corrales.</p>
+              )}
+            </fieldset>
+          </div>
+          <p className={styles.muted}>
+            Cada corral con animales consume la cantidad indicada todos los días y se descuenta del
+            inventario. Animales en los corrales elegidos: {headcount}.
+          </p>
+          <footer>
+            <button type="button" onClick={onClose}>
+              Cancelar
+            </button>
+            <button className={styles.primary} disabled={saving || !foods.length}>
+              {saving ? <LoaderCircle className={styles.spin} /> : <Save size={17} />}Guardar
+            </button>
+          </footer>
+        </form>
+      </section>
+    </div>
+  );
+}
 function Alimentacion({ data, canWrite, onChanged, notify }: ModuleActionProps) {
   const currentUserId = persistentSession.user()?.id;
+  const [editing, setEditing] = useState<Record<string, unknown> | 'new' | null>(null);
+  const active = data.feedingPlans.filter((plan) => plan.status === 'ACTIVE');
+  const fedAnimals = active.reduce((sum, plan) => sum + planHeadcount(plan), 0);
+  const dailyCost = active.reduce(
+    (sum, plan) =>
+      sum +
+      planItems(plan).reduce((total, item) => total + item.dailyQuantity * item.unitCost, 0) *
+        feedingZoneCount(plan),
+    0,
+  );
+  const consumption = dailyConsumptionByItem(data);
+  const coverage = data.inventory.filter((item) => consumption.has(num(item.id)));
   return (
     <>
       {canWrite && (
-        <RoleAction
-          title="Registrar plan de alimentación"
-          path="feeding-plans"
-          ranchId={num(data.context?.ranchId)}
-          notify={notify}
-          onChanged={onChanged}
-          fields={[
-            { name: 'name', label: 'Nombre del plan', required: true },
-            {
-              name: 'objective',
-              label: 'Objetivo',
-              required: true,
-              options: [
-                { value: 'MAINTENANCE', label: 'Mantenimiento' },
-                { value: 'GROWTH', label: 'Crecimiento' },
-                { value: 'FATTENING', label: 'Engorde' },
-                { value: 'REPRODUCTION', label: 'Reproducción' },
-                { value: 'MILK', label: 'Leche' },
-                { value: 'RECOVERY', label: 'Recuperación' },
-                { value: 'OTHER', label: 'Otro' },
-              ],
-            },
-            { name: 'startDate', label: 'Fecha inicial', type: 'date' },
-            { name: 'endDate', label: 'Fecha final', type: 'date' },
-            { name: 'description', label: 'Descripción' },
-          ]}
-        />
+        <div className={styles.actions}>
+          <button className={styles.primary} onClick={() => setEditing('new')}>
+            <Wheat size={17} />
+            Registrar plan de alimentación
+          </button>
+        </div>
       )}
-      <Card>
+      <Metrics>
+        <Metric label="PLANES ACTIVOS" value={String(active.length)} Icon={Wheat} />
+        <Metric
+          label="ZONAS CON PLAN"
+          value={String(data.zones.filter((zone) => zone.feedingPlanId).length)}
+          Icon={MapPin}
+        />
+        <Metric label="ANIMALES ALIMENTADOS" value={String(fedAnimals)} Icon={Beef} />
+        <Metric label="COSTO DIARIO" value={money(dailyCost)} Icon={DollarSign} />
+      </Metrics>
+      <Card className={styles.tableCard}>
         <h2>Planes de alimentación</h2>
         <Table
-          headers={['PLAN', 'OBJETIVO', 'INICIO', 'FIN', 'ESTADO', ...(canWrite ? ['ACCIÓN'] : [])]}
-          rows={data.feedingPlans.map((plan) => [
-            text(plan.name),
-            text(plan.objective),
-            date(plan.startDate),
-            date(plan.endDate),
-            <Status>{text(plan.status)}</Status>,
-            ...(canWrite && num(plan.createdBy) === currentUserId
-              ? [
-                  <RoleAction
-                    inline
-                    title="Editar plan"
-                    path={`records/feeding/${text(plan.id)}`}
-                    method="put"
-                    ranchId={num(data.context?.ranchId)}
-                    notify={notify}
-                    onChanged={onChanged}
-                    fields={[
-                      { name: 'name', label: 'Nombre', required: true, value: text(plan.name) },
-                      {
-                        name: 'objective',
-                        label: 'Objetivo',
-                        required: true,
-                        value: text(plan.objective),
-                        options: [
-                          'MAINTENANCE',
-                          'GROWTH',
-                          'FATTENING',
-                          'REPRODUCTION',
-                          'MILK',
-                          'RECOVERY',
-                          'OTHER',
-                        ].map((value) => ({ value, label: value })),
-                      },
-                      {
-                        name: 'startDate',
-                        label: 'Fecha inicial',
-                        type: 'date',
-                        value: String(plan.startDate ?? '').slice(0, 10),
-                      },
-                      {
-                        name: 'endDate',
-                        label: 'Fecha final',
-                        type: 'date',
-                        value: String(plan.endDate ?? '').slice(0, 10),
-                      },
-                      {
-                        name: 'description',
-                        label: 'Descripción',
-                        value: text(plan.description, ''),
-                      },
-                    ]}
-                  />,
-                ]
-              : canWrite
-                ? ['—']
-                : []),
-          ])}
+          headers={[
+            'PLAN',
+            'OBJETIVO',
+            'ZONAS · ANIMALES',
+            'CONSUMO POR CORRAL/DÍA',
+            'INICIO',
+            'FIN',
+            'ESTADO',
+            ...(canWrite ? ['ACCIÓN'] : []),
+          ]}
+          rows={data.feedingPlans.map((plan) => {
+            const zones = planZones(plan),
+              items = planItems(plan);
+            return [
+              <strong>{text(plan.name)}</strong>,
+              feedingObjectives.find(([value]) => value === plan.objective)?.[1] ??
+                text(plan.objective),
+              zones.length ? (
+                <div className={styles.feedingChips}>
+                  {zones.map((zone) => (
+                    <span className={styles.feedingChip} key={zone.zoneId}>
+                      {zone.name} · {zone.headcount}
+                    </span>
+                  ))}
+                </div>
+              ) : (
+                'Todo el rancho'
+              ),
+              items.length
+                ? items.map((item) => (
+                    <span className={styles.cellSecondary} key={item.inventoryItemId}>
+                      {item.name}: {quantity(item.dailyQuantity, item.unit)}
+                    </span>
+                  ))
+                : '—',
+              date(plan.startDate),
+              date(plan.endDate),
+              <Status>{text(plan.status)}</Status>,
+              ...(canWrite && num(plan.createdBy) === currentUserId
+                ? [
+                    <button
+                      className={`${styles.primary} ${styles.iconOnly}`}
+                      title="Editar plan"
+                      aria-label={`Editar plan ${text(plan.name)}`}
+                      onClick={() => setEditing(plan)}
+                    >
+                      <Pencil size={17} />
+                    </button>,
+                  ]
+                : canWrite
+                  ? ['—']
+                  : []),
+            ];
+          })}
         />
       </Card>
+      <div className={styles.twoColumns}>
+        <Card>
+          <h2>Cobertura de alimentos</h2>
+          <Table
+            headers={['ALIMENTO', 'STOCK', 'CONSUMO/DÍA', 'ALCANZA PARA']}
+            rows={coverage.map((item) => {
+              const perDay = consumption.get(num(item.id)) ?? 0,
+                days = perDay > 0 ? Math.floor(num(item.quantity) / perDay) : null;
+              return [
+                text(item.name),
+                quantity(num(item.quantity), text(item.unit, '')),
+                quantity(perDay, text(item.unit, '')),
+                days === null ? (
+                  '—'
+                ) : (
+                  <Status>{days <= 3 ? 'Bajo stock' : `${days} día(s)`}</Status>
+                ),
+              ];
+            })}
+          />
+        </Card>
+        <Card>
+          <h2>Consumo registrado</h2>
+          <Table
+            headers={['FECHA', 'ZONA', 'ALIMENTO', 'CANTIDAD', 'COSTO']}
+            rows={data.feedingRecords
+              .slice(0, 30)
+              .map((record) => [
+                date(`${text(record.recordDate)}T00:00:00`),
+                text(record.zone),
+                text(record.item),
+                quantity(num(record.quantity), text(record.unit, '')),
+                money(record.cost),
+              ])}
+          />
+        </Card>
+      </div>
+      {editing && (
+        <FeedingPlanForm
+          data={data}
+          plan={editing === 'new' ? undefined : editing}
+          onClose={() => setEditing(null)}
+          onSaved={onChanged}
+          notify={notify}
+        />
+      )}
     </>
   );
 }
+const inventoryCategories = [
+  { value: 'FOOD', label: 'Alimento' },
+];
+const inventoryUnits = [
+  ['kg', 'Kilogramo (kg)'],
+  ['g', 'Gramo (g)'],
+  ['mg', 'Miligramo (mg)'],
+  ['t', 'Tonelada (t)'],
+  ['L', 'Litro (L)'],
+  ['mL', 'Mililitro (mL)'],
+  ['m', 'Metro (m)'],
+  ['cm', 'Centímetro (cm)'],
+  ['m²', 'Metro cuadrado (m²)'],
+  ['m³', 'Metro cúbico (m³)'],
+  ['unidad', 'Unidad'],
+  ['dosis', 'Dosis'],
+  ['tableta', 'Tableta'],
+  ['cápsula', 'Cápsula'],
+  ['ampolla', 'Ampolla'],
+  ['vial', 'Vial'],
+  ['frasco', 'Frasco'],
+  ['bolsa', 'Bolsa'],
+  ['saco', 'Saco'],
+  ['paquete', 'Paquete'],
+  ['caja', 'Caja'],
+  ['rollo', 'Rollo'],
+  ['par', 'Par'],
+  ['gal', 'Galón (gal)'],
+].map(([value, label]) => ({ value, label }));
+// Conserva unidades antiguas escritas a mano que no estén en la lista.
+const unitOptions = (current: string) =>
+  !current || inventoryUnits.some((unit) => unit.value === current)
+    ? inventoryUnits
+    : [...inventoryUnits, { value: current, label: current }];
 function Inventario({ data, canWrite, onChanged, notify }: ModuleActionProps) {
   const low = data.inventory.filter((i) => num(i.quantity) < num(i.minimumStock)).length;
   const currentUserId = persistentSession.user()?.id;
+  const consumption = dailyConsumptionByItem(data);
   return (
     <>
       {canWrite && (
@@ -2282,55 +2945,17 @@ function Inventario({ data, canWrite, onChanged, notify }: ModuleActionProps) {
               name: 'category',
               label: 'Categoría',
               required: true,
-              options: [
-                { value: 'FOOD', label: 'Alimento' },
-                { value: 'MEDICATION', label: 'Medicamento' },
-                { value: 'VACCINE', label: 'Vacuna' },
-                { value: 'TOOL', label: 'Herramienta' },
-                { value: 'SUPPLY', label: 'Insumo' },
-                { value: 'OTHER', label: 'Otro' },
-              ],
-            },
-            {
-              name: 'categoryCustom',
-              label: 'Especifica la otra categoría',
-              required: true,
-              showWhen: { field: 'category', value: 'OTHER' },
+              options: inventoryCategories,
             },
             {
               name: 'unit',
               label: 'Unidad',
               required: true,
-              options: [
-                ['kg', 'Kilogramo (kg)'],
-                ['g', 'Gramo (g)'],
-                ['mg', 'Miligramo (mg)'],
-                ['t', 'Tonelada (t)'],
-                ['L', 'Litro (L)'],
-                ['mL', 'Mililitro (mL)'],
-                ['m', 'Metro (m)'],
-                ['cm', 'Centímetro (cm)'],
-                ['m²', 'Metro cuadrado (m²)'],
-                ['m³', 'Metro cúbico (m³)'],
-                ['unidad', 'Unidad'],
-                ['dosis', 'Dosis'],
-                ['tableta', 'Tableta'],
-                ['cápsula', 'Cápsula'],
-                ['ampolla', 'Ampolla'],
-                ['vial', 'Vial'],
-                ['frasco', 'Frasco'],
-                ['bolsa', 'Bolsa'],
-                ['saco', 'Saco'],
-                ['paquete', 'Paquete'],
-                ['caja', 'Caja'],
-                ['rollo', 'Rollo'],
-                ['par', 'Par'],
-                ['gal', 'Galón (gal)'],
-              ].map(([value, label]) => ({ value, label })),
+              options: inventoryUnits,
             },
             { name: 'quantity', label: 'Cantidad', type: 'number', required: true },
             { name: 'minimumStock', label: 'Stock mínimo', type: 'number' },
-            { name: 'unitCost', label: 'Costo unitario', type: 'number' },
+            { name: 'totalPrice', label: 'Precio total de la compra', type: 'number' },
           ]}
         />
       )}
@@ -2345,6 +2970,7 @@ function Inventario({ data, canWrite, onChanged, notify }: ModuleActionProps) {
             'PRODUCTO',
             'CATEGORÍA',
             'CANTIDAD',
+            'CONSUMO/DÍA',
             'MÍNIMO',
             'COSTO',
             'ESTADO',
@@ -2357,6 +2983,16 @@ function Inventario({ data, canWrite, onChanged, notify }: ModuleActionProps) {
               text(i.name),
               translatedText(i.category),
               `${text(i.quantity)} ${text(i.unit, '')}`,
+              consumption.get(num(i.id)) ? (
+                <>
+                  {quantity(consumption.get(num(i.id)) ?? 0, text(i.unit, ''))}
+                  <span className={styles.cellSecondary}>
+                    Alcanza {Math.floor(num(i.quantity) / (consumption.get(num(i.id)) ?? 1))} día(s)
+                  </span>
+                </>
+              ) : (
+                '—'
+              ),
               text(i.minimumStock),
               money(i.unitCost),
               <Status>{isLow ? 'Bajo stock' : 'Disponible'}</Status>,
@@ -2377,35 +3013,34 @@ function Inventario({ data, canWrite, onChanged, notify }: ModuleActionProps) {
                           name: 'category',
                           label: 'Categoría',
                           required: true,
-                          value: text(i.category),
-                          options: ['FOOD', 'MEDICATION', 'VACCINE', 'TOOL', 'SUPPLY', 'OTHER'].map(
-                            (value) => ({ value, label: value }),
-                          ),
+                          value: 'FOOD',
+                          options: inventoryCategories,
                         },
                         {
-                          name: 'customCategory',
-                          label: 'Categoría personalizada',
-                          value: text(i.category, ''),
+                          name: 'unit',
+                          label: 'Unidad',
+                          required: true,
+                          value: text(i.unit, 'kg'),
+                          options: unitOptions(text(i.unit, '')),
                         },
-                        { name: 'unit', label: 'Unidad', required: true, value: text(i.unit) },
                         {
                           name: 'quantity',
                           label: 'Cantidad actual',
                           type: 'number',
                           required: true,
-                          value: text(i.quantity, '0'),
+                          value: String(num(i.quantity)),
                         },
                         {
                           name: 'minimumStock',
                           label: 'Stock mínimo',
                           type: 'number',
-                          value: text(i.minimumStock, '0'),
+                          value: String(num(i.minimumStock)),
                         },
                         {
                           name: 'unitCost',
                           label: 'Costo unitario',
                           type: 'number',
-                          value: text(i.unitCost, '0'),
+                          value: String(num(i.unitCost)),
                         },
                         {
                           name: 'description',

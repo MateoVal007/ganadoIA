@@ -3038,3 +3038,184 @@ tbody td {
     flex: 1 1 132px;
   }
 }
+
+/* Planes de alimentación */
+.feedingRows {
+  display: grid;
+  gap: 0.75rem;
+}
+.foodSuggestions {
+  display: grid;
+  gap: 0.4rem;
+  padding: 0.45rem;
+  border: 1px solid #d8e2dc;
+  border-radius: 0.7rem;
+  background: #fbfdfc;
+}
+.foodSuggestions > p {
+  margin: 0.35rem 0.5rem;
+  color: var(--muted, #62736a);
+  font-size: 0.86rem;
+}
+.foodSuggestion {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.55rem 0.65rem;
+  border-radius: 0.5rem;
+}
+.foodSuggestion:hover {
+  background: #edf7f0;
+}
+.foodSuggestion span,
+.foodSuggestion small {
+  display: grid;
+  gap: 0.1rem;
+}
+.foodSuggestion small {
+  color: var(--muted, #62736a);
+  font-size: 0.78rem;
+}
+.foodSuggestion button {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 0.3rem;
+  padding: 0.45rem 0.65rem;
+  border: 0;
+  border-radius: 0.5rem;
+  background: #176a42;
+  color: #fff;
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+.foodSuggestion button:disabled {
+  cursor: default;
+  opacity: 0.55;
+}
+.feedingRow {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 190px auto;
+  align-items: center;
+  gap: 0.6rem;
+  padding: 0.75rem;
+  border: 1px solid var(--border, #d7d0c8);
+  border-radius: 0.7rem;
+  background: var(--surface-muted, #faf9f7);
+}
+.feedingRow .cellSecondary {
+  grid-column: 1 / -1;
+  margin: 0;
+}
+.feedingRow select,
+.feedingRow input {
+  min-height: 42px;
+  padding: 0.55rem 0.75rem;
+  border: 1px solid #d8e2dc;
+  border-radius: 0.6rem;
+  background: #fbfdfc;
+  font: inherit;
+}
+.addRowButton {
+  display: inline-flex;
+  align-items: center;
+  justify-self: start;
+  gap: 0.4rem;
+  padding: 0.55rem 0.85rem;
+  border: 1px dashed #9fc5b0;
+  border-radius: 0.6rem;
+  background: transparent;
+  color: #176a42;
+  font-weight: 700;
+  cursor: pointer;
+}
+.addRowButton:disabled {
+  cursor: not-allowed;
+  opacity: 0.5;
+}
+.feedingChips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+}
+.feedingChip {
+  padding: 0.2rem 0.55rem;
+  border-radius: 999px;
+  background: #e8f5ed;
+  color: #176a42;
+  font-size: 0.78rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.zoneFeeding {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  font-size: 0.85rem;
+}
+.linkButton {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: #176a42;
+  font: inherit;
+  font-weight: 800;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+.animalDetail {
+  padding: 1.35rem;
+}
+.animalDetail h3 {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  margin: 1.4rem 0 0.6rem;
+}
+.detailList {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0.9rem;
+  margin: 0;
+}
+.detailList dt {
+  color: #746b63;
+  font-size: 0.78rem;
+  font-weight: 700;
+  text-transform: uppercase;
+}
+.detailList dd {
+  margin: 0.2rem 0 0;
+  font-weight: 700;
+}
+:global(:root[data-theme='dark']) .feedingRow select,
+:global(:root[data-theme='dark']) .feedingRow input {
+  border-color: var(--border);
+  background: var(--surface);
+  color: var(--text);
+}
+:global(:root[data-theme='dark']) .feedingChip {
+  background: #1f3a2c;
+  color: #bfe6cf;
+}
+:global(:root[data-theme='dark']) .linkButton,
+:global(:root[data-theme='dark']) .addRowButton {
+  color: #8fd6ae;
+}
+:global(:root[data-theme='dark']) .detailList dt {
+  color: #afc0b7;
+}
+@media (max-width: 640px) {
+  .feedingRow {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .feedingRow input {
+    grid-column: 1;
+  }
+  .detailList {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}

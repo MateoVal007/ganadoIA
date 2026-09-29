@@ -1,6 +1,7 @@
 import type { ResultSetHeader, RowDataPacket } from 'mysql2';
 import { databasePool } from '../config/database.js';
 import { currencyService } from '../services/currency.service.js';
+import { feedingConsumptionService } from '../services/feeding-consumption.service.js';
 
 const rows = async (sql: string, values: unknown[] = []) => {
   const [result] = await databasePool.query<RowDataPacket[]>(sql, values);
@@ -82,11 +83,16 @@ export const ownerDashboardRepository = {
         financialCategories: [],
         fieldReports: [],
         feedingPlans: [],
+        feedingRecords: [],
         pendingInvitations,
         subscription: null,
       };
     const organizationId = Number(current.organizationId);
     const ranchId = Number(current.ranchId);
+    // Descuenta del inventario los días de alimentación transcurridos desde la última consulta.
+    await feedingConsumptionService
+      .processDue(ranchId)
+      .catch((error) => console.error('No se pudo registrar el consumo de alimentación:', error));
     const breeds = await rows('SELECT id,name FROM breeds WHERE is_active=1 ORDER BY name');
     const [
       animals,
@@ -105,18 +111,27 @@ export const ownerDashboardRepository = {
       financialCategories,
       fieldReports,
       feedingPlans,
+      feedingRecords,
     ] = await Promise.all([
       rows(
         `SELECT a.id, a.code, a.ear_tag earTag, a.sex,
         b.name breed, a.birth_date birthDate, a.estimated_value estimatedValue,
-        a.health_status healthStatus,a.created_by createdBy,z.name zone,
+        a.health_status healthStatus,a.created_by createdBy,z.name zone,a.current_zone_id zoneId,
+        (SELECT fp.id FROM feeding_assignments fa JOIN feeding_plans fp ON fp.id=fa.feeding_plan_id
+        WHERE fa.zone_id=a.current_zone_id AND fa.status='ACTIVE' AND fp.status IN ('ACTIVE','PAUSED') ORDER BY fa.id DESC LIMIT 1) feedingPlanId,
+        (SELECT fp.name FROM feeding_assignments fa JOIN feeding_plans fp ON fp.id=fa.feeding_plan_id
+        WHERE fa.zone_id=a.current_zone_id AND fa.status='ACTIVE' AND fp.status IN ('ACTIVE','PAUSED') ORDER BY fa.id DESC LIMIT 1) feedingPlan,
         (SELECT aw.weight_kg FROM animal_weights aw WHERE aw.animal_id=a.id ORDER BY aw.weighing_date DESC LIMIT 1) weight
         FROM animals a LEFT JOIN breeds b ON b.id=a.breed_id LEFT JOIN zones z ON z.id=a.current_zone_id
         WHERE a.ranch_id=? AND a.deleted_at IS NULL AND a.animal_status='ACTIVE' ORDER BY a.code`,
         [ranchId],
       ),
       rows(
-        `SELECT z.id,z.name,z.zone_type zoneType,z.capacity,z.description,z.created_by createdBy,COUNT(a.id) occupancy
+        `SELECT z.id,z.name,z.zone_type zoneType,z.capacity,z.description,z.created_by createdBy,COUNT(a.id) occupancy,
+        (SELECT fp.id FROM feeding_assignments fa JOIN feeding_plans fp ON fp.id=fa.feeding_plan_id
+        WHERE fa.zone_id=z.id AND fa.status='ACTIVE' AND fp.status IN ('ACTIVE','PAUSED') ORDER BY fa.id DESC LIMIT 1) feedingPlanId,
+        (SELECT fp.name FROM feeding_assignments fa JOIN feeding_plans fp ON fp.id=fa.feeding_plan_id
+        WHERE fa.zone_id=z.id AND fa.status='ACTIVE' AND fp.status IN ('ACTIVE','PAUSED') ORDER BY fa.id DESC LIMIT 1) feedingPlan
         FROM zones z LEFT JOIN animals a ON a.current_zone_id=z.id AND a.animal_status='ACTIVE'
         WHERE z.ranch_id=? AND z.status='ACTIVE' GROUP BY z.id ORDER BY z.id`,
         [ranchId],
@@ -204,10 +219,32 @@ export const ownerDashboardRepository = {
         [ranchId],
       ),
       rows(
-        `SELECT DISTINCT fp.id,fp.name,fp.description,fp.objective,fp.start_date startDate,fp.end_date endDate,fp.status,fp.created_by createdBy
-         FROM feeding_plans fp JOIN feeding_assignments fa ON fa.feeding_plan_id=fp.id
-         WHERE fp.organization_id=? AND fa.ranch_id=? ORDER BY fp.id DESC`,
+        `SELECT fp.id,fp.name,fp.description,fp.objective,fp.start_date startDate,fp.end_date endDate,fp.status,fp.created_by createdBy,
+         (SELECT JSON_ARRAYAGG(JSON_OBJECT('inventoryItemId',fpi.inventory_item_id,'name',i.name,'unit',i.unit,
+           'dailyQuantity',fpi.daily_quantity_per_animal,'unitCost',i.unit_cost))
+          FROM feeding_plan_items fpi JOIN inventory_items i ON i.id=fpi.inventory_item_id
+          WHERE fpi.feeding_plan_id=fp.id) items,
+         (SELECT JSON_ARRAYAGG(JSON_OBJECT('zoneId',z.id,'name',z.name,'headcount',
+           (SELECT COUNT(*) FROM animals a WHERE a.current_zone_id=z.id AND a.animal_status='ACTIVE' AND a.deleted_at IS NULL)))
+          FROM feeding_assignments zfa JOIN zones z ON z.id=zfa.zone_id
+          WHERE zfa.feeding_plan_id=fp.id AND zfa.status='ACTIVE') zones
+         FROM feeding_plans fp
+         WHERE fp.organization_id=? AND EXISTS (
+           SELECT 1 FROM feeding_assignments fa WHERE fa.feeding_plan_id=fp.id AND fa.ranch_id=?
+         ) ORDER BY fp.id DESC`,
         [organizationId, ranchId],
+      ),
+      rows(
+        `SELECT fri.id,DATE_FORMAT(fr.record_date,'%Y-%m-%d') recordDate,fp.name plan,z.name zone,
+         i.name item,fri.delivered_quantity quantity,i.unit,
+         ROUND(fri.delivered_quantity*fri.unit_cost,2) cost
+         FROM feeding_record_items fri JOIN feeding_records fr ON fr.id=fri.feeding_record_id
+         JOIN feeding_assignments fa ON fa.id=fr.feeding_assignment_id
+         JOIN feeding_plans fp ON fp.id=fa.feeding_plan_id
+         LEFT JOIN zones z ON z.id=fa.zone_id
+         JOIN inventory_items i ON i.id=fri.inventory_item_id
+         WHERE fa.ranch_id=? ORDER BY fr.record_date DESC,fri.id DESC LIMIT 100`,
+        [ranchId],
       ),
     ]);
     return {
@@ -229,6 +266,7 @@ export const ownerDashboardRepository = {
       financialCategories,
       fieldReports,
       feedingPlans,
+      feedingRecords,
       pendingInvitations,
       subscription: subscription[0] ?? null,
     };
