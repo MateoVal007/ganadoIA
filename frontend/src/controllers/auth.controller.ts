@@ -1,5 +1,6 @@
 import { apiClient } from '../infrastructure/api/client';
 import type { AuthUser, MessageResponse, RegisterUserInput } from '../models/auth.model';
+import { persistentSession } from '../models/session.model';
 
 export const authApi = {
   async register(input: RegisterUserInput) {
@@ -57,9 +58,18 @@ export const authApi = {
       )
     ).data;
   },
+  async completeOnboarding(input: unknown) {
+    return (
+      await apiClient.post<{ message: string; onboardingCompleted: boolean }>(
+        '/auth/onboarding/complete',
+        input,
+        authenticated(),
+      )
+    ).data;
+  },
 };
 
 function authenticated() {
-  const token = sessionStorage.getItem('accessToken');
+  const token = persistentSession.token();
   return { headers: { Authorization: `Bearer ${token ?? ''}` } };
 }

@@ -4,6 +4,10 @@ import { BrowserRouter } from 'react-router-dom';
 import './index.css';
 import App from './App.tsx';
 
+const savedTheme = localStorage.getItem('ganadoia-theme') === 'dark' ? 'dark' : 'light';
+document.documentElement.dataset.theme = savedTheme;
+document.documentElement.style.colorScheme = savedTheme;
+
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <BrowserRouter>

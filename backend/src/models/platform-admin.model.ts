@@ -1,0 +1,184 @@
+import type { ResultSetHeader, RowDataPacket } from 'mysql2';
+import { databasePool } from '../config/database.js';
+import { AppError } from '../middleware/error-handler.js';
+import bcrypt from 'bcrypt';
+
+async function requireAdmin(userId: number) {
+  const [rows] = await databasePool.query<RowDataPacket[]>(
+    "SELECT id FROM platform_admins WHERE user_id=? AND admin_type<>'SUPPORT' AND is_active=1 LIMIT 1",
+    [userId],
+  );
+  if (!rows[0]) throw new AppError(403, 'No tienes acceso al panel administrativo.');
+}
+
+export const platformAdminRepository = {
+  async data(userId: number) {
+    await requireAdmin(userId);
+    const [clients, plans, subscriptions, payments, tickets, supportAgents] = await Promise.all([
+      databasePool.query<RowDataPacket[]>(
+        `SELECT o.id organizationId,o.name organization,o.country,o.city,o.status organizationStatus,
+         o.created_at registeredAt,u.id ownerId,CONCAT(u.first_name,' ',u.last_name) owner,u.email,u.profile_image_data profileImageData,
+         u.updated_at lastAccess,p.name plan,p.code planCode,s.status subscriptionStatus,s.end_date endDate,
+         COALESCE(MAX(CASE WHEN pl.limit_code='MEMBERS' THEN pl.limit_value END),0) memberLimit,
+         COUNT(DISTINCT CASE WHEN ou.user_id<>o.owner_user_id AND ou.status='ACTIVE' THEN ou.user_id END) membersUsed,
+         COUNT(DISTINCT r.id) ranches,COUNT(DISTINCT a.id) animals
+         FROM organizations o JOIN users u ON u.id=o.owner_user_id
+         LEFT JOIN subscriptions s ON s.id=(SELECT sx.id FROM subscriptions sx WHERE sx.organization_id=o.id ORDER BY FIELD(sx.status,'ACTIVE','TRIAL','PAYMENT_PENDING','EXPIRED','CANCELLED'),sx.id DESC LIMIT 1)
+         LEFT JOIN plans p ON p.id=s.plan_id LEFT JOIN plan_limits pl ON pl.plan_id=p.id
+         LEFT JOIN organization_users ou ON ou.organization_id=o.id
+         LEFT JOIN ranches r ON r.organization_id=o.id AND r.status='ACTIVE'
+         LEFT JOIN animals a ON a.ranch_id=r.id AND a.animal_status='ACTIVE' AND a.deleted_at IS NULL
+         WHERE o.deleted_at IS NULL GROUP BY o.id,u.id,p.id,s.id ORDER BY o.created_at DESC`,
+      ),
+      databasePool.query<RowDataPacket[]>(
+        `SELECT p.id,p.code,p.name,p.description,p.monthly_price monthlyPrice,p.annual_price annualPrice,
+         p.currency,p.trial_days trialDays,p.is_recommended recommended,p.status,
+         JSON_OBJECTAGG(pl.limit_code,pl.limit_value) limits
+         FROM plans p LEFT JOIN plan_limits pl ON pl.plan_id=p.id GROUP BY p.id ORDER BY p.monthly_price`,
+      ),
+      databasePool.query<RowDataPacket[]>(
+        `SELECT s.id,CONCAT(u.first_name,' ',u.last_name) owner,o.name organization,p.name plan,
+         s.start_date startDate,s.end_date endDate,s.status,s.billing_period billingPeriod
+         FROM subscriptions s JOIN organizations o ON o.id=s.organization_id JOIN users u ON u.id=o.owner_user_id
+         JOIN plans p ON p.id=s.plan_id ORDER BY s.created_at DESC`,
+      ),
+      databasePool.query<RowDataPacket[]>(
+        `SELECT py.id,py.external_transaction_id transactionId,CONCAT(u.first_name,' ',u.last_name) owner,
+         o.name organization,p.name plan,py.payment_date paymentDate,py.provider,py.amount,py.currency,py.status,
+         CASE WHEN s.billing_period='ANNUAL' THEN p.annual_price ELSE p.monthly_price END amountUsd
+         FROM payments py JOIN organizations o ON o.id=py.organization_id JOIN users u ON u.id=o.owner_user_id
+         JOIN subscriptions s ON s.id=py.subscription_id JOIN plans p ON p.id=s.plan_id ORDER BY py.created_at DESC`,
+      ),
+      databasePool.query<RowDataPacket[]>(
+        `SELECT st.id,st.ticket_number ticketNumber,CONCAT(u.first_name,' ',u.last_name) owner,o.name organization,
+         st.subject,st.priority,st.status,st.created_at createdAt
+         FROM support_tickets st JOIN organizations o ON o.id=st.organization_id JOIN users u ON u.id=st.created_by
+         ORDER BY st.created_at DESC`,
+      ),
+      databasePool.query<RowDataPacket[]>(
+        `SELECT pa.id,u.id userId,CONCAT(u.first_name,' ',u.last_name) name,u.email,u.status,pa.is_active active,
+         COUNT(DISTINCT CASE WHEN st.status NOT IN ('RESOLVED','CLOSED') THEN st.id END) activeCases
+         FROM platform_admins pa JOIN users u ON u.id=pa.user_id
+         LEFT JOIN support_tickets st ON st.assigned_platform_admin_id=pa.id
+         WHERE pa.admin_type='SUPPORT' GROUP BY pa.id,u.id ORDER BY pa.created_at DESC`,
+      ),
+    ]);
+    return {
+      clients: clients[0],
+      plans: plans[0],
+      subscriptions: subscriptions[0],
+      payments: payments[0],
+      tickets: tickets[0],
+      supportAgents: supportAgents[0],
+    };
+  },
+
+  async createSupportAgent(
+    userId: number,
+    input: { firstName: string; lastName: string; email: string; password: string },
+  ) {
+    await requireAdmin(userId);
+    const connection = await databasePool.getConnection();
+    try {
+      await connection.beginTransaction();
+      const passwordHash = await bcrypt.hash(input.password, 12);
+      const [user] = await connection.execute<ResultSetHeader>(
+        `INSERT INTO users (first_name,last_name,email,password_hash,email_verified_at,must_change_password,onboarding_completed,status)
+         VALUES (?,?,?,?,NOW(),1,1,'ACTIVE')`,
+        [input.firstName, input.lastName, input.email.toLowerCase(), passwordHash],
+      );
+      await connection.execute(
+        "INSERT INTO platform_admins (user_id,admin_type,is_active) VALUES (?,'SUPPORT',1)",
+        [user.insertId],
+      );
+      await connection.commit();
+      return { message: 'Cuenta de soporte creada. Deberá cambiar su contraseña al ingresar.' };
+    } catch (error) {
+      await connection.rollback();
+      throw error;
+    } finally {
+      connection.release();
+    }
+  },
+
+  async savePlan(
+    userId: number,
+    planId: number | null,
+    input: {
+      code: string;
+      name: string;
+      description?: string;
+      monthlyPrice: number;
+      annualPrice: number;
+      currency: string;
+      trialDays: number;
+      recommended: boolean;
+      limits: Record<string, number>;
+    },
+  ) {
+    await requireAdmin(userId);
+    const connection = await databasePool.getConnection();
+    try {
+      await connection.beginTransaction();
+      let id = planId;
+      if (id) {
+        const [result] = await connection.execute<ResultSetHeader>(
+          `UPDATE plans SET code=?,name=?,description=?,monthly_price=?,annual_price=?,currency=?,trial_days=?,is_recommended=? WHERE id=?`,
+          [
+            input.code,
+            input.name,
+            input.description ?? null,
+            input.monthlyPrice,
+            input.annualPrice,
+            'USD',
+            input.trialDays,
+            input.recommended,
+            id,
+          ],
+        );
+        if (!result.affectedRows) throw new AppError(404, 'Plan no encontrado.');
+      } else {
+        const [result] = await connection.execute<ResultSetHeader>(
+          `INSERT INTO plans (code,name,description,monthly_price,annual_price,currency,trial_days,is_recommended,status) VALUES (?,?,?,?,?,?,?,?,'ACTIVE')`,
+          [
+            input.code,
+            input.name,
+            input.description ?? null,
+            input.monthlyPrice,
+            input.annualPrice,
+            'USD',
+            input.trialDays,
+            input.recommended,
+          ],
+        );
+        id = result.insertId;
+      }
+      for (const [code, value] of Object.entries(input.limits)) {
+        await connection.execute(
+          'INSERT INTO plan_limits (plan_id,limit_code,limit_value) VALUES (?,?,?) ON DUPLICATE KEY UPDATE limit_value=VALUES(limit_value)',
+          [id, code, value],
+        );
+      }
+      await connection.commit();
+      return {
+        id,
+        message: planId ? 'Plan actualizado correctamente.' : 'Plan creado correctamente.',
+      };
+    } catch (error) {
+      await connection.rollback();
+      throw error;
+    } finally {
+      connection.release();
+    }
+  },
+
+  async archivePlan(userId: number, planId: number) {
+    await requireAdmin(userId);
+    const [result] = await databasePool.execute<ResultSetHeader>(
+      "UPDATE plans SET status='ARCHIVED' WHERE id=?",
+      [planId],
+    );
+    if (!result.affectedRows) throw new AppError(404, 'Plan no encontrado.');
+    return { message: 'Plan archivado correctamente.' };
+  },
+};
