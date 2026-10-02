@@ -16,6 +16,7 @@ import {
   CreditCard,
   Settings,
   Headphones,
+  Bot,
 } from 'lucide-react-native';
 
 export type NavItem = { id: string; label: string; group: string };
@@ -32,6 +33,7 @@ export const ownerNavigation: NavItem[] = [
   { id: 'inventario', label: 'Inventario', group: 'GESTIÓN' },
   { id: 'finanzas', label: 'Finanzas', group: 'GESTIÓN' },
   { id: 'reportes', label: 'Reportes', group: 'GESTIÓN' },
+  { id: 'chat', label: 'Chat IA', group: 'EXTRAS' },
   { id: 'notificaciones', label: 'Notificaciones', group: 'EXTRAS' },
   { id: 'colaboradores', label: 'Colaboradores', group: 'CONFIGURACIÓN' },
   { id: 'campo', label: 'Reportes de campo', group: 'EXTRAS' },
@@ -47,18 +49,27 @@ export const sectionsByRole: Record<OwnerRole, string[]> = {
   CO_OWNER: ownerNavigation
     .filter((item) => !['ranchos', 'campo'].includes(item.id))
     .map((item) => item.id),
-  VETERINARIAN: ['dashboard', 'pesajes', 'veterinaria', 'notificaciones', 'soporte', 'perfil'],
+  VETERINARIAN: [
+    'dashboard',
+    'pesajes',
+    'veterinaria',
+    'chat',
+    'notificaciones',
+    'soporte',
+    'perfil',
+  ],
   FIELD_COLLABORATOR: [
     'dashboard',
     'ganado',
     'alimentacion',
     'inventario',
     'campo',
+    'chat',
     'notificaciones',
     'soporte',
     'perfil',
   ],
-  PARTNER: ['dashboard', 'finanzas', 'reportes', 'notificaciones', 'soporte', 'perfil'],
+  PARTNER: ['dashboard', 'finanzas', 'reportes', 'chat', 'notificaciones', 'soporte', 'perfil'],
 };
 
 export const roleLabels: Record<OwnerRole, string> = {
@@ -80,6 +91,7 @@ export const moduleIcons: Record<string, ComponentType<{ size?: number; color?: 
   inventario: Warehouse,
   finanzas: DollarSign,
   reportes: FileBarChart,
+  chat: Bot,
   notificaciones: Bell,
   colaboradores: Users,
   campo: ClipboardList,

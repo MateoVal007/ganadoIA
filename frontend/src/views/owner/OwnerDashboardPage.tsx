@@ -54,6 +54,7 @@ import { FeedbackToast } from '../../components/FeedbackToast';
 import { ThemeToggle } from '../../components/ThemeToggle';
 import { ProfileSettings } from '../../components/ProfileSettings';
 import { SupportCenter } from '../../components/SupportCenter';
+import { ChatAssistant } from '../../components/ChatAssistant';
 import styles from './OwnerDashboard.module.css';
 
 const icons: Record<OwnerSection, LucideIcon> = {
@@ -3487,56 +3488,6 @@ function Reportes({ data }: { data: OwnerData }) {
     </>
   );
 }
-function Chat({ data }: { data: OwnerData }) {
-  const [msgs, setMsgs] = useState<string[]>([]),
-    [input, setInput] = useState('');
-  const send = () => {
-    if (!input.trim()) return;
-    const terms = input
-      .toLowerCase()
-      .split(/\W+/)
-      .filter((term) => term.length > 2);
-    const matchingReport = data.fieldReports.find((report) =>
-      terms.some((term) => text(report.description, '').toLowerCase().includes(term)),
-    );
-    const report = matchingReport ?? data.fieldReports[0];
-    setMsgs([
-      ...msgs,
-      input,
-      report
-        ? `Según el reporte de campo de ${text(report.author)}, ${text(report.description)} (${date(report.createdAt)}).`
-        : `La base registra ${data.animals.length} animales, ${data.zones.length} zonas y todavía no tiene reportes de campo para este rancho.`,
-    ]);
-    setInput('');
-  };
-  return (
-    <Card className={styles.chat}>
-      <div className={styles.messages}>
-        {msgs.length ? (
-          msgs.map((m, i) => (
-            <div className={i % 2 ? styles.botMessage : styles.userMessage} key={i}>
-              {m}
-            </div>
-          ))
-        ) : (
-          <Empty label="Pregunta por el resumen de los datos actuales del rancho." />
-        )}
-      </div>
-      <div className={styles.chatInput}>
-        <input
-          value={input}
-          onChange={(e) => setInput(e.target.value)}
-          onKeyDown={(e) => e.key === 'Enter' && send()}
-          placeholder="Escribe una consulta"
-        />
-        <button className={styles.primary} onClick={send}>
-          <Send size={18} />
-          Enviar
-        </button>
-      </div>
-    </Card>
-  );
-}
 function Campo({ data, canWrite, onChanged, notify }: ModuleActionProps) {
   const [description, setDescription] = useState(''),
     [imageData, setImageData] = useState<string>(),
@@ -4169,18 +4120,27 @@ const sectionsByRole: Record<AuthUser['role'], OwnerSection[]> = {
   CO_OWNER: ownerNavigation
     .filter((item) => !['ranchos', 'campo'].includes(item.id))
     .map((item) => item.id),
-  VETERINARIAN: ['dashboard', 'pesajes', 'veterinaria', 'notificaciones', 'soporte', 'perfil'],
+  VETERINARIAN: [
+    'dashboard',
+    'pesajes',
+    'veterinaria',
+    'chat',
+    'notificaciones',
+    'soporte',
+    'perfil',
+  ],
   FIELD_COLLABORATOR: [
     'dashboard',
     'ganado',
     'alimentacion',
     'inventario',
     'campo',
+    'chat',
     'notificaciones',
     'soporte',
     'perfil',
   ],
-  PARTNER: ['dashboard', 'finanzas', 'reportes', 'notificaciones', 'soporte', 'perfil'],
+  PARTNER: ['dashboard', 'finanzas', 'reportes', 'chat', 'notificaciones', 'soporte', 'perfil'],
 };
 export function OwnerDashboardPage() {
   const { section = 'dashboard' } = useParams(),
@@ -4300,7 +4260,7 @@ export function OwnerDashboardPage() {
       <Finanzas data={data} canWrite={user.role === 'PARTNER'} onChanged={load} notify={setToast} />
     ),
     reportes: <Reportes data={data} />,
-    chat: <Chat data={data} />,
+    chat: <ChatAssistant ranchId={num(data.context?.ranchId) || selectedRanch} notify={setToast} />,
     notificaciones: <Notificaciones data={data} onRead={markRead} />,
     colaboradores: (
       <Colaboradores

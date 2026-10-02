@@ -28,6 +28,7 @@ import { MovementsScreen } from '../screens/ranches/MovementsScreen';
 import { NotificationsScreen } from '../screens/dashboard/NotificationsScreen';
 import { FieldReportsScreen } from '../screens/collaborators/FieldReportsScreen';
 import { SupportScreen } from '../screens/collaborators/SupportScreen';
+import { ChatScreen } from '../screens/chatbot/ChatScreen';
 
 const Drawer = createDrawerNavigator();
 
@@ -55,6 +56,7 @@ const screensByItemId: Record<string, React.ComponentType<any>> = {
   campo: FieldReportsScreen,
   finanzas: FinancesScreen,
   reportes: ReportsScreen,
+  chat: ChatScreen,
   suscripcion: SubscriptionScreen,
   perfil: ProfileScreen,
   soporte: SupportScreen,
