@@ -207,6 +207,8 @@ function apply(snapshot: OwnerSnapshot, item: OutboxItem, userId: number) {
       weight: body.weight,
       weighingDate: body.date,
       method: body.method,
+      responsible: 'Tú (sin conexión)',
+      createdBy: userId,
     });
     return;
   }

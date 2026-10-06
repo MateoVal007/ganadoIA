@@ -34,6 +34,7 @@ const longDate = (value?: string | null) =>
  */
 export function ExpiredSubscriptionScreen() {
   const { token, user, updateUser, logout } = useAuth();
+  const isMember = user?.role !== 'RANCH_OWNER';
   const [access, setAccess] = useState<SubscriptionAccess | null>(null);
   const [plans, setPlans] = useState<Plan[]>([]);
   const [planCode, setPlanCode] = useState('');
@@ -50,6 +51,16 @@ export function ExpiredSubscriptionScreen() {
 
   useEffect(() => {
     if (!token) return;
+    if (isMember) {
+      void billingApi
+        .access(token)
+        .then((state) => {
+          setAccess(state);
+          if (!state.locked) return unlock();
+        })
+        .catch((caught) => setError(getFormError(caught)));
+      return;
+    }
     Promise.all([billingApi.access(token), commerceApi.plans(user?.country ?? 'Bolivia')])
       .then(async ([state, available]) => {
         // Ya renovó (por ejemplo, desde la web): vuelve directo al sistema.
@@ -66,7 +77,7 @@ export function ExpiredSubscriptionScreen() {
       })
       .catch((caught) => setError(getFormError(caught)));
     // La carga inicial solo depende de la sesión.
-  }, [token]);
+  }, [token, isMember]);
 
   const verify = useCallback(async () => {
     if (!token) return;
@@ -119,6 +130,37 @@ export function ExpiredSubscriptionScreen() {
   const expiredOn = longDate(access?.endDate);
   const deletionOn = longDate(access?.deletionDate);
   const amount = outstanding ?? (period === 'ANNUAL' ? plan?.annualPriceUsd : plan?.priceUsd);
+
+  if (isMember) {
+    return (
+      <SafeAreaView style={ui.page} edges={['top', 'bottom']}>
+        <View style={styles.content}>
+          <BrandMark size={34} />
+          <View style={styles.intro}>
+            <Text style={typography.display}>Acceso temporalmente limitado</Text>
+            <Text style={typography.muted}>
+              La suscripción del rancho debe ser renovada por su propietario. Tu sesión permanece
+              guardada y podrás continuar cuando el plan vuelva a estar activo.
+            </Text>
+          </View>
+          <View style={styles.warning} accessibilityRole="alert">
+            <AlertTriangle size={18} color={status.warning.fg} />
+            <Text style={styles.warningText}>
+              Contacta al propietario del rancho para renovar la suscripción.
+            </Text>
+          </View>
+          {error ? <Notice kind="error" message={error} /> : null}
+          <Button
+            label="Verificar nuevamente"
+            icon={RefreshCw}
+            loading={checking}
+            onPress={() => void verify()}
+          />
+          <Button label="Cerrar sesión" variant="secondary" icon={LogOut} onPress={() => logout()} />
+        </View>
+      </SafeAreaView>
+    );
+  }
 
   return (
     <SafeAreaView style={ui.page} edges={['top', 'bottom']}>

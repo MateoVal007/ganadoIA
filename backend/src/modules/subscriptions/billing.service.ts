@@ -299,6 +299,7 @@ export const billingService = {
   /** Qué ve el propietario con la suscripción vencida: el plan a renovar y si hay deuda en Stripe. */
   async access(userId: number) {
     const state = await subscriptionAccess.state(userId);
+    if (state.memberLocked) return { locked: true, memberLocked: true };
     const organization = state.ownedOrganization;
     if (!state.ownerLocked || !organization) return { locked: false };
     const lapsed = await billingRepository.latestLapsed(organization.organizationId);

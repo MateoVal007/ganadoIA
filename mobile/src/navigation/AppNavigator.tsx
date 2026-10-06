@@ -22,7 +22,11 @@ import { colors, spacing, radius, shadow } from '../theme/tokens';
 import { fonts } from '../theme/typography';
 import { BrandMark } from '../components/ui/BrandMark';
 import { drawerScreenOptions, drawerStyles } from './drawerTheme';
-import { ConnectionCard, ConnectionPill } from '../components/offline/ConnectionCard';
+import {
+  ConnectionCard,
+  ConnectionPill,
+  OfflineReconnectPrompt,
+} from '../components/offline/ConnectionCard';
 import { SyncSheet } from '../components/offline/SyncSheet';
 import { useOffline } from '../services/offline/useOffline';
 import { text, num } from '../utils/format';
@@ -41,6 +45,7 @@ import { NotificationsScreen } from '../screens/dashboard/NotificationsScreen';
 import { FieldReportsScreen } from '../screens/collaborators/FieldReportsScreen';
 import { SupportScreen } from '../screens/collaborators/SupportScreen';
 import { ChatScreen } from '../screens/chatbot/ChatScreen';
+import { RanchChatScreen } from '../screens/chatbot/RanchChatScreen';
 
 const Drawer = createDrawerNavigator();
 
@@ -69,6 +74,7 @@ const screensByItemId: Record<string, React.ComponentType<any>> = {
   finanzas: FinancesScreen,
   reportes: ReportsScreen,
   chat: ChatScreen,
+  mensajes: RanchChatScreen,
   suscripcion: SubscriptionScreen,
   perfil: ProfileScreen,
   soporte: SupportScreen,
@@ -272,6 +278,7 @@ function InnerNavigator() {
           />
         ))}
       </Drawer.Navigator>
+      <OfflineReconnectPrompt ranchIds={ranchIds} />
       <SyncSheet ranchIds={ranchIds} />
     </>
   );

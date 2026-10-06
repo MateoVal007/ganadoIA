@@ -22,6 +22,7 @@ import {
   CreditCard,
   DollarSign,
   Download,
+  Eye,
   FileDown,
   FileUp,
   FileBarChart,
@@ -30,6 +31,7 @@ import {
   LayoutDashboard,
   LoaderCircle,
   Menu,
+  MessageCircle,
   LogOut,
   MapPin,
   Package,
@@ -70,6 +72,7 @@ import { ThemeToggle } from '../../components/ThemeToggle';
 import { ProfileSettings } from '../../components/ProfileSettings';
 import { SupportCenter } from '../../components/SupportCenter';
 import { ChatAssistant } from '../../components/ChatAssistant';
+import { RanchChat } from '../../components/RanchChat';
 import styles from './OwnerDashboard.module.css';
 
 const icons: Record<OwnerSection, LucideIcon> = {
@@ -84,6 +87,7 @@ const icons: Record<OwnerSection, LucideIcon> = {
   finanzas: DollarSign,
   reportes: FileBarChart,
   chat: Bot,
+  mensajes: MessageCircle,
   notificaciones: Bell,
   colaboradores: Users,
   campo: ClipboardList,
@@ -104,6 +108,7 @@ const titles: Record<OwnerSection, [string, string]> = {
   finanzas: ['Finanzas', 'Ingresos, gastos y resultados por rancho'],
   reportes: ['Reportes', 'Información consolidada de los módulos'],
   chat: ['Chat de Consultas IA', 'Consulta los datos disponibles de tu rancho'],
+  mensajes: ['Chat del rancho', 'Conversa con los integrantes del rancho activo'],
   notificaciones: ['Notificaciones', 'Avisos importantes de tu rancho'],
   colaboradores: ['Colaboradores y Socios', 'Usuarios vinculados a tu organización'],
   campo: ['Reportes de campo', 'Novedades enviadas desde el rancho'],
@@ -600,6 +605,7 @@ const statusLabels: Record<string, string> = {
   APPROVED: 'Aprobado',
   REJECTED: 'Rechazado',
   EXPIRED: 'Vencido',
+  OVERDUE: 'Vencida',
   AVAILABLE: 'Disponible',
   LOW_STOCK: 'Bajo stock',
   NEW: 'Nueva',
@@ -649,6 +655,7 @@ const statusTone: Record<string, string> = {
   MISSING: 'statusDanger',
   REJECTED: 'statusDanger',
   EXPIRED: 'statusDanger',
+  OVERDUE: 'statusDanger',
   VENCIDO: 'statusDanger',
   CANCELLED: 'statusNeutral',
   PAUSED: 'statusWarning',
@@ -2019,6 +2026,57 @@ function Zonas({
     </>
   );
 }
+function TreatmentDetail({
+  treatment,
+  onClose,
+}: {
+  treatment: Record<string, unknown>;
+  onClose: () => void;
+}) {
+  const facts: Array<[string, ReactNode]> = [
+    ['Código', text(treatment.code)],
+    ['Caravana', text(treatment.earTag)],
+    ['Sexo', treatment.sex === 'MALE' ? 'Macho' : 'Hembra'],
+    ['Raza', text(treatment.breed)],
+    ['Nacimiento', date(treatment.birthDate)],
+    ['Zona actual', text(treatment.zone, 'Sin zona')],
+    ['Tratamiento', text(treatment.name)],
+    ['Estado', <Status>{text(treatment.status)}</Status>],
+    ['Fecha inicial', date(treatment.startDate)],
+    ['Fecha prevista', date(treatment.expectedEndDate)],
+    ['Fecha completada', date(treatment.actualEndDate)],
+    ['Descripción', text(treatment.description)],
+    ['Observaciones', text(treatment.observations)],
+  ];
+  return (
+    <div className={styles.modalBackdrop} onMouseDown={onClose}>
+      <section
+        className={styles.modal}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="treatment-detail-title"
+        onMouseDown={(event) => event.stopPropagation()}
+      >
+        <header>
+          <h2 id="treatment-detail-title">Tratamiento de {text(treatment.code)}</h2>
+          <button aria-label="Cerrar" onClick={onClose}>
+            <X />
+          </button>
+        </header>
+        <div className={styles.animalDetail}>
+          <dl className={styles.detailList}>
+            {facts.map(([label, value]) => (
+              <div key={label}>
+                <dt>{label}</dt>
+                <dd>{value}</dd>
+              </div>
+            ))}
+          </dl>
+        </div>
+      </section>
+    </div>
+  );
+}
 function Movimientos({ data }: { data: OwnerData }) {
   return (
     <>
@@ -2076,7 +2134,6 @@ const animalOptions = (data: OwnerData) =>
     label: `${text(a.code)} · Caravana ${text(a.earTag)}`,
   }));
 function Pesajes({ data, canWrite, onChanged, notify }: ModuleActionProps) {
-  const currentUserId = persistentSession.user()?.id;
   const avg = data.weights.length
     ? data.weights.reduce((s, w) => s + num(w.weight), 0) / data.weights.length
     : 0;
@@ -2103,7 +2160,7 @@ function Pesajes({ data, canWrite, onChanged, notify }: ModuleActionProps) {
             `${text(w.weight)} kg`,
             text(w.method),
             text(w.responsible),
-            ...(canWrite && num(w.createdBy) === currentUserId
+            ...(canWrite
               ? [
                   <RoleAction
                     inline
@@ -2133,9 +2190,7 @@ function Pesajes({ data, canWrite, onChanged, notify }: ModuleActionProps) {
                     ]}
                   />,
                 ]
-              : canWrite
-                ? ['—']
-                : []),
+              : []),
           ])}
         />
       </Card>
@@ -2144,7 +2199,13 @@ function Pesajes({ data, canWrite, onChanged, notify }: ModuleActionProps) {
 }
 function Veterinaria({ data, canWrite, onChanged, notify }: ModuleActionProps) {
   const [mode, setMode] = useState<'vaccine' | 'treatment'>('vaccine');
+  const [completing, setCompleting] = useState<string | null>(null);
+  const [viewingTreatment, setViewingTreatment] = useState<Record<string, unknown> | null>(null);
   const currentUserId = persistentSession.user()?.id;
+  const now = new Date();
+  const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(
+    now.getDate(),
+  ).padStart(2, '0')}`;
   const treatmentTypes = [
     'Antibiótico',
     'Antiinflamatorio y analgésico',
@@ -2161,6 +2222,21 @@ function Veterinaria({ data, canWrite, onChanged, notify }: ModuleActionProps) {
     'Tratamiento de soporte',
     'Otro tratamiento veterinario',
   ];
+  const complete = async (kind: 'vaccinations' | 'treatments', id: unknown) => {
+    const actionId = `${kind}-${text(id)}`;
+    setCompleting(actionId);
+    try {
+      const result = await ownerDashboardApi.createRoleRecord(`${kind}/${text(id)}/complete`, {
+        ranchId: num(data.context?.ranchId),
+      });
+      notify({ kind: 'success', message: result.message });
+      onChanged();
+    } catch (error) {
+      notify({ kind: 'error', message: getFormError(error) });
+    } finally {
+      setCompleting(null);
+    }
+  };
   return (
     <>
       <div className={styles.moduleToolbar}>
@@ -2296,61 +2372,85 @@ function Veterinaria({ data, canWrite, onChanged, notify }: ModuleActionProps) {
               'ESTADO',
               ...(canWrite ? ['ACCIÓN'] : []),
             ]}
-            rows={data.treatments.map((t) => [
-              text(t.code),
-              text(t.name),
-              date(t.startDate),
-              date(t.expectedEndDate),
-              <Status>{text(t.status)}</Status>,
-              ...(canWrite && num(t.createdBy) === currentUserId
-                ? [
-                    <RoleAction
-                      inline
-                      title="Editar tratamiento"
-                      path={`records/treatments/${text(t.id)}`}
-                      method="put"
-                      ranchId={num(data.context?.ranchId)}
-                      notify={notify}
-                      onChanged={onChanged}
-                      fields={[
-                        { name: 'name', label: 'Tratamiento', required: true, value: text(t.name) },
-                        {
-                          name: 'startDate',
-                          label: 'Fecha inicial',
-                          type: 'date',
-                          required: true,
-                          value: String(t.startDate ?? '').slice(0, 10),
-                        },
-                        {
-                          name: 'endDate',
-                          label: 'Fecha final',
-                          type: 'date',
-                          value: String(t.expectedEndDate ?? '').slice(0, 10),
-                        },
-                        {
-                          name: 'status',
-                          label: 'Estado',
-                          required: true,
-                          value: text(t.status),
-                          options: [
-                            { value: 'PLANNED', label: 'Planificado' },
-                            { value: 'ACTIVE', label: 'Activo' },
-                            { value: 'COMPLETED', label: 'Completado' },
-                            { value: 'CANCELLED', label: 'Cancelado' },
-                          ],
-                        },
-                        {
-                          name: 'description',
-                          label: 'Descripción',
-                          value: text(t.description, ''),
-                        },
-                      ]}
-                    />,
-                  ]
-                : canWrite
-                  ? ['—']
+            rows={data.treatments.map((t) => {
+              const closed = ['COMPLETED', 'CANCELLED'].includes(text(t.status).toUpperCase());
+              const completed = text(t.status).toUpperCase() === 'COMPLETED';
+              const endDate = String(t.expectedEndDate ?? '').slice(0, 10);
+              const editable = !closed && (!endDate || endDate > today);
+              return [
+                text(t.code),
+                text(t.name),
+                date(t.startDate),
+                date(t.expectedEndDate),
+                <Status>{text(t.status)}</Status>,
+                ...(canWrite
+                  ? [
+                      completed ? (
+                        <button
+                          type="button"
+                          className={styles.primary}
+                          onClick={() => setViewingTreatment(t)}
+                        >
+                          <Eye size={17} />
+                          Ver
+                        </button>
+                      ) : num(t.createdBy) === currentUserId && editable ? (
+                        <div className={styles.rowActions}>
+                          <RoleAction
+                            inline
+                            title="Editar tratamiento"
+                            path={`records/treatments/${text(t.id)}`}
+                            method="put"
+                            ranchId={num(data.context?.ranchId)}
+                            notify={notify}
+                            onChanged={onChanged}
+                            fields={[
+                              {
+                                name: 'name',
+                                label: 'Tratamiento',
+                                required: true,
+                                value: text(t.name),
+                              },
+                              {
+                                name: 'startDate',
+                                label: 'Fecha inicial',
+                                type: 'date',
+                                required: true,
+                                value: String(t.startDate ?? '').slice(0, 10),
+                              },
+                              {
+                                name: 'endDate',
+                                label: 'Fecha final',
+                                type: 'date',
+                                value: String(t.expectedEndDate ?? '').slice(0, 10),
+                              },
+                              {
+                                name: 'status',
+                                label: 'Estado',
+                                required: true,
+                                value: text(t.status),
+                                options: [
+                                  { value: 'PLANNED', label: 'Planificado' },
+                                  { value: 'ACTIVE', label: 'Activo' },
+                                  { value: 'COMPLETED', label: 'Completado' },
+                                  { value: 'CANCELLED', label: 'Cancelado' },
+                                ],
+                              },
+                              {
+                                name: 'description',
+                                label: 'Descripción',
+                                value: text(t.description, ''),
+                              },
+                            ]}
+                          />
+                        </div>
+                      ) : (
+                        '—'
+                      ),
+                    ]
                   : []),
-            ])}
+              ];
+            })}
           />
         </Card>
       ) : (
@@ -2363,82 +2463,112 @@ function Veterinaria({ data, canWrite, onChanged, notify }: ModuleActionProps) {
               'APLICACIÓN',
               'DOSIS',
               'PRÓXIMA DOSIS',
+              'ESTADO',
               ...(canWrite ? ['ACCIÓN'] : []),
             ]}
-            rows={data.vaccinations.map((v) => [
-              text(v.code),
-              text(v.vaccine),
-              date(v.applicationDate),
-              `${text(v.dose)} ${text(v.doseUnit, 'mL')}`,
-              date(v.nextDoseDate),
-              ...(canWrite && num(v.createdBy) === currentUserId
-                ? [
-                    <RoleAction
-                      inline
-                      title="Editar vacunación"
-                      path={`records/vaccinations/${text(v.id)}`}
-                      method="put"
-                      ranchId={num(data.context?.ranchId)}
-                      notify={notify}
-                      onChanged={onChanged}
-                      fields={[
-                        {
-                          name: 'vaccineName',
-                          label: 'Vacuna',
-                          required: true,
-                          value: text(v.vaccine),
-                          options: data.vaccineCatalog.map((item) => ({
-                            value: text(item.name),
-                            label: text(item.name),
-                          })),
-                        },
-                        {
-                          name: 'applicationDate',
-                          label: 'Fecha de aplicación',
-                          type: 'datetime-local',
-                          required: true,
-                          value: datetimeLocal(v.applicationDate),
-                        },
-                        {
-                          name: 'dose',
-                          label: 'Dosis (mL)',
-                          type: 'number',
-                          step: '0.01',
-                          required: true,
-                          value: text(v.dose),
-                        },
-                        {
-                          name: 'nextDoseDate',
-                          label: 'Próxima dosis',
-                          type: 'date',
-                          value: String(v.nextDoseDate ?? '').slice(0, 10),
-                        },
-                        {
-                          name: 'route',
-                          label: 'Vía',
-                          value: text(v.route, ''),
-                          options: [
-                            'Subcutánea',
-                            'Intramuscular',
-                            'Intravenosa',
-                            'Oral',
-                            'Intranasal',
-                          ].map((value) => ({ value, label: value })),
-                        },
-                        {
-                          name: 'observations',
-                          label: 'Observaciones',
-                          value: text(v.observations, ''),
-                        },
-                      ]}
-                    />,
-                  ]
-                : canWrite
-                  ? ['—']
+            rows={data.vaccinations.map((v) => {
+              const completed = text(v.completionStatus).toUpperCase() === 'COMPLETED';
+              const nextDose = String(v.nextDoseDate ?? '').slice(0, 10);
+              const overdue = !completed && Boolean(nextDose) && nextDose < today;
+              const canEdit = !completed && (!nextDose || nextDose > today);
+              const canComplete = !completed && Boolean(nextDose) && nextDose <= today;
+              const actionId = `vaccinations-${text(v.id)}`;
+              return [
+                text(v.code),
+                text(v.vaccine),
+                date(v.applicationDate),
+                `${text(v.dose)} ${text(v.doseUnit, 'mL')}`,
+                date(v.nextDoseDate),
+                <Status>{overdue ? 'OVERDUE' : text(v.completionStatus, 'PENDING')}</Status>,
+                ...(canWrite
+                  ? [
+                      num(v.createdBy) === currentUserId && (canEdit || canComplete) ? (
+                        <div className={styles.rowActions}>
+                          {canEdit && (
+                            <RoleAction
+                              inline
+                              title="Editar vacunación"
+                              path={`records/vaccinations/${text(v.id)}`}
+                              method="put"
+                              ranchId={num(data.context?.ranchId)}
+                              notify={notify}
+                              onChanged={onChanged}
+                              fields={[
+                              {
+                                name: 'vaccineName',
+                                label: 'Vacuna',
+                                required: true,
+                                value: text(v.vaccine),
+                                options: data.vaccineCatalog.map((item) => ({
+                                  value: text(item.name),
+                                  label: text(item.name),
+                                })),
+                              },
+                              {
+                                name: 'applicationDate',
+                                label: 'Fecha de aplicación',
+                                type: 'datetime-local',
+                                required: true,
+                                value: datetimeLocal(v.applicationDate),
+                              },
+                              {
+                                name: 'dose',
+                                label: 'Dosis (mL)',
+                                type: 'number',
+                                step: '0.01',
+                                required: true,
+                                value: text(v.dose),
+                              },
+                              {
+                                name: 'nextDoseDate',
+                                label: 'Próxima dosis',
+                                type: 'date',
+                                value: String(v.nextDoseDate ?? '').slice(0, 10),
+                              },
+                              {
+                                name: 'route',
+                                label: 'Vía',
+                                value: text(v.route, ''),
+                                options: [
+                                  'Subcutánea',
+                                  'Intramuscular',
+                                  'Intravenosa',
+                                  'Oral',
+                                  'Intranasal',
+                                ].map((value) => ({ value, label: value })),
+                              },
+                              {
+                                name: 'observations',
+                                label: 'Observaciones',
+                                value: text(v.observations, ''),
+                              },
+                              ]}
+                            />
+                          )}
+                          {canComplete && (
+                            <button
+                              type="button"
+                              className={styles.primary}
+                              disabled={completing === actionId}
+                              onClick={() => void complete('vaccinations', v.id)}
+                            >
+                              <CheckCircle2 size={17} />
+                              {completing === actionId ? 'Completando…' : 'Completar'}
+                            </button>
+                          )}
+                        </div>
+                      ) : (
+                        '—'
+                      ),
+                    ]
                   : []),
-            ])}
+              ];
+            })}
           />
         </Card>
+      )}
+      {viewingTreatment && (
+        <TreatmentDetail treatment={viewingTreatment} onClose={() => setViewingTreatment(null)} />
       )}
     </>
   );
@@ -4361,6 +4491,7 @@ const sectionsByRole: Record<AuthUser['role'], OwnerSection[]> = {
     'pesajes',
     'veterinaria',
     'chat',
+    'mensajes',
     'notificaciones',
     'soporte',
     'perfil',
@@ -4372,11 +4503,21 @@ const sectionsByRole: Record<AuthUser['role'], OwnerSection[]> = {
     'inventario',
     'campo',
     'chat',
+    'mensajes',
     'notificaciones',
     'soporte',
     'perfil',
   ],
-  PARTNER: ['dashboard', 'finanzas', 'reportes', 'chat', 'notificaciones', 'soporte', 'perfil'],
+  PARTNER: [
+    'dashboard',
+    'finanzas',
+    'reportes',
+    'chat',
+    'mensajes',
+    'notificaciones',
+    'soporte',
+    'perfil',
+  ],
 };
 export function OwnerDashboardPage() {
   const { section = 'dashboard' } = useParams(),
@@ -4389,7 +4530,10 @@ export function OwnerDashboardPage() {
   ) as OwnerSection;
   const [data, setData] = useState<OwnerData>(empty),
     [selectedRanch, setSelectedRanch] = useState<number | undefined>(
-      () => num(persistentSession.ranch<{ ranchId?: number }>()?.ranchId) || undefined,
+      () =>
+        (user
+          ? num(persistentSession.ranch<{ ranchId?: number }>(user.id)?.ranchId)
+          : 0) || undefined,
     ),
     [plans, setPlans] = useState<Array<Record<string, unknown>>>([]),
     [loading, setLoading] = useState(true),
@@ -4405,6 +4549,11 @@ export function OwnerDashboardPage() {
       .then(([d, p]) => {
         setData(d);
         setPlans(p);
+        const resolvedRanchId = num(d.context?.ranchId);
+        if (resolvedRanchId && user) {
+          setSelectedRanch(resolvedRanchId);
+          persistentSession.saveRanch(user.id, { ranchId: resolvedRanchId });
+        }
       })
       .catch(() =>
         setToast({ kind: 'error', message: 'No se pudieron recuperar los datos de la base.' }),
@@ -4414,9 +4563,21 @@ export function OwnerDashboardPage() {
   // La carga inicial conserva el rancho persistido; los cambios posteriores llaman load explícitamente.
   // eslint-disable-next-line react-hooks/exhaustive-deps
   useEffect(load, []);
+  useEffect(() => {
+    const refreshNotifications = () => {
+      void ownerDashboardApi
+        .notifications()
+        .then((notifications) => setData((current) => ({ ...current, notifications })))
+        .catch(() => undefined);
+    };
+    const timer = window.setInterval(refreshNotifications, 10_000);
+    return () => {
+      window.clearInterval(timer);
+    };
+  }, []);
   const selectRanch = (ranchId: number) => {
     setSelectedRanch(ranchId);
-    persistentSession.saveRanch({ ranchId });
+    if (user) persistentSession.saveRanch(user.id, { ranchId });
     load(ranchId);
     if (user?.role === 'VETERINARIAN') navigate('/propietario/veterinaria');
     else if (user?.role === 'PARTNER') navigate('/propietario/finanzas');
@@ -4499,6 +4660,7 @@ export function OwnerDashboardPage() {
     ),
     reportes: <Reportes data={data} />,
     chat: <ChatAssistant ranchId={num(data.context?.ranchId) || selectedRanch} notify={setToast} />,
+    mensajes: <RanchChat ranchId={num(data.context?.ranchId) || selectedRanch} notify={setToast} />,
     notificaciones: <Notificaciones data={data} onRead={markRead} />,
     colaboradores: (
       <Colaboradores

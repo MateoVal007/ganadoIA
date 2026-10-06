@@ -64,25 +64,17 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   };
   const clearLoginNotice = () => setLoginNotice('');
 
-  // Si la suscripción vence con la sesión abierta: el propietario pasa a la pantalla de pago y
-  // el colaborador vuelve al login con el aviso del backend.
+  // Si la suscripción vence, la sesión se conserva y el acceso queda limitado hasta la renovación.
   useEffect(
     () =>
-      onSubscriptionLock((code, message) => {
-        if (code === 'SUBSCRIPTION_EXPIRED') {
-          setUser((current) => {
-            if (!current || current.subscriptionLocked) return current;
-            const locked = { ...current, subscriptionLocked: true };
-            void persistentSession.saveUser(locked);
-            return locked;
-          });
-          return;
-        }
-        void persistentSession.clear();
-        setAuthEntry('Login');
+      onSubscriptionLock((_code, message) => {
+        setUser((current) => {
+          if (!current || current.subscriptionLocked) return current;
+          const locked = { ...current, subscriptionLocked: true };
+          void persistentSession.saveUser(locked);
+          return locked;
+        });
         setLoginNotice(message);
-        setToken(null);
-        setUser(null);
       }),
     [],
   );

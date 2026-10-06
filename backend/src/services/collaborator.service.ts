@@ -138,8 +138,10 @@ export const collaboratorService = {
       );
       if (created)
         await connection.execute(
-          'INSERT IGNORE INTO user_ranches (organization_user_id,ranch_id) VALUES (?,?)',
-          [membership.id, context.ranchId],
+          `INSERT IGNORE INTO user_ranches (organization_user_id,ranch_id)
+           SELECT ?,r.id FROM ranches r
+           WHERE r.organization_id=? AND r.status='ACTIVE' AND r.deleted_at IS NULL`,
+          [membership.id, context.organizationId],
         );
       await connection.execute(
         `INSERT INTO invitations (organization_id,ranch_id,invited_by,requested_role_id,email,token_hash,status,expires_at,accepted_at)
@@ -241,8 +243,10 @@ export const collaboratorService = {
           [invitation.membershipId],
         );
         await connection.execute(
-          'INSERT IGNORE INTO user_ranches (organization_user_id,ranch_id) VALUES (?,?)',
-          [invitation.membershipId, invitation.ranchId],
+          `INSERT IGNORE INTO user_ranches (organization_user_id,ranch_id)
+           SELECT ?,r.id FROM ranches r
+           WHERE r.organization_id=? AND r.status='ACTIVE' AND r.deleted_at IS NULL`,
+          [invitation.membershipId, invitation.organizationId],
         );
       } else {
         await connection.execute("UPDATE invitations SET status='CANCELLED' WHERE id=?", [
@@ -262,7 +266,7 @@ export const collaboratorService = {
       await connection.commit();
       return {
         message: accept
-          ? 'Invitación aceptada. El rancho ya está disponible en tu cuenta.'
+          ? 'Invitación aceptada. Todos los ranchos de la organización están disponibles en tu cuenta.'
           : 'Invitación rechazada.',
       };
     } catch (error) {

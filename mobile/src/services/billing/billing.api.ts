@@ -4,6 +4,7 @@ export type BillingPeriod = 'MONTHLY' | 'ANNUAL';
 
 export type SubscriptionAccess = {
   locked: boolean;
+  memberLocked?: boolean;
   organizationName?: string;
   planCode?: string | null;
   planName?: string | null;

@@ -16,6 +16,13 @@ const rows = async (sql: string, values: unknown[] = []) => {
 export class OwnerDataError extends Error {}
 
 export const ownerDashboardRepository = {
+  notifications(userId: number) {
+    return rows(
+      `SELECT id,title,body,notification_type type,is_read isRead,created_at createdAt
+       FROM notifications WHERE user_id=? ORDER BY created_at DESC LIMIT 50`,
+      [userId],
+    );
+  },
   async plans(country?: string) {
     const plans = await rows(`SELECT p.id, LOWER(p.code) code, p.name, p.description,
       p.monthly_price price, p.annual_price annualPrice, p.currency,
@@ -52,8 +59,9 @@ export const ownerDashboardRepository = {
       [userId],
     );
     // Los ranchos de organizaciones con la suscripción vencida no se muestran a sus colaboradores.
-    const ranches = (await rows(
-      `SELECT o.id organizationId, o.name organizationName,o.owner_user_id ownerUserId,
+    const ranches = (
+      await rows(
+        `SELECT o.id organizationId, o.name organizationName,o.owner_user_id ownerUserId,
       o.country organizationCountry,
       CONCAT(owner.first_name,' ',owner.last_name) ownerName,
       r.id ranchId, r.name ranchName, r.country, r.department, r.city,
@@ -66,9 +74,10 @@ export const ownerDashboardRepository = {
           JOIN user_ranches ur ON ur.organization_user_id=ou.id AND ur.ranch_id=r.id
           WHERE ou.organization_id=o.id AND ou.user_id=? AND ou.status='ACTIVE'
         )
-      ) ORDER BY r.name`,
-      [userId, userId],
-    )).filter((ranch) => !lockedOrganizationIds.includes(Number(ranch.organizationId)));
+      ) ORDER BY r.id ASC`,
+        [userId, userId],
+      )
+    ).filter((ranch) => !lockedOrganizationIds.includes(Number(ranch.organizationId)));
     const current = selectedRanchId
       ? (ranches.find((ranch) => Number(ranch.ranchId) === selectedRanchId) ?? ranches[0])
       : ranches[0];
@@ -102,6 +111,14 @@ export const ownerDashboardRepository = {
     await feedingConsumptionService
       .processDue(ranchId)
       .catch((error) => console.error('No se pudo registrar el consumo de alimentación:', error));
+    // Al llegar la fecha prevista el tratamiento queda cerrado de forma persistente.
+    await databasePool.execute<ResultSetHeader>(
+      `UPDATE treatments t JOIN animals a ON a.id=t.animal_id
+       SET t.treatment_status='COMPLETED',t.actual_end_date=t.expected_end_date
+       WHERE a.ranch_id=? AND t.treatment_status NOT IN ('COMPLETED','CANCELLED')
+         AND t.expected_end_date IS NOT NULL AND t.expected_end_date<=CURRENT_DATE`,
+      [ranchId],
+    );
     const breeds = await rows('SELECT id,name FROM breeds WHERE is_active=1 ORDER BY name');
     const [
       animals,
@@ -161,16 +178,28 @@ export const ownerDashboardRepository = {
         [ranchId],
       ),
       rows(
-        `SELECT t.id,a.code,t.name,t.description,t.start_date startDate,
-        t.expected_end_date expectedEndDate,t.treatment_status status,t.veterinarian_id createdBy
-        FROM treatments t JOIN animals a ON a.id=t.animal_id WHERE a.ranch_id=? ORDER BY t.start_date DESC`,
+        `SELECT t.id,a.id animalId,a.code,a.ear_tag earTag,a.sex,b.name breed,
+        a.birth_date birthDate,z.name zone,t.name,t.description,t.observations,
+        t.start_date startDate,
+        t.expected_end_date expectedEndDate,t.actual_end_date actualEndDate,
+        CASE
+          WHEN t.treatment_status NOT IN ('COMPLETED','CANCELLED')
+            AND t.expected_end_date IS NOT NULL AND t.expected_end_date<=CURRENT_DATE
+          THEN 'COMPLETED'
+          ELSE t.treatment_status
+        END status,t.veterinarian_id createdBy,t.updated_at updatedAt
+        FROM treatments t JOIN animals a ON a.id=t.animal_id
+        LEFT JOIN breeds b ON b.id=a.breed_id LEFT JOIN zones z ON z.id=a.current_zone_id
+        WHERE a.ranch_id=? ORDER BY t.updated_at DESC,t.id DESC`,
         [ranchId],
       ),
       rows(
         `SELECT va.id,a.code,v.name vaccine,va.application_date applicationDate,
-        va.next_dose_date nextDoseDate,va.dose,va.dose_unit doseUnit,va.application_route route,va.observations,va.veterinarian_id createdBy
+        va.next_dose_date nextDoseDate,va.dose,va.dose_unit doseUnit,va.application_route route,
+        va.observations,va.completion_status completionStatus,va.completed_at completedAt,
+        va.veterinarian_id createdBy,va.updated_at updatedAt
         FROM vaccinations va JOIN animals a ON a.id=va.animal_id JOIN vaccines v ON v.id=va.vaccine_id
-        WHERE a.ranch_id=? ORDER BY COALESCE(va.next_dose_date,va.application_date) DESC`,
+        WHERE a.ranch_id=? ORDER BY va.updated_at DESC,va.id DESC`,
         [ranchId],
       ),
       rows(
@@ -389,7 +418,9 @@ export const ownerDashboardRepository = {
       // Límite de animales del plan: se bloquea la organización para que dos cargas a la vez
       // no puedan pasarse del límite.
       const organizationId = Number(context[0].organizationId);
-      await connection.query('SELECT id FROM organizations WHERE id=? FOR UPDATE', [organizationId]);
+      await connection.query('SELECT id FROM organizations WHERE id=? FOR UPDATE', [
+        organizationId,
+      ]);
       assertWithinLimit(
         await planLimits(organizationId, connection),
         'ANIMALS',

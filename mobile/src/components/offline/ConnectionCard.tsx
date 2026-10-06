@@ -1,4 +1,6 @@
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { useEffect, useRef } from 'react';
+import { Alert, Pressable, StyleSheet, Text, View } from 'react-native';
+import * as Network from 'expo-network';
 import { AlertTriangle, CloudUpload, Wifi, WifiOff } from 'lucide-react-native';
 import { useAuth } from '../../context/AuthContext';
 import { useOffline } from '../../services/offline/useOffline';
@@ -72,11 +74,17 @@ export function ConnectionCard({ ranchIds }: { ranchIds: number[] }) {
         <Text style={[styles.actionText, offline && styles.actionTextPrimary]}>
           {offline
             ? pending
-              ? `Volver en línea y subir ${pending}`
+              ? `Sincronizar y subir ${pending}`
               : 'Volver al modo en línea'
             : 'Trabajar sin conexión'}
         </Text>
       </Pressable>
+      {offline && pending > 0 ? (
+        <Text style={styles.syncHint}>
+          Al sincronizar, los cambios aceptados se eliminan de la cola local. La última copia de
+          lectura se conserva para poder volver a trabajar sin conexión.
+        </Text>
+      ) : null}
     </View>
   );
 }
@@ -106,6 +114,57 @@ export function ConnectionPill({ onPress }: { onPress: () => void }) {
       </Text>
     </Pressable>
   );
+}
+
+/** Cuando la señal regresa durante el trabajo offline, ofrece subir la cola al servidor. */
+export function OfflineReconnectPrompt({ ranchIds }: { ranchIds: number[] }) {
+  const { token } = useAuth();
+  const { mode, pending } = useOffline();
+  const wasDisconnected = useRef(false);
+  const promptOpen = useRef(false);
+  const ranchKey = ranchIds.join(',');
+
+  useEffect(() => {
+    if (mode !== 'offline' || !token) {
+      wasDisconnected.current = false;
+      promptOpen.current = false;
+      return;
+    }
+    const subscription = Network.addNetworkStateListener((network) => {
+      const connected = network.isConnected === true && network.isInternetReachable !== false;
+      if (!connected) {
+        wasDisconnected.current = true;
+        return;
+      }
+      if (!wasDisconnected.current || !pending || promptOpen.current) return;
+      wasDisconnected.current = false;
+      promptOpen.current = true;
+      Alert.alert(
+        'Conexión recuperada',
+        `Tienes ${pending} cambio${pending === 1 ? '' : 's'} guardado${pending === 1 ? '' : 's'} en el teléfono. ¿Deseas sincronizar ahora?`,
+        [
+          {
+            text: 'Después',
+            style: 'cancel',
+            onPress: () => {
+              promptOpen.current = false;
+            },
+          },
+          {
+            text: 'Sincronizar',
+            onPress: () => {
+              promptOpen.current = false;
+              void synchronize(token, ranchIds);
+            },
+          },
+        ],
+      );
+    });
+    return () => subscription.remove();
+    // ranchKey estabiliza la lista de ranchos para no reinstalar el listener por cada render.
+  }, [mode, pending, token, ranchKey]);
+
+  return null;
 }
 
 const styles = StyleSheet.create({
@@ -150,6 +209,7 @@ const styles = StyleSheet.create({
   actionPrimary: { borderColor: colors.green700, backgroundColor: colors.green700 },
   actionText: { fontSize: 14, fontWeight: '600', color: colors.text },
   actionTextPrimary: { color: '#ffffff' },
+  syncHint: { fontSize: 11, lineHeight: 16, color: colors.muted },
   pill: {
     flexDirection: 'row',
     alignItems: 'center',

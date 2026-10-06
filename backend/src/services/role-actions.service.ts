@@ -276,7 +276,8 @@ export const roleActionsService = {
       const [updated] = await databasePool.execute<ResultSetHeader>(
         `UPDATE vaccinations va JOIN animals a ON a.id=va.animal_id JOIN vaccines v ON v.organization_id=a.organization_id AND v.name=?
         SET va.vaccine_id=v.id,va.application_date=?,va.dose=?,va.dose_unit='mL',va.next_dose_date=?,va.application_route=?,va.observations=?
-        WHERE va.id=? AND a.ranch_id=? AND va.veterinarian_id=?`,
+        WHERE va.id=? AND a.ranch_id=? AND va.veterinarian_id=? AND va.completion_status='PENDING'
+          AND (va.next_dose_date IS NULL OR va.next_dose_date>CURRENT_DATE)`,
         dbValues(
           input.vaccineName,
           mysqlDateTime(String(input.applicationDate)),
@@ -292,7 +293,11 @@ export const roleActionsService = {
       result = updated;
     } else if (entity === 'treatments') {
       const [updated] = await databasePool.execute<ResultSetHeader>(
-        `UPDATE treatments t JOIN animals a ON a.id=t.animal_id SET t.name=?,t.description=?,t.start_date=?,t.expected_end_date=?,t.treatment_status=?,t.observations=? WHERE t.id=? AND a.ranch_id=? AND t.veterinarian_id=?`,
+        `UPDATE treatments t JOIN animals a ON a.id=t.animal_id
+         SET t.name=?,t.description=?,t.start_date=?,t.expected_end_date=?,t.treatment_status=?,t.observations=?
+         WHERE t.id=? AND a.ranch_id=? AND t.veterinarian_id=?
+           AND t.treatment_status NOT IN ('COMPLETED','CANCELLED')
+           AND (t.expected_end_date IS NULL OR t.expected_end_date>CURRENT_DATE)`,
         dbValues(
           input.name,
           input.description,
@@ -309,7 +314,9 @@ export const roleActionsService = {
     } else if (entity === 'finances') {
       const context = await access(userId, ranchId, ['Socio']);
       // Las finanzas siempre se registran en la moneda local de la cuenta.
-      input.currency = currencyForCountry(await organizationCountry(Number(context.organizationId)));
+      input.currency = currencyForCountry(
+        await organizationCountry(Number(context.organizationId)),
+      );
       await databasePool.execute(
         `INSERT INTO financial_categories (organization_id,name,category_type,is_active) VALUES (?,?,?,1) ON DUPLICATE KEY UPDATE is_active=1`,
         dbValues(Number(context.organizationId), input.category, input.type),
@@ -428,15 +435,12 @@ export const roleActionsService = {
           input.productionType,
         ],
       );
-      const [memberships] = await connection.query<RowDataPacket[]>(
-        "SELECT id FROM organization_users WHERE organization_id=? AND user_id=? AND status='ACTIVE' LIMIT 1",
-        [organization.id, userId],
+      await connection.execute(
+        `INSERT IGNORE INTO user_ranches (organization_user_id,ranch_id)
+         SELECT ou.id,? FROM organization_users ou
+         WHERE ou.organization_id=? AND ou.status='ACTIVE'`,
+        [result.insertId, organization.id],
       );
-      if (memberships[0])
-        await connection.execute(
-          'INSERT IGNORE INTO user_ranches (organization_user_id,ranch_id) VALUES (?,?)',
-          [memberships[0].id, result.insertId],
-        );
       await connection.commit();
       return { id: result.insertId, message: 'Rancho registrado correctamente.' };
     } catch (error) {
@@ -489,15 +493,17 @@ export const roleActionsService = {
   ) {
     const context = await access(userId, input.ranchId, ['Veterinario']);
     const [result] = await databasePool.execute<ResultSetHeader>(
-      `UPDATE animal_weights aw JOIN animals a ON a.id=aw.animal_id SET aw.weight_kg=?,aw.weighing_date=?,aw.method=?,aw.observations=? WHERE aw.id=? AND a.ranch_id=? AND aw.registered_by=?`,
+      `UPDATE animal_weights aw JOIN animals a ON a.id=aw.animal_id
+       SET aw.weight_kg=?,aw.weighing_date=?,aw.method=?,aw.observations=?,aw.registered_by=?
+       WHERE aw.id=? AND a.ranch_id=?`,
       [
         input.weight,
         mysqlDateTime(input.date),
         input.method ?? null,
         input.observations ?? null,
+        userId,
         id,
         input.ranchId,
-        userId,
       ],
     );
     if (!result.affectedRows) throw new AppError(404, 'Pesaje no encontrado.');
@@ -562,6 +568,31 @@ export const roleActionsService = {
     );
     return { id: result.insertId, message: 'Vacunación registrada correctamente.' };
   },
+  async completeVaccination(userId: number, vaccinationId: number, ranchId: number) {
+    const context = await access(userId, ranchId, ['Veterinario']);
+    const [result] = await databasePool.execute<ResultSetHeader>(
+      `UPDATE vaccinations va JOIN animals a ON a.id=va.animal_id
+       SET va.completion_status='COMPLETED',va.completed_at=NOW()
+       WHERE va.id=? AND a.ranch_id=? AND va.veterinarian_id=?
+         AND va.completion_status='PENDING'
+         AND va.next_dose_date IS NOT NULL AND va.next_dose_date<=CURRENT_DATE`,
+      [vaccinationId, ranchId, userId],
+    );
+    if (!result.affectedRows)
+      throw new AppError(
+        409,
+        'La vacunación solo puede completarse desde la fecha de la próxima dosis.',
+      );
+    await notifyManagers(
+      Number(context.organizationId),
+      userId,
+      'Vacunación completada',
+      'El veterinario marcó una dosis de vacunación como completada.',
+      'VACCINATION',
+      vaccinationId,
+    );
+    return { message: 'Vacunación marcada como completada.' };
+  },
   async createTreatment(
     userId: number,
     input: {
@@ -617,6 +648,30 @@ export const roleActionsService = {
       ids[0]!,
     );
     return { ids, message: `${ids.length} tratamiento(s) registrado(s) correctamente.` };
+  },
+  async completeTreatment(userId: number, treatmentId: number, ranchId: number) {
+    const context = await access(userId, ranchId, ['Veterinario']);
+    const [result] = await databasePool.execute<ResultSetHeader>(
+      `UPDATE treatments t JOIN animals a ON a.id=t.animal_id
+       SET t.treatment_status='COMPLETED',t.actual_end_date=CURRENT_DATE
+       WHERE t.id=? AND a.ranch_id=? AND t.veterinarian_id=?
+         AND t.treatment_status NOT IN ('COMPLETED','CANCELLED')`,
+      [treatmentId, ranchId, userId],
+    );
+    if (!result.affectedRows)
+      throw new AppError(
+        409,
+        'El tratamiento ya finalizó o no puede ser modificado por este usuario.',
+      );
+    await notifyManagers(
+      Number(context.organizationId),
+      userId,
+      'Tratamiento completado',
+      'El veterinario marcó un tratamiento como completado.',
+      'TREATMENT',
+      treatmentId,
+    );
+    return { message: 'Tratamiento marcado como completado.' };
   },
   async createFinance(
     userId: number,

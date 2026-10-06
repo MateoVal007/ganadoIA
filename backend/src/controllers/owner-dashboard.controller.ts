@@ -37,6 +37,7 @@ const invitationSchema = z.object({
 });
 const ranchId = z.coerce.number().int().positive();
 const animalLifecycleSchema = z.object({ ranchId });
+const veterinaryCompletionSchema = z.object({ ranchId });
 const invitationResponseSchema = z.object({ accept: z.boolean() });
 const weightSchema = z
   .object({
@@ -298,6 +299,11 @@ export const ownerDashboardController = {
         request.lockedOrganizationIds,
       ),
     )) satisfies RequestHandler,
+  notifications: (async (request, response) =>
+    jsonView(
+      response,
+      await ownerDashboardRepository.notifications(userId(request)),
+    )) satisfies RequestHandler,
   markNotificationsRead: (async (request, response) => {
     await ownerDashboardRepository.markNotificationsRead(userId(request));
     jsonView(response, { message: 'Notificaciones marcadas como leídas.' });
@@ -426,6 +432,28 @@ export const ownerDashboardController = {
       ),
       201,
     )) satisfies RequestHandler,
+  completeVaccination: (async (request, response) => {
+    const input = veterinaryCompletionSchema.parse(request.body);
+    jsonView(
+      response,
+      await roleActionsService.completeVaccination(
+        userId(request),
+        ranchId.parse(request.params.id),
+        input.ranchId,
+      ),
+    );
+  }) satisfies RequestHandler,
+  completeTreatment: (async (request, response) => {
+    const input = veterinaryCompletionSchema.parse(request.body);
+    jsonView(
+      response,
+      await roleActionsService.completeTreatment(
+        userId(request),
+        ranchId.parse(request.params.id),
+        input.ranchId,
+      ),
+    );
+  }) satisfies RequestHandler,
   createFinance: (async (request, response) =>
     jsonView(
       response,

@@ -108,7 +108,7 @@ export function WeightsScreen() {
                   <Text style={styles.weightMeta}>
                     {text(w.method, 'Sin método')} · {text(w.responsible, 'Sin responsable')}
                   </Text>
-                  {canWrite && num(w.createdBy) === user?.id && (
+                  {canWrite && (
                     <Button
                       label="Editar pesaje"
                       variant="secondary"

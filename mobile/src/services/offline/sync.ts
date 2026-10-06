@@ -99,6 +99,7 @@ export async function synchronize(token: string, ranchIds: number[]) {
         token,
         timeoutMs: 30000,
       });
+      // Solo se borra del teléfono después de que el servidor confirmó el cambio.
       await offlineDb.remove(item.id);
     } catch (error) {
       if (error instanceof ApiError && error.code === NETWORK_ERROR) {

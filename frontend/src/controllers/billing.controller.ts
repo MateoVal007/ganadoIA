@@ -27,6 +27,7 @@ export interface BillingStatus {
 
 export interface SubscriptionAccess {
   locked: boolean;
+  memberLocked?: boolean;
   organizationName?: string;
   planCode?: string | null;
   planName?: string | null;

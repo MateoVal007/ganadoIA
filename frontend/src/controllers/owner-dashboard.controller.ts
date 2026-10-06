@@ -61,6 +61,11 @@ export const ownerDashboardApi = {
       )
     ).data;
   },
+  async notifications() {
+    return (
+      await apiClient.get<Array<Record<string, unknown>>>('/owner/notifications', authenticated())
+    ).data;
+  },
   async changePlan(planCode: string, billingPeriod: 'MONTHLY' | 'ANNUAL', ranchId: number) {
     return (
       await apiClient.post<{ message: string }>(

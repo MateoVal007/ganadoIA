@@ -17,6 +17,7 @@ import {
   Settings,
   Headphones,
   Bot,
+  MessageCircle,
 } from 'lucide-react-native';
 
 export type NavItem = { id: string; label: string; group: string };
@@ -34,6 +35,7 @@ export const ownerNavigation: NavItem[] = [
   { id: 'finanzas', label: 'Finanzas', group: 'GESTIÓN' },
   { id: 'reportes', label: 'Reportes', group: 'GESTIÓN' },
   { id: 'chat', label: 'Chat IA', group: 'EXTRAS' },
+  { id: 'mensajes', label: 'Chat del rancho', group: 'EXTRAS' },
   { id: 'notificaciones', label: 'Notificaciones', group: 'EXTRAS' },
   { id: 'colaboradores', label: 'Colaboradores', group: 'CONFIGURACIÓN' },
   { id: 'campo', label: 'Reportes de campo', group: 'EXTRAS' },
@@ -42,7 +44,8 @@ export const ownerNavigation: NavItem[] = [
   { id: 'perfil', label: 'Mi perfil', group: 'CONFIGURACIÓN' },
 ];
 
-export type OwnerRole = 'RANCH_OWNER' | 'CO_OWNER' | 'VETERINARIAN' | 'FIELD_COLLABORATOR' | 'PARTNER';
+export type OwnerRole =
+  'RANCH_OWNER' | 'CO_OWNER' | 'VETERINARIAN' | 'FIELD_COLLABORATOR' | 'PARTNER';
 
 export const sectionsByRole: Record<OwnerRole, string[]> = {
   RANCH_OWNER: ownerNavigation.filter((item) => item.id !== 'campo').map((item) => item.id),
@@ -54,6 +57,7 @@ export const sectionsByRole: Record<OwnerRole, string[]> = {
     'pesajes',
     'veterinaria',
     'chat',
+    'mensajes',
     'notificaciones',
     'soporte',
     'perfil',
@@ -65,11 +69,21 @@ export const sectionsByRole: Record<OwnerRole, string[]> = {
     'inventario',
     'campo',
     'chat',
+    'mensajes',
     'notificaciones',
     'soporte',
     'perfil',
   ],
-  PARTNER: ['dashboard', 'finanzas', 'reportes', 'chat', 'notificaciones', 'soporte', 'perfil'],
+  PARTNER: [
+    'dashboard',
+    'finanzas',
+    'reportes',
+    'chat',
+    'mensajes',
+    'notificaciones',
+    'soporte',
+    'perfil',
+  ],
 };
 
 export const roleLabels: Record<OwnerRole, string> = {
@@ -92,6 +106,7 @@ export const moduleIcons: Record<string, ComponentType<{ size?: number; color?: 
   finanzas: DollarSign,
   reportes: FileBarChart,
   chat: Bot,
+  mensajes: MessageCircle,
   notificaciones: Bell,
   colaboradores: Users,
   campo: ClipboardList,

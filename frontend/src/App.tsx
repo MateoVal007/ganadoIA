@@ -15,11 +15,24 @@ import { OwnerDashboardPage } from './views/owner/OwnerDashboardPage';
 import { PlatformAdminPage } from './views/admin/PlatformAdminPage';
 import { SupportDashboardPage } from './views/support/SupportDashboardPage';
 import { HomePage } from './views/home/HomePage';
+import { homeForRole } from './models/auth.model';
+import { persistentSession } from './models/session.model';
+
+function SessionEntry() {
+  const token = persistentSession.token();
+  const user = persistentSession.user();
+  if (!token || !user) return <HomePage />;
+  if (user.mustChangePassword || !user.emailVerified)
+    return <Navigate to="/primer-acceso" replace />;
+  if (user.role === 'RANCH_OWNER' && !user.onboardingCompleted)
+    return <Navigate to="/configuracion-inicial" replace />;
+  return <Navigate to={homeForRole(user)} replace />;
+}
 
 function App() {
   return (
     <Routes>
-      <Route path="/" element={<HomePage />} />
+      <Route path="/" element={<SessionEntry />} />
       <Route path="/planes" element={<PlansPage />} />
       <Route path="/login" element={<LoginPage />} />
       <Route path="/primer-acceso" element={<FirstAccessPage />} />

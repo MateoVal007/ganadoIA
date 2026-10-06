@@ -10,6 +10,7 @@ export type OwnerSection =
   | 'finanzas'
   | 'reportes'
   | 'chat'
+  | 'mensajes'
   | 'notificaciones'
   | 'colaboradores'
   | 'campo'
@@ -37,6 +38,7 @@ export const ownerNavigation: NavItem[] = [
   { id: 'finanzas', label: 'Finanzas', group: 'GESTIÓN' },
   { id: 'reportes', label: 'Reportes', group: 'GESTIÓN' },
   { id: 'chat', label: 'Chat IA', group: 'EXTRAS' },
+  { id: 'mensajes', label: 'Chat del rancho', group: 'EXTRAS' },
   { id: 'notificaciones', label: 'Notificaciones', group: 'EXTRAS' },
   { id: 'colaboradores', label: 'Colaboradores', group: 'CONFIGURACIÓN' },
   { id: 'campo', label: 'Reportes de campo', group: 'EXTRAS' },

@@ -3,6 +3,7 @@ import { useAuth } from './AuthContext';
 import { ownerApi, type OwnerData } from '../services/owner/owner.api';
 import { getFormError } from '../services/api/client';
 import { useOffline } from '../services/offline/useOffline';
+import { persistentSession } from '../storage/session';
 
 type OwnerDataContextValue = {
   data: OwnerData | null;
@@ -15,31 +16,60 @@ type OwnerDataContextValue = {
 const OwnerDataContext = createContext<OwnerDataContextValue | null>(null);
 
 export function OwnerDataProvider({ children }: { children: ReactNode }) {
-  const { token } = useAuth();
+  const { token, user } = useAuth();
   // Al cambiar de modo o terminar una sincronización, los datos se vuelven a leer.
   const { version } = useOffline();
   const [data, setData] = useState<OwnerData | null>(null);
   const [ranchId, setRanchId] = useState<number | undefined>(undefined);
+  const [preferenceReady, setPreferenceReady] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
+  useEffect(() => {
+    setPreferenceReady(false);
+    if (!user) {
+      setRanchId(undefined);
+      return;
+    }
+    void persistentSession.ranch(user.id).then((storedRanchId) => {
+      setRanchId(storedRanchId);
+      setPreferenceReady(true);
+    });
+  }, [user?.id]);
+
   const load = useCallback(() => {
-    if (!token) return;
+    if (!token || !user || !preferenceReady) return;
     setLoading(true);
     setError(null);
     ownerApi
       .data(token, ranchId)
-      .then(setData)
+      .then((next) => {
+        setData(next);
+        const resolvedRanchId = Number(next.context?.ranchId);
+        if (Number.isInteger(resolvedRanchId) && resolvedRanchId > 0) {
+          setRanchId(resolvedRanchId);
+          void persistentSession.saveRanch(user.id, resolvedRanchId);
+        }
+      })
       .catch((caught) => setError(getFormError(caught)))
       .finally(() => setLoading(false));
     // version: recarga cuando cambian los datos locales.
-  }, [token, ranchId, version]);
+  }, [token, user, preferenceReady, ranchId, version]);
 
   useEffect(load, [load]);
 
   return (
     <OwnerDataContext.Provider
-      value={{ data, loading, error, reload: load, selectRanch: setRanchId }}
+      value={{
+        data,
+        loading,
+        error,
+        reload: load,
+        selectRanch: (nextRanchId) => {
+          setRanchId(nextRanchId);
+          if (user) void persistentSession.saveRanch(user.id, nextRanchId);
+        },
+      }}
     >
       {children}
     </OwnerDataContext.Provider>

@@ -14,6 +14,11 @@ ownerDashboardRouter.put(
   authenticate,
   asyncHandler(ownerDashboardController.updateProfile),
 );
+ownerDashboardRouter.get(
+  '/notifications',
+  authenticate,
+  asyncHandler(ownerDashboardController.notifications),
+);
 ownerDashboardRouter.post(
   '/notifications/read',
   authenticate,
@@ -43,6 +48,16 @@ ownerDashboardRouter.post(
   '/treatments',
   authenticate,
   asyncHandler(ownerDashboardController.createTreatment),
+);
+ownerDashboardRouter.post(
+  '/vaccinations/:id/complete',
+  authenticate,
+  asyncHandler(ownerDashboardController.completeVaccination),
+);
+ownerDashboardRouter.post(
+  '/treatments/:id/complete',
+  authenticate,
+  asyncHandler(ownerDashboardController.completeTreatment),
 );
 ownerDashboardRouter.post(
   '/finances',

@@ -9,8 +9,7 @@ export const apiClient = axios.create({
   timeout: 10_000,
 });
 
-// Si la suscripción vence con la sesión abierta, el backend responde con un código estable:
-// el propietario pasa a la pantalla de pago y el colaborador vuelve al login con el aviso.
+// Si la suscripción vence, se conserva la sesión y se limita el acceso hasta su renovación.
 apiClient.interceptors.response.use(undefined, (error: unknown) => {
   const data = axios.isAxiosError(error)
     ? (error.response?.data as { code?: string; message?: string } | undefined)
@@ -21,9 +20,9 @@ apiClient.interceptors.response.use(undefined, (error: unknown) => {
     if (window.location.pathname !== EXPIRED_PATH) window.location.replace(EXPIRED_PATH);
   }
   if (data?.code === 'SUBSCRIPTION_EXPIRED_MEMBER' && persistentSession.token()) {
-    persistentSession.clear();
-    sessionStorage.setItem(LOGIN_NOTICE_KEY, data.message ?? '');
-    window.location.replace('/login');
+    const user = persistentSession.user();
+    if (user) persistentSession.saveUser({ ...user, subscriptionLocked: true });
+    if (window.location.pathname !== EXPIRED_PATH) window.location.replace(EXPIRED_PATH);
   }
   return Promise.reject(error);
 });

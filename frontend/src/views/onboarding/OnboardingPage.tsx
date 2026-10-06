@@ -179,7 +179,6 @@ export function OnboardingPage() {
         planCode: (sessionStorage.getItem('selectedPlan') ?? 'basic').toUpperCase(),
       });
       persistentSession.saveUser({ ...user, onboardingCompleted: true });
-      persistentSession.saveRanch(draft);
       sessionStorage.removeItem('onboardingDraft');
       sessionStorage.removeItem('selectedPlan');
       sessionStorage.removeItem('selectedPlanName');

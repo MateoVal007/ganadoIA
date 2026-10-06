@@ -28,6 +28,8 @@ const date = (value?: string | null) =>
  */
 export function ExpiredSubscriptionPage() {
   const navigate = useNavigate();
+  const sessionUser = persistentSession.user();
+  const isMember = sessionUser?.role !== 'RANCH_OWNER';
   const [access, setAccess] = useState<SubscriptionAccess | null>(null);
   const [plans, setPlans] = useState<Plan[]>([]);
   const [planCode, setPlanCode] = useState('');
@@ -40,6 +42,20 @@ export function ExpiredSubscriptionPage() {
 
   useEffect(() => {
     if (!persistentSession.token()) return;
+    if (isMember) {
+      void billingApi
+        .access()
+        .then((state) => {
+          setAccess(state);
+          if (!state.locked) {
+            const current = persistentSession.user();
+            if (current) persistentSession.saveUser({ ...current, subscriptionLocked: false });
+            navigate('/propietario/dashboard', { replace: true });
+          }
+        })
+        .catch((caught) => setError(getFormError(caught)));
+      return;
+    }
     void Promise.all([
       billingApi.access(),
       ownerDashboardApi.plans(persistentSession.user()?.country ?? 'Bolivia'),
@@ -58,7 +74,7 @@ export function ExpiredSubscriptionPage() {
         );
       })
       .catch((caught) => setError(getFormError(caught)));
-  }, []);
+  }, [isMember, navigate]);
 
   const unlock = (message: string) => {
     const user = persistentSession.user();
@@ -88,6 +104,63 @@ export function ExpiredSubscriptionPage() {
     payment?.amountUsd ??
     outstanding ??
     (period === 'ANNUAL' ? plan?.annualPriceUsd : plan?.priceUsd);
+
+  const verifyMemberAccess = async () => {
+    setLoading(true);
+    setError('');
+    try {
+      const state = await billingApi.access();
+      if (state.locked) {
+        setError('La suscripción todavía no fue renovada por el propietario.');
+        return;
+      }
+      if (sessionUser)
+        persistentSession.saveUser({ ...sessionUser, subscriptionLocked: false });
+      navigate('/propietario/dashboard', { replace: true });
+    } catch (caught) {
+      setError(getFormError(caught));
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  if (isMember) {
+    return (
+      <main className={styles.page}>
+        <header className={styles.header}>
+          <div className={styles.brand}>GanadoIA</div>
+          <h1>Acceso temporalmente limitado</h1>
+          <p className={styles.subtitle}>
+            La suscripción del rancho debe ser renovada por su propietario. Tu sesión permanece
+            guardada y podrás continuar cuando el plan vuelva a estar activo.
+          </p>
+        </header>
+        <section className={styles.card}>
+          <div className={styles.warning} role="status">
+            <AlertTriangle size={18} aria-hidden />
+            <span>Contacta al propietario del rancho para renovar la suscripción.</span>
+          </div>
+          {error && <div className={styles.error}>{error}</div>}
+          <button
+            type="button"
+            className={`${styles.button} ${styles.primary}`}
+            onClick={() => void verifyMemberAccess()}
+            disabled={loading}
+          >
+            {loading ? 'Verificando…' : 'Verificar nuevamente'}
+          </button>
+          <button
+            type="button"
+            className={`${styles.button} ${styles.logoutButton}`}
+            onClick={logout}
+          >
+            <LogOut size={16} aria-hidden />
+            Cerrar sesión
+          </button>
+        </section>
+      </main>
+    );
+  }
 
   const submit = async (event: FormEvent) => {
     event.preventDefault();

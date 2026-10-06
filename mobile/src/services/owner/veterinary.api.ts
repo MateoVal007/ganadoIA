@@ -35,4 +35,16 @@ export const veterinaryApi = {
       body: input,
       token,
     }),
+  completeVaccination: (token: string, vaccinationId: number, ranchId: number) =>
+    apiRequest<{ message: string }>(`/owner/vaccinations/${vaccinationId}/complete`, {
+      method: 'POST',
+      body: { ranchId },
+      token,
+    }),
+  completeTreatment: (token: string, treatmentId: number, ranchId: number) =>
+    apiRequest<{ message: string }>(`/owner/treatments/${treatmentId}/complete`, {
+      method: 'POST',
+      body: { ranchId },
+      token,
+    }),
 };

@@ -33,12 +33,13 @@ const treatmentTypes = [
   'Tratamiento de soporte',
   'Otro tratamiento veterinario',
 ];
-const statuses: Array<{ value: 'PLANNED' | 'ACTIVE' | 'COMPLETED' | 'CANCELLED'; label: string }> = [
-  { value: 'PLANNED', label: 'Planificado' },
-  { value: 'ACTIVE', label: 'Activo' },
-  { value: 'COMPLETED', label: 'Completado' },
-  { value: 'CANCELLED', label: 'Cancelado' },
-];
+const statuses: Array<{ value: 'PLANNED' | 'ACTIVE' | 'COMPLETED' | 'CANCELLED'; label: string }> =
+  [
+    { value: 'PLANNED', label: 'Planificado' },
+    { value: 'ACTIVE', label: 'Activo' },
+    { value: 'COMPLETED', label: 'Completado' },
+    { value: 'CANCELLED', label: 'Cancelado' },
+  ];
 
 type Mode = 'vaccine' | 'treatment';
 
@@ -130,12 +131,30 @@ export function VeterinaryScreen() {
   const [vaccineForm, setVaccineForm] = useState<VaccineForm>(emptyVaccineForm);
   const [treatmentForm, setTreatmentForm] = useState<TreatmentForm>(emptyTreatmentForm);
   const [saving, setSaving] = useState(false);
-  const [notice, setNotice] = useState<{ kind: 'success' | 'error'; message: string } | null>(
-    null,
-  );
+  const [completing, setCompleting] = useState<string | null>(null);
+  const [notice, setNotice] = useState<{ kind: 'success' | 'error'; message: string } | null>(null);
 
   const canWrite = user?.role === 'VETERINARIAN';
   const ranchId = data ? num(data.context?.ranchId) : 0;
+
+  const complete = async (kind: 'vaccination' | 'treatment', id: number) => {
+    if (!token) return;
+    const actionId = `${kind}-${id}`;
+    setCompleting(actionId);
+    setNotice(null);
+    try {
+      const result =
+        kind === 'vaccination'
+          ? await veterinaryApi.completeVaccination(token, id, ranchId)
+          : await veterinaryApi.completeTreatment(token, id, ranchId);
+      setNotice({ kind: 'success', message: result.message });
+      reload();
+    } catch (caught) {
+      setNotice({ kind: 'error', message: getFormError(caught) });
+    } finally {
+      setCompleting(null);
+    }
+  };
 
   const openCreate = () => {
     setVaccineForm(emptyVaccineForm);
@@ -192,8 +211,15 @@ export function VeterinaryScreen() {
 
   const submitTreatment = async () => {
     if (!token) return;
-    if (!treatmentForm.animalId || !treatmentForm.treatmentNames.length || !treatmentForm.startDate) {
-      setNotice({ kind: 'error', message: 'Completa animal, tipo de tratamiento y fecha inicial.' });
+    if (
+      !treatmentForm.animalId ||
+      !treatmentForm.treatmentNames.length ||
+      !treatmentForm.startDate
+    ) {
+      setNotice({
+        kind: 'error',
+        message: 'Completa animal, tipo de tratamiento y fecha inicial.',
+      });
       return;
     }
     const names = treatmentForm.treatmentNames.map((name) =>
@@ -246,6 +272,11 @@ export function VeterinaryScreen() {
           </Text>
         </Pressable>
       </View>
+      {notice && (
+        <View style={styles.noticeWrap}>
+          <Notice kind={notice.kind} message={notice.message} />
+        </View>
+      )}
 
       <AsyncState status={status} errorMessage={error ?? undefined} onRetry={reload}>
         {data && (
@@ -263,35 +294,71 @@ export function VeterinaryScreen() {
 
             {mode === 'vaccine' ? (
               data.vaccinations.length ? (
-                data.vaccinations.map((v) => (
-                  <Card key={text(v.id)} style={styles.recordCard}>
-                    <Text style={styles.recordTitle}>
-                      {text(v.code)} · {text(v.vaccine)}
-                    </Text>
-                    <Text style={styles.recordMeta}>
-                      Aplicación: {formatDate(v.applicationDate)} · {text(v.dose)}{' '}
-                      {text(v.doseUnit, 'mL')}
-                    </Text>
-                    <Text style={styles.recordMeta}>Próxima dosis: {formatDate(v.nextDoseDate)}</Text>
-                  </Card>
-                ))
+                data.vaccinations.map((v) => {
+                  const completed = text(v.completionStatus).toUpperCase() === 'COMPLETED';
+                  const nextDose = String(v.nextDoseDate ?? '').slice(0, 10);
+                  const overdue =
+                    !completed &&
+                    Boolean(nextDose) &&
+                    nextDose < new Date().toISOString().slice(0, 10);
+                  const own = num(v.createdBy) === user?.id;
+                  return (
+                    <Card key={text(v.id)} style={styles.recordCard}>
+                      <View style={styles.recordHeader}>
+                        <Text style={styles.recordTitle}>
+                          {text(v.code)} · {text(v.vaccine)}
+                        </Text>
+                        <Badge>
+                          {completed ? 'Completado' : overdue ? 'Vencida' : 'Pendiente'}
+                        </Badge>
+                      </View>
+                      <Text style={styles.recordMeta}>
+                        Aplicación: {formatDate(v.applicationDate)} · {text(v.dose)}{' '}
+                        {text(v.doseUnit, 'mL')}
+                      </Text>
+                      <Text style={styles.recordMeta}>
+                        Próxima dosis: {formatDate(v.nextDoseDate)}
+                      </Text>
+                      {canWrite && own && !completed && (
+                        <Button
+                          label="Completar vacunación"
+                          size="sm"
+                          loading={completing === `vaccination-${num(v.id)}`}
+                          onPress={() => void complete('vaccination', num(v.id))}
+                        />
+                      )}
+                    </Card>
+                  );
+                })
               ) : (
                 <Text style={styles.emptyText}>No hay vacunaciones registradas.</Text>
               )
             ) : data.treatments.length ? (
-              data.treatments.map((t) => (
-                <Card key={text(t.id)} style={styles.recordCard}>
-                  <View style={styles.recordHeader}>
-                    <Text style={styles.recordTitle}>
-                      {text(t.code)} · {text(t.name)}
+              data.treatments.map((t) => {
+                const closed = ['COMPLETED', 'CANCELLED'].includes(text(t.status).toUpperCase());
+                const own = num(t.createdBy) === user?.id;
+                return (
+                  <Card key={text(t.id)} style={styles.recordCard}>
+                    <View style={styles.recordHeader}>
+                      <Text style={styles.recordTitle}>
+                        {text(t.code)} · {text(t.name)}
+                      </Text>
+                      <Badge>{text(t.status)}</Badge>
+                    </View>
+                    <Text style={styles.recordMeta}>
+                      {formatDate(t.startDate)} — {formatDate(t.expectedEndDate)}
                     </Text>
-                    <Badge>{text(t.status)}</Badge>
-                  </View>
-                  <Text style={styles.recordMeta}>
-                    {formatDate(t.startDate)} — {formatDate(t.expectedEndDate)}
-                  </Text>
-                </Card>
-              ))
+                    {canWrite && own && !closed && (
+                      <Button
+                        label="Completar tratamiento"
+                        size="sm"
+                        loading={completing === `treatment-${num(t.id)}`}
+                        onPress={() => void complete('treatment', num(t.id))}
+                      />
+                    )}
+                  </Card>
+                );
+              })
             ) : (
               <Text style={styles.emptyText}>No hay tratamientos registrados.</Text>
             )}
@@ -318,8 +385,6 @@ export function VeterinaryScreen() {
               <X size={22} color={colors.text} />
             </Pressable>
           </View>
-          {notice && <Notice kind={notice.kind} message={notice.message} />}
-
           {mode === 'vaccine' ? (
             <>
               <AnimalPicker
@@ -379,7 +444,11 @@ export function VeterinaryScreen() {
                       onPress={() => setVaccineForm((f) => ({ ...f, route }))}
                       style={[styles.chip, vaccineForm.route === route && styles.chipActive]}
                     >
-                      <Text style={vaccineForm.route === route ? styles.chipTextActive : styles.chipText}>
+                      <Text
+                        style={
+                          vaccineForm.route === route ? styles.chipTextActive : styles.chipText
+                        }
+                      >
                         {route}
                       </Text>
                     </Pressable>
@@ -450,7 +519,10 @@ export function VeterinaryScreen() {
                     <Pressable
                       key={item.value}
                       onPress={() => setTreatmentForm((f) => ({ ...f, status: item.value }))}
-                      style={[styles.chip, treatmentForm.status === item.value && styles.chipActive]}
+                      style={[
+                        styles.chip,
+                        treatmentForm.status === item.value && styles.chipActive,
+                      ]}
                     >
                       <Text
                         style={
@@ -504,19 +576,30 @@ const styles = StyleSheet.create({
   segmentText: { color: colors.text, fontWeight: '600' },
   segmentTextActive: { color: '#fff', fontWeight: '700' },
   content: { ...ui.content },
+  noticeWrap: { paddingHorizontal: spacing.s4 },
   metrics: { ...ui.metrics, flexDirection: 'row', gap: spacing.s3 },
   metricCard: { ...ui.metricCard, flex: 1 },
   metricLabel: ui.metricLabel,
   metricValue: ui.metricValue,
   recordCard: { gap: spacing.s1 },
-  recordHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', gap: spacing.s2 },
+  recordHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'flex-start',
+    gap: spacing.s2,
+  },
   recordTitle: { fontSize: 15, fontWeight: '700', color: colors.text, flex: 1 },
   recordMeta: { fontSize: 13, color: colors.muted },
   emptyText: { color: colors.muted, textAlign: 'center', marginTop: spacing.s5, fontSize: 14 },
   fabWrap: { position: 'absolute', bottom: spacing.s4, left: spacing.s4, right: spacing.s4 },
   modalPage: ui.modalPage,
   modalContent: ui.modalContent,
-  modalHeader: { ...ui.modalHeader, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+  modalHeader: {
+    ...ui.modalHeader,
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+  },
   label: { fontSize: 14, fontWeight: '600', color: colors.text },
   chipRow: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.s2 },
   chip: {
