@@ -1,11 +1,14 @@
 import type { ReactNode } from 'react';
+import { Link } from 'react-router-dom';
 import styles from './Auth.module.css';
 
 export function AuthShell({ children }: { children: ReactNode }) {
   return (
     <main className={styles.page}>
       <section className={styles.panel}>
-        <div className={styles.brand}>GanadoIA</div>
+        <Link className={styles.brand} to="/">
+          GanadoIA
+        </Link>
         {children}
       </section>
       <aside className={styles.hero}>

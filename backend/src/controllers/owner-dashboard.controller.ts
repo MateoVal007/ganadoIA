@@ -8,7 +8,7 @@ import { roleActionsService } from '../services/role-actions.service.js';
 
 const animalSchema = z.object({
   code: z.string().trim().min(1).max(100),
-  name: z.string().trim().max(100).optional(),
+  earTag: z.string().trim().min(1).max(100),
   sex: z.enum(['MALE', 'FEMALE']),
   breed: z.string().trim().min(1).max(120),
   birthDate: z.string().date().optional(),
@@ -36,6 +36,8 @@ const invitationSchema = z.object({
   role: z.enum(['CO_OWNER', 'VETERINARIAN', 'FIELD_COLLABORATOR', 'PARTNER']),
 });
 const ranchId = z.coerce.number().int().positive();
+const animalLifecycleSchema = z.object({ ranchId });
+const invitationResponseSchema = z.object({ accept: z.boolean() });
 const weightSchema = z
   .object({
     ranchId,
@@ -95,7 +97,7 @@ const financeSchema = z.object({
   type: z.enum(['INCOME', 'EXPENSE']),
   category: z.string().trim().min(2).max(120),
   amount: z.number().positive(),
-  currency: z.enum(['BOB', 'ARS', 'MXN', 'USD']),
+  currency: z.enum(['BOB', 'ARS', 'MXN', 'CLP', 'USD']),
   date: z.string().datetime(),
   description: z.string().trim().max(255).optional(),
 });
@@ -103,12 +105,20 @@ const inventorySchema = z.object({
   ranchId,
   code: z.string().trim().min(1).max(100),
   name: z.string().trim().min(2).max(150),
-  category: z.enum(['FOOD', 'MEDICATION', 'VACCINE', 'TOOL', 'SUPPLY', 'OTHER']),
+  category: z.literal('FOOD'),
   unit: z.string().trim().min(1).max(30),
   quantity: z.number().nonnegative(),
   minimumStock: z.number().nonnegative().optional(),
   unitCost: z.number().nonnegative().optional(),
   description: z.string().trim().max(2000).optional(),
+});
+const ranchSchema = z.object({
+  name: z.string().trim().min(2).max(150),
+  country: z.string().trim().min(2).max(100),
+  department: z.string().trim().max(100).optional(),
+  city: z.string().trim().max(100).optional(),
+  surface: z.number().positive().max(100_000_000).optional(),
+  productionType: z.enum(['Cría', 'Leche', 'Engorde', 'Doble propósito', 'Mixto', 'Otro']),
 });
 const fieldReportSchema = z.object({
   ranchId,
@@ -119,26 +129,120 @@ const fieldReportSchema = z.object({
     .refine((v) => v.startsWith('data:image/'), 'El archivo debe ser una imagen.')
     .optional(),
 });
-const feedingPlanSchema = z.object({
-  ranchId,
-  name: z.string().trim().min(2).max(150),
-  objective: z.enum([
-    'MAINTENANCE',
-    'GROWTH',
-    'FATTENING',
-    'REPRODUCTION',
-    'MILK',
-    'RECOVERY',
-    'OTHER',
-  ]),
-  startDate: z.string().date().optional(),
-  endDate: z.string().date().optional(),
-  description: z.string().trim().max(2000).optional(),
-});
+const feedingPlanSchema = z
+  .object({
+    ranchId,
+    name: z.string().trim().min(2).max(150),
+    objective: z.enum([
+      'MAINTENANCE',
+      'GROWTH',
+      'FATTENING',
+      'REPRODUCTION',
+      'MILK',
+      'RECOVERY',
+      'OTHER',
+    ]),
+    startDate: z.string().date().optional(),
+    endDate: z.string().date().optional(),
+    description: z.string().trim().max(2000).optional(),
+    status: z.enum(['ACTIVE', 'PAUSED', 'COMPLETED', 'CANCELLED']).optional(),
+    // Ración diaria por animal de cada producto del inventario.
+    items: z
+      .array(
+        z.object({
+          inventoryItemId: z.number().int().positive(),
+          dailyQuantity: z.number().positive().max(100000),
+        }),
+      )
+      .max(30)
+      .optional(),
+    zoneIds: z.array(z.number().int().positive()).max(200).optional(),
+  })
+  .refine((input) => !input.endDate || !input.startDate || input.endDate >= input.startDate, {
+    path: ['endDate'],
+    message: 'La fecha final debe ser igual o posterior a la inicial.',
+  });
 const planChangeSchema = z.object({
   planCode: z.enum(['BASIC', 'STANDARD', 'PREMIUM', 'PLATINUM']),
   billingPeriod: z.enum(['MONTHLY', 'ANNUAL']),
+  ranchId,
 });
+const planCountrySchema = z.enum(['Bolivia', 'Argentina', 'México', 'Mexico', 'Chile']).optional();
+const profileSchema = z.object({
+  firstName: z.string().trim().min(2).max(100),
+  lastName: z.string().trim().min(2).max(100),
+  phone: z.string().trim().max(30).optional(),
+  country: z.enum(['Bolivia', 'Argentina', 'México', 'Chile']).optional(),
+  profileImageData: z
+    .string()
+    .max(4_500_000)
+    .refine((value) => value.startsWith('data:image/'), 'El archivo debe ser una imagen.')
+    .optional(),
+});
+// Zod 4 no permite omit sobre esquemas refinados. Los esquemas de edición se
+// declaran explícitamente para conservar la validación sin evaluarla al arrancar.
+const weightUpdateSchema = z
+  .object({
+    ranchId,
+    weight: z.number().positive().max(5000),
+    date: z.string().datetime(),
+    method: z.string().trim().max(100).optional(),
+    observations: z.string().trim().max(1000).optional(),
+  })
+  .refine((input) => new Date(input.date).getTime() <= Date.now(), {
+    path: ['date'],
+    message: 'La fecha del pesaje no puede estar en el futuro.',
+  });
+const vaccinationUpdateSchema = z
+  .object({
+    ranchId,
+    vaccineName: z.string().trim().min(2).max(150),
+    applicationDate: z.string().datetime(),
+    dose: z.number().positive().max(10000),
+    nextDoseDate: z.string().date().optional(),
+    route: z.string().trim().max(100).optional(),
+    observations: z.string().trim().max(1000).optional(),
+  })
+  .superRefine((input, context) => {
+    const application = new Date(input.applicationDate);
+    if (application.getTime() > Date.now())
+      context.addIssue({
+        code: 'custom',
+        path: ['applicationDate'],
+        message: 'La fecha de aplicación no puede estar en el futuro.',
+      });
+    if (input.nextDoseDate && new Date(input.nextDoseDate).getTime() < application.getTime())
+      context.addIssue({
+        code: 'custom',
+        path: ['nextDoseDate'],
+        message: 'La próxima dosis debe ser posterior a la aplicación.',
+      });
+  });
+const treatmentUpdateSchema = z
+  .object({
+    ranchId,
+    name: z.string().trim().min(2).max(150),
+    description: z.string().trim().max(2000).optional(),
+    startDate: z.string().date(),
+    endDate: z.string().date().optional(),
+    status: z.enum(['PLANNED', 'ACTIVE', 'COMPLETED', 'CANCELLED']),
+    observations: z.string().trim().max(2000).optional(),
+  })
+  .refine((input) => !input.endDate || input.endDate >= input.startDate, {
+    path: ['endDate'],
+    message: 'La fecha final debe ser igual o posterior a la inicial.',
+  });
+const recordSchemas = {
+  animals: animalSchema.omit({ initialWeight: true }).extend({ ranchId }),
+  zones: zoneSchema.extend({ ranchId }),
+  ranches: ranchSchema.extend({ ranchId }),
+  fieldReports: fieldReportSchema,
+  vaccinations: vaccinationUpdateSchema,
+  treatments: treatmentUpdateSchema,
+  finances: financeSchema,
+  inventory: inventorySchema,
+  feeding: feedingPlanSchema,
+} as const;
 
 const userId = (request: Parameters<RequestHandler>[0]) => {
   if (!request.auth?.sub) throw new AppError(401, 'Debes iniciar sesión.');
@@ -146,8 +250,41 @@ const userId = (request: Parameters<RequestHandler>[0]) => {
 };
 
 export const ownerDashboardController = {
-  plans: (async (_request, response) =>
-    jsonView(response, await ownerDashboardRepository.plans())) satisfies RequestHandler,
+  updateProfile: (async (request, response) =>
+    jsonView(
+      response,
+      await roleActionsService.updateProfile(userId(request), profileSchema.parse(request.body)),
+    )) satisfies RequestHandler,
+  updateRecord: (async (request, response) => {
+    const entity = z
+      .enum([
+        'animals',
+        'zones',
+        'ranches',
+        'fieldReports',
+        'vaccinations',
+        'treatments',
+        'finances',
+        'inventory',
+        'feeding',
+      ])
+      .parse(request.params.entity);
+    const input = recordSchemas[entity].parse(request.body);
+    jsonView(
+      response,
+      await roleActionsService.updateRecord(
+        userId(request),
+        entity,
+        ranchId.parse(request.params.id),
+        input,
+      ),
+    );
+  }) satisfies RequestHandler,
+  plans: (async (request, response) =>
+    jsonView(
+      response,
+      await ownerDashboardRepository.plans(planCountrySchema.parse(request.query.country)),
+    )) satisfies RequestHandler,
   data: (async (request, response) =>
     jsonView(
       response,
@@ -169,6 +306,7 @@ export const ownerDashboardController = {
           userId(request),
           input.planCode,
           input.billingPeriod,
+          input.ranchId,
         ),
       );
     } catch (error) {
@@ -189,11 +327,36 @@ export const ownerDashboardController = {
       throw error;
     }
   }) satisfies RequestHandler,
+  deleteAnimal: (async (request, response) => {
+    const input = animalLifecycleSchema.parse(request.body);
+    jsonView(
+      response,
+      await roleActionsService.deleteAnimal(
+        userId(request),
+        ranchId.parse(request.params.id),
+        input.ranchId,
+      ),
+    );
+  }) satisfies RequestHandler,
+  markAnimalSold: (async (request, response) => {
+    const input = animalLifecycleSchema.parse(request.body);
+    jsonView(
+      response,
+      await roleActionsService.markAnimalSold(
+        userId(request),
+        ranchId.parse(request.params.id),
+        input.ranchId,
+      ),
+    );
+  }) satisfies RequestHandler,
   createZone: (async (request, response) => {
     try {
       jsonView(
         response,
-        await ownerDashboardRepository.createZone(userId(request), zoneSchema.parse(request.body)),
+        await ownerDashboardRepository.createZone(
+          userId(request),
+          zoneSchema.extend({ ranchId: z.number().int().positive() }).parse(request.body),
+        ),
         201,
       );
     } catch (error) {
@@ -208,6 +371,23 @@ export const ownerDashboardController = {
       201,
     );
   }) satisfies RequestHandler,
+  removeCollaborator: (async (request, response) => {
+    jsonView(
+      response,
+      await collaboratorService.remove(userId(request), ranchId.parse(request.params.id)),
+    );
+  }) satisfies RequestHandler,
+  respondInvitation: (async (request, response) => {
+    const input = invitationResponseSchema.parse(request.body);
+    jsonView(
+      response,
+      await collaboratorService.respond(
+        userId(request),
+        ranchId.parse(request.params.id),
+        input.accept,
+      ),
+    );
+  }) satisfies RequestHandler,
   createWeight: (async (request, response) =>
     jsonView(
       response,
@@ -220,7 +400,7 @@ export const ownerDashboardController = {
       await roleActionsService.updateWeight(
         userId(request),
         ranchId.parse(request.params.id),
-        weightSchema.omit({ animalId: true }).parse(request.body),
+        weightUpdateSchema.parse(request.body),
       ),
     )) satisfies RequestHandler,
   createVaccination: (async (request, response) =>
@@ -256,6 +436,12 @@ export const ownerDashboardController = {
       ),
       201,
     )) satisfies RequestHandler,
+  createRanch: (async (request, response) =>
+    jsonView(
+      response,
+      await roleActionsService.createRanch(userId(request), ranchSchema.parse(request.body)),
+      201,
+    )) satisfies RequestHandler,
   createFieldReport: (async (request, response) =>
     jsonView(
       response,
@@ -273,5 +459,14 @@ export const ownerDashboardController = {
         feedingPlanSchema.parse(request.body),
       ),
       201,
+    )) satisfies RequestHandler,
+  updateFeedingPlan: (async (request, response) =>
+    jsonView(
+      response,
+      await roleActionsService.updateFeedingPlan(
+        userId(request),
+        ranchId.parse(request.params.id),
+        feedingPlanSchema.parse(request.body),
+      ),
     )) satisfies RequestHandler,
 };

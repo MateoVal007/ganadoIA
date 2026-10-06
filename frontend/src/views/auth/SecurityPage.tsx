@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from 'react';
 import { Link, Navigate } from 'react-router-dom';
 import { authApi } from '../../controllers/auth.controller';
+import { persistentSession } from '../../models/session.model';
 import styles from './Auth.module.css';
 import { getFormError } from './form-error';
 import { PasswordInput } from './PasswordInput';
@@ -8,7 +9,7 @@ import { PasswordInput } from './PasswordInput';
 export function SecurityPage() {
   const [message, setMessage] = useState('');
   const [error, setError] = useState('');
-  if (!sessionStorage.getItem('accessToken')) return <Navigate to="/login" replace />;
+  if (!persistentSession.token()) return <Navigate to="/login" replace />;
 
   async function changePassword(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -58,7 +59,7 @@ export function SecurityPage() {
     <main className={styles.panel}>
       <div className={styles.brand}>GanadoIA · Seguridad</div>
       <p>
-        <a className={styles.link} href="/dashboard.html">
+        <a className={styles.link} href="/propietario/dashboard">
           Volver al panel principal
         </a>
       </p>
@@ -91,7 +92,7 @@ export function SecurityPage() {
         <button className={styles.button}>Actualizar contraseña</button>
       </form>
       <h2>Verificación de identidad</h2>
-      <button className={styles.button} onClick={requestCode}>
+      <button className={`${styles.button} ${styles.secondary}`} onClick={requestCode}>
         Solicitar código
       </button>
       <form className={styles.form} onSubmit={verifyIdentity}>
@@ -102,7 +103,7 @@ export function SecurityPage() {
         <button className={styles.button}>Verificar identidad</button>
       </form>
       <p>
-        <Link className={styles.link} to="/login" onClick={() => sessionStorage.clear()}>
+        <Link className={styles.link} to="/login" onClick={() => persistentSession.clear()}>
           Cerrar sesión
         </Link>
       </p>

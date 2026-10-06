@@ -11,6 +11,9 @@
       "adaptiveIcon": {
         "backgroundColor": "#F5F7F5"
       }
-    }
+    },
+    "plugins": [
+      "expo-sharing"
+    ]
   }
 }

@@ -1,31 +1,27 @@
 import { useState, type FormEvent } from 'react';
 import { Navigate } from 'react-router-dom';
 import { authApi } from '../../controllers/auth.controller';
-import type { AuthUser } from '../../models/auth.model';
+import { homeForRole, type AuthUser } from '../../models/auth.model';
+import { persistentSession } from '../../models/session.model';
 import styles from './Auth.module.css';
 import { getFormError } from './form-error';
 import { PasswordInput } from './PasswordInput';
 
 function storedUser(): AuthUser | null {
-  try {
-    const value = sessionStorage.getItem('authUser');
-    return value ? (JSON.parse(value) as AuthUser) : null;
-  } catch {
-    return null;
-  }
+  return persistentSession.user();
 }
 
 export function FirstAccessPage() {
   const [user, setUser] = useState(storedUser);
   const [message, setMessage] = useState('');
   const [error, setError] = useState('');
-  const token = sessionStorage.getItem('accessToken');
+  const token = persistentSession.token();
 
   if (!token || !user) return <Navigate to="/login" replace />;
   if (!user.mustChangePassword && user.emailVerified) return <Navigate to="/security" replace />;
 
   const saveUser = (next: AuthUser) => {
-    sessionStorage.setItem('authUser', JSON.stringify(next));
+    persistentSession.saveUser(next);
     setUser(next);
   };
 
@@ -55,7 +51,11 @@ export function FirstAccessPage() {
       await authApi.changePassword(currentPassword, newPassword);
       const next = { ...user!, mustChangePassword: false };
       saveUser(next);
-      window.location.replace('/dashboard.html');
+      window.location.replace(
+        next.role === 'RANCH_OWNER' && !next.onboardingCompleted
+          ? '/configuracion-inicial'
+          : homeForRole(next),
+      );
     } catch (caught) {
       setError(getFormError(caught));
     }
@@ -88,7 +88,11 @@ export function FirstAccessPage() {
               <input name="code" inputMode="numeric" pattern="[0-9]{6}" maxLength={6} required />
             </label>
             <button className={styles.button}>Verificar correo</button>
-            <button className={styles.button} type="button" onClick={resendCode}>
+            <button
+              className={`${styles.button} ${styles.secondary}`}
+              type="button"
+              onClick={resendCode}
+            >
               Reenviar código
             </button>
           </form>

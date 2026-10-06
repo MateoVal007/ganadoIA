@@ -1,0 +1,283 @@
+/* Aviso de resultado (éxito o error).
+ * Entrada: la tarjeta aparece desde un leve desenfoque, el anillo se dibuja y luego
+ * el ícono (✓ o ✕). Salida rápida (220 ms). La barra inferior marca el tiempo restante
+ * y se detiene con el puntero encima.
+ */
+.backdrop {
+  position: fixed;
+  z-index: 2000;
+  display: grid;
+  padding: 20px;
+  inset: 0;
+  place-items: center;
+  pointer-events: none;
+}
+.toast {
+  --tone: #168453;
+  --tone-soft: #e3f4ea;
+  position: relative;
+  display: grid;
+  width: min(100%, 420px);
+  padding: 30px 32px 26px;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: 20px;
+  background: var(--surface);
+  box-shadow:
+    0 2px 6px rgb(9 46 31 / 8%),
+    0 30px 70px -20px rgb(9 46 31 / 40%);
+  color: var(--text);
+  text-align: center;
+  place-items: center;
+  pointer-events: auto;
+  animation: toastIn 420ms var(--ease-out) both;
+}
+.error {
+  --tone: #c43228;
+  --tone-soft: #fde6e4;
+}
+.toast[data-leaving] {
+  animation: toastOut 220ms cubic-bezier(0.4, 0, 1, 1) forwards;
+}
+@keyframes toastIn {
+  from {
+    opacity: 0;
+    filter: blur(6px);
+    transform: translateY(14px) scale(0.95);
+  }
+}
+@keyframes toastOut {
+  to {
+    opacity: 0;
+    filter: blur(4px);
+    transform: translateY(-8px) scale(0.97);
+  }
+}
+
+/* Ícono dibujado */
+.icon {
+  position: relative;
+  display: grid;
+  width: 76px;
+  height: 76px;
+  margin-bottom: 16px;
+  border-radius: 50%;
+  background: var(--tone-soft);
+  color: var(--tone);
+  place-items: center;
+  animation: iconPop 520ms var(--ease-out) 80ms both;
+}
+.icon::after {
+  position: absolute;
+  border: 2px solid var(--tone);
+  border-radius: 50%;
+  content: '';
+  inset: 0;
+  opacity: 0;
+  animation: ripple 900ms var(--ease-out) 420ms;
+}
+.icon svg {
+  width: 52px;
+  height: 52px;
+  overflow: visible;
+}
+.ring,
+.mark {
+  fill: none;
+  stroke: currentColor;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+}
+.ring {
+  stroke-width: 2;
+  opacity: 0.35;
+  transform: rotate(-90deg);
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: draw 600ms var(--ease-out) 120ms forwards;
+}
+.mark {
+  stroke-width: 4;
+  animation: draw 380ms var(--ease-out) 460ms forwards;
+}
+.markLate {
+  animation-delay: 600ms;
+}
+.error .icon {
+  animation:
+    iconPop 520ms var(--ease-out) 80ms both,
+    shake 420ms ease-in-out 820ms;
+}
+@keyframes draw {
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+@keyframes iconPop {
+  from {
+    opacity: 0;
+    transform: scale(0.6);
+  }
+  60% {
+    transform: scale(1.06);
+  }
+}
+@keyframes ripple {
+  from {
+    opacity: 0.45;
+    transform: scale(1);
+  }
+  to {
+    opacity: 0;
+    transform: scale(1.55);
+  }
+}
+@keyframes shake {
+  20%,
+  60% {
+    transform: translateX(-5px);
+  }
+  40%,
+  80% {
+    transform: translateX(5px);
+  }
+}
+
+/* Texto: llega después del ícono */
+.title,
+.message {
+  animation: textIn 360ms var(--ease-out) both;
+}
+.title {
+  margin: 0 28px 6px;
+  color: var(--text) !important;
+  font-size: 1.12rem;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  animation-delay: 260ms;
+}
+.message {
+  max-width: 34ch;
+  margin: 0;
+  color: var(--muted) !important;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+  animation-delay: 320ms;
+}
+@keyframes textIn {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+
+/* Cierre y tiempo restante */
+.close {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  display: grid;
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: var(--surface-muted);
+  color: var(--muted);
+  place-items: center;
+}
+.close:hover {
+  background: color-mix(in srgb, var(--tone) 12%, var(--surface-muted));
+  color: var(--text);
+}
+.close svg {
+  width: 17px;
+  height: 17px;
+  transition: rotate 200ms var(--ease-out);
+}
+.close:hover svg {
+  rotate: 90deg;
+}
+.progress {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  height: 3px;
+  background: var(--tone);
+  opacity: 0.85;
+  transform-origin: left;
+  animation: countdown 5000ms linear both;
+}
+.toast[data-paused] .progress {
+  animation-play-state: paused;
+}
+@keyframes countdown {
+  from {
+    transform: scaleX(1);
+  }
+  to {
+    transform: scaleX(0);
+  }
+}
+
+/* Modo oscuro */
+:global(:root[data-theme='dark']) .toast {
+  --tone: #3fb57a;
+  --tone-soft: #183a2a;
+  border-color: #2d3237;
+  background: #181b1e;
+  box-shadow: 0 30px 70px -20px rgb(0 0 0 / 75%);
+}
+:global(:root[data-theme='dark']) .error {
+  --tone: #f07167;
+  --tone-soft: #3b1d1f;
+}
+:global(:root[data-theme='dark']) .close {
+  background: #24282c;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .toast,
+  .toast[data-leaving],
+  .icon,
+  .error .icon,
+  .title,
+  .message {
+    animation: fadeOnly 160ms ease both;
+  }
+  .toast[data-leaving] {
+    animation-direction: reverse;
+  }
+  .ring,
+  .mark {
+    stroke-dashoffset: 0;
+    animation: none;
+  }
+}
+@keyframes fadeOnly {
+  from {
+    opacity: 0;
+  }
+}
+
+@media (max-width: 480px) {
+  .backdrop {
+    padding: 12px;
+    align-items: end;
+  }
+  .toast {
+    padding: 26px 20px 22px;
+    border-radius: 18px;
+  }
+  .icon {
+    width: 64px;
+    height: 64px;
+  }
+  .icon svg {
+    width: 44px;
+    height: 44px;
+  }
+}

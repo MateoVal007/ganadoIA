@@ -1,0 +1,1 @@
+ALTER TABLE animals CHANGE COLUMN animal_code code VARCHAR(100) NOT NULL;
