@@ -25,7 +25,9 @@ Render Free suspende la API después de un periodo sin tráfico; la primera soli
 
 ## 3. APK Android
 
-Desde la raíz del repositorio:
+La opción principal no requiere una cuenta de Expo. En GitHub, abrir **Actions > Publicar APK Android > Run workflow**. El workflow `.github/workflows/android-apk.yml` compila el APK, crea un release y publica el archivo con el nombre estable `ganadoia.apk`.
+
+Como alternativa, también queda disponible Expo EAS desde la raíz del repositorio:
 
 ```powershell
 npx eas-cli login

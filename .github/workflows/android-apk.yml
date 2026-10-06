@@ -1,0 +1,51 @@
+name: Publicar APK Android
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-apk:
+    runs-on: ubuntu-latest
+    env:
+      EXPO_PUBLIC_API_URL: https://ganadoia-api.onrender.com/api
+    steps:
+      - name: Descargar código
+        uses: actions/checkout@v4
+
+      - name: Configurar Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Configurar Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - name: Instalar dependencias
+        run: npm ci
+
+      - name: Generar proyecto Android
+        working-directory: mobile
+        run: npx expo prebuild --platform android --no-install
+
+      - name: Compilar APK instalable
+        working-directory: mobile/android
+        run: ./gradlew assembleRelease
+
+      - name: Preparar archivo público
+        run: cp mobile/android/app/build/outputs/apk/release/app-release.apk ganadoia.apk
+
+      - name: Publicar versión descargable
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: android-${{ github.run_number }}
+          name: GanadoIA Android ${{ github.run_number }}
+          body: APK instalable de GanadoIA conectado al entorno público.
+          make_latest: true
+          files: ganadoia.apk
