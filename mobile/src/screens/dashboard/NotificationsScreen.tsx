@@ -9,6 +9,7 @@ import { Badge } from '../../components/ui/Badge';
 import { AsyncState } from '../../components/ui/AsyncState';
 import { text } from '../../utils/format';
 import { colors, spacing } from '../../theme/tokens';
+import { ui } from '../../theme/ui';
 
 export function NotificationsScreen() {
   const { data, loading, error, reload } = useOwnerData();
@@ -50,8 +51,8 @@ export function NotificationsScreen() {
 }
 
 const styles = StyleSheet.create({
-  page: { flex: 1, backgroundColor: colors.background },
-  content: { padding: spacing.s4, gap: spacing.s3, paddingBottom: 40 },
+  page: ui.page,
+  content: { ...ui.content },
   card: { flexDirection: 'row', alignItems: 'flex-start', gap: spacing.s3 },
   cardRead: { opacity: 0.6 },
   title: { fontSize: 15, fontWeight: '700', color: colors.text },

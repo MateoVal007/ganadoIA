@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Headphones, LogOut, UserRound } from 'lucide-react';
+import { Headphones, LogOut, Menu, UserRound, X } from 'lucide-react';
 import { Navigate, useNavigate, useParams } from 'react-router-dom';
 import { FeedbackToast, type FeedbackNotice } from '../../components/FeedbackToast';
 import { ProfileSettings } from '../../components/ProfileSettings';
@@ -8,12 +8,14 @@ import { ThemeToggle } from '../../components/ThemeToggle';
 import { persistentSession } from '../../models/session.model';
 import styles from './SupportDashboardPage.module.css';
 import logoMark from '../../assets/brand/logo-mark.png';
+import { useMobileNav } from '../../hooks/useMobileNav';
 
 export function SupportDashboardPage() {
   const { section = 'casos' } = useParams(),
     navigate = useNavigate(),
     [user, setUser] = useState(() => persistentSession.user()),
     [toast, setToast] = useState<FeedbackNotice | null>(null);
+  const mobileNav = useMobileNav();
   if (!user || !persistentSession.token()) return <Navigate to="/login" replace />;
   if (user.role !== 'SUPPORT')
     return (
@@ -26,7 +28,10 @@ export function SupportDashboardPage() {
   return (
     <div className={styles.shell}>
       {toast && <FeedbackToast notice={toast} onClose={() => setToast(null)} />}
-      <aside>
+      {mobileNav.open && (
+        <div className={styles.navBackdrop} onClick={mobileNav.close} aria-hidden="true" />
+      )}
+      <aside id="app-sidebar" data-open={mobileNav.open || undefined}>
         <div className={styles.brand}>
           <img src={logoMark} alt="" width={36} height={36} />
           GanadoIA
@@ -65,6 +70,16 @@ export function SupportDashboardPage() {
       </aside>
       <div className={styles.workspace}>
         <header>
+          <button
+            type="button"
+            className={styles.menuButton}
+            aria-label={mobileNav.open ? 'Cerrar menú' : 'Abrir menú'}
+            aria-expanded={mobileNav.open}
+            aria-controls="app-sidebar"
+            onClick={mobileNav.toggle}
+          >
+            {mobileNav.open ? <X size={20} /> : <Menu size={20} />}
+          </button>
           <strong>Centro de Soporte</strong>
           <div>
             <ThemeToggle />

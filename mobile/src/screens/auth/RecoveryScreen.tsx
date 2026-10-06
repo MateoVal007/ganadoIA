@@ -8,7 +8,8 @@ import { Button } from '../../components/ui/Button';
 import { Notice } from '../../components/ui/Notice';
 import { authApi } from '../../services/auth/auth.api';
 import { getFormError } from '../../services/api/client';
-import { colors, spacing } from '../../theme/tokens';
+import { colors } from '../../theme/tokens';
+import { ui } from '../../theme/ui';
 import { typography } from '../../theme/typography';
 
 type Props = NativeStackScreenProps<AuthStackParamList, 'Recovery'>;
@@ -98,7 +99,7 @@ export function RecoveryScreen({ navigation }: Props) {
 }
 
 const styles = StyleSheet.create({
-  page: { flex: 1, backgroundColor: colors.background },
-  content: { padding: spacing.s5, gap: spacing.s4 },
+  page: ui.page,
+  content: { ...ui.authContent },
   link: { color: colors.green700, fontWeight: '700', textAlign: 'center' },
 });

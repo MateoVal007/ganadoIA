@@ -5,6 +5,7 @@ import { Badge } from '../../components/ui/Badge';
 import { AsyncState } from '../../components/ui/AsyncState';
 import { text, num, formatDate, money } from '../../utils/format';
 import { colors, spacing } from '../../theme/tokens';
+import { ui } from '../../theme/ui';
 
 const providerLabels: Record<string, string> = { CARD: 'Tarjeta', TRANSFER: 'Transferencia' };
 
@@ -57,12 +58,12 @@ export function AdminPaymentsScreen() {
 }
 
 const styles = StyleSheet.create({
-  page: { flex: 1, backgroundColor: colors.background },
-  content: { padding: spacing.s4, gap: spacing.s3 },
-  metrics: { flexDirection: 'row', gap: spacing.s3 },
-  metricCard: { flex: 1 },
-  metricLabel: { fontSize: 11, fontWeight: '700', color: colors.muted, letterSpacing: 0.5 },
-  metricValue: { fontSize: 18, fontWeight: '700', color: colors.green700, marginTop: spacing.s1 },
+  page: ui.page,
+  content: { ...ui.content },
+  metrics: { ...ui.metrics, flexDirection: 'row', gap: spacing.s3 },
+  metricCard: { ...ui.metricCard, flex: 1 },
+  metricLabel: ui.metricLabel,
+  metricValue: ui.metricValue,
   row: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   primary: { fontSize: 15, fontWeight: '700', color: colors.text },
   meta: { fontSize: 13, color: colors.muted },

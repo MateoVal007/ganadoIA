@@ -9,11 +9,17 @@
     "android": {
       "package": "com.ganadoia.mobile",
       "adaptiveIcon": {
-        "backgroundColor": "#F5F7F5"
+        "foregroundImage": "./assets/adaptive-icon.png",
+        "backgroundColor": "#0C3525"
       }
     },
     "plugins": [
-      "expo-sharing"
-    ]
+      "expo-sharing",
+      "expo-font"
+    ],
+    "icon": "./assets/icon.png",
+    "ios": {
+      "icon": "./assets/icon.png"
+    }
   }
 }

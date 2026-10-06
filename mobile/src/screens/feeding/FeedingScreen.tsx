@@ -17,6 +17,7 @@ import { Notice } from '../../components/ui/Notice';
 import { AsyncState } from '../../components/ui/AsyncState';
 import { text, num, formatDate } from '../../utils/format';
 import { colors, spacing, radius } from '../../theme/tokens';
+import { ui } from '../../theme/ui';
 import { typography } from '../../theme/typography';
 
 const objectives: Array<{ value: FeedingObjective; label: string }> = [
@@ -216,17 +217,17 @@ export function FeedingScreen() {
 }
 
 const styles = StyleSheet.create({
-  page: { flex: 1, backgroundColor: colors.background },
-  content: { padding: spacing.s4, gap: spacing.s3, paddingBottom: 100 },
+  page: ui.page,
+  content: { ...ui.content },
   planCard: { gap: spacing.s2 },
   planHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', gap: spacing.s2 },
   planName: { fontSize: 16, fontWeight: '700', color: colors.text, flex: 1 },
   planMeta: { fontSize: 13, color: colors.muted },
   emptyText: { color: colors.muted, textAlign: 'center', marginTop: spacing.s5, fontSize: 14 },
   fabWrap: { position: 'absolute', bottom: spacing.s4, left: spacing.s4, right: spacing.s4 },
-  modalPage: { flex: 1, backgroundColor: colors.background },
-  modalContent: { padding: spacing.s5, gap: spacing.s4 },
-  modalHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+  modalPage: ui.modalPage,
+  modalContent: ui.modalContent,
+  modalHeader: { ...ui.modalHeader, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   label: { fontSize: 14, fontWeight: '600', color: colors.text },
   chipRow: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.s2 },
   chip: {

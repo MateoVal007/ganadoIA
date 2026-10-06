@@ -26,6 +26,7 @@ import { Card } from '../../components/ui/Card';
 import { Button } from '../../components/ui/Button';
 import { num } from '../../utils/format';
 import { colors, radius, spacing, status } from '../../theme/tokens';
+import { ui } from '../../theme/ui';
 
 const suggestions = [
   '¿Cuántas vacas hay en cada zona?',
@@ -400,7 +401,7 @@ function InboxList({
 }
 
 const styles = StyleSheet.create({
-  page: { flex: 1, backgroundColor: colors.background },
+  page: ui.page,
   center: { alignItems: 'center', justifyContent: 'center', padding: spacing.s5, gap: spacing.s2 },
   toolbar: {
     flexDirection: 'row',

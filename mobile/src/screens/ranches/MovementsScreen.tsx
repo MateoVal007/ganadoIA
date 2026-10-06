@@ -4,6 +4,7 @@ import { Card } from '../../components/ui/Card';
 import { AsyncState } from '../../components/ui/AsyncState';
 import { text, num, formatDate } from '../../utils/format';
 import { colors, spacing } from '../../theme/tokens';
+import { ui } from '../../theme/ui';
 import { typography } from '../../theme/typography';
 
 export function MovementsScreen() {
@@ -82,12 +83,12 @@ export function MovementsScreen() {
 }
 
 const styles = StyleSheet.create({
-  page: { flex: 1, backgroundColor: colors.background },
-  content: { padding: spacing.s4, gap: spacing.s3, paddingBottom: 40 },
-  metrics: { flexDirection: 'row', gap: spacing.s3 },
-  metricCard: { flex: 1 },
-  metricLabel: { fontSize: 11, fontWeight: '700', color: colors.muted, letterSpacing: 0.5 },
-  metricValue: { fontSize: 20, fontWeight: '700', color: colors.green700, marginTop: spacing.s1 },
+  page: ui.page,
+  content: { ...ui.content },
+  metrics: { ...ui.metrics, flexDirection: 'row', gap: spacing.s3 },
+  metricCard: { ...ui.metricCard, flex: 1 },
+  metricLabel: ui.metricLabel,
+  metricValue: ui.metricValue,
   zoneRow: { gap: spacing.s1, marginTop: spacing.s3 },
   zoneHeader: { flexDirection: 'row', justifyContent: 'space-between' },
   zoneName: { fontSize: 14, fontWeight: '600', color: colors.text },

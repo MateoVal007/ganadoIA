@@ -17,6 +17,7 @@ import { Notice } from '../../components/ui/Notice';
 import { AsyncState } from '../../components/ui/AsyncState';
 import { text, num, money } from '../../utils/format';
 import { colors, spacing, radius } from '../../theme/tokens';
+import { ui } from '../../theme/ui';
 import { typography } from '../../theme/typography';
 
 const categories: Array<{ value: InventoryCategory; label: string }> = [
@@ -298,21 +299,21 @@ export function InventoryScreen() {
 }
 
 const styles = StyleSheet.create({
-  page: { flex: 1, backgroundColor: colors.background },
-  content: { padding: spacing.s4, gap: spacing.s3, paddingBottom: 100 },
-  metrics: { flexDirection: 'row', gap: spacing.s3 },
-  metricCard: { flex: 1 },
-  metricLabel: { fontSize: 11, fontWeight: '700', color: colors.muted, letterSpacing: 0.5 },
-  metricValue: { fontSize: 22, fontWeight: '700', color: colors.green700, marginTop: spacing.s1 },
+  page: ui.page,
+  content: { ...ui.content },
+  metrics: { ...ui.metrics, flexDirection: 'row', gap: spacing.s3 },
+  metricCard: { ...ui.metricCard, flex: 1 },
+  metricLabel: ui.metricLabel,
+  metricValue: ui.metricValue,
   itemCard: { gap: spacing.s2 },
   itemHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start' },
   itemName: { fontSize: 16, fontWeight: '700', color: colors.text },
   itemMeta: { fontSize: 13, color: colors.muted },
   emptyText: { color: colors.muted, textAlign: 'center', marginTop: spacing.s5, fontSize: 14 },
   fabWrap: { position: 'absolute', bottom: spacing.s4, left: spacing.s4, right: spacing.s4 },
-  modalPage: { flex: 1, backgroundColor: colors.background },
-  modalContent: { padding: spacing.s5, gap: spacing.s4 },
-  modalHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+  modalPage: ui.modalPage,
+  modalContent: ui.modalContent,
+  modalHeader: { ...ui.modalHeader, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   label: { fontSize: 14, fontWeight: '600', color: colors.text },
   chipRow: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.s2 },
   chip: {

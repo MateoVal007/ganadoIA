@@ -12,6 +12,7 @@ import { Notice } from '../../components/ui/Notice';
 import { AsyncState } from '../../components/ui/AsyncState';
 import { text, num } from '../../utils/format';
 import { colors, spacing, radius } from '../../theme/tokens';
+import { ui } from '../../theme/ui';
 import { typography } from '../../theme/typography';
 
 const zoneTypes: Array<{ value: ZoneType; label: string }> = [
@@ -227,12 +228,12 @@ function MetricTile({ label, value }: { label: string; value: string }) {
 }
 
 const styles = StyleSheet.create({
-  page: { flex: 1, backgroundColor: colors.background },
-  content: { padding: spacing.s4, gap: spacing.s3, paddingBottom: 100 },
-  metrics: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.s3, marginBottom: spacing.s2 },
-  metricCard: { flexBasis: '31%', flexGrow: 1 },
-  metricLabel: { fontSize: 11, fontWeight: '700', color: colors.muted, letterSpacing: 0.5 },
-  metricValue: { fontSize: 22, fontWeight: '700', color: colors.green700, marginTop: spacing.s1 },
+  page: ui.page,
+  content: { ...ui.content },
+  metrics: { ...ui.metrics, flexDirection: 'row', flexWrap: 'wrap', gap: spacing.s3, marginBottom: spacing.s2 },
+  metricCard: { ...ui.metricCard, flexBasis: '31%', flexGrow: 1 },
+  metricLabel: ui.metricLabel,
+  metricValue: ui.metricValue,
   zoneCard: { gap: spacing.s2 },
   zoneHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start' },
   zoneName: { fontSize: 16, fontWeight: '700', color: colors.text },
@@ -242,9 +243,9 @@ const styles = StyleSheet.create({
   trackFill: { height: '100%', backgroundColor: colors.green600 },
   emptyText: { color: colors.muted, textAlign: 'center', marginTop: spacing.s5, fontSize: 14 },
   fabWrap: { position: 'absolute', bottom: spacing.s4, left: spacing.s4, right: spacing.s4 },
-  modalPage: { flex: 1, backgroundColor: colors.background },
-  modalContent: { padding: spacing.s5, gap: spacing.s4 },
-  modalHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+  modalPage: ui.modalPage,
+  modalContent: ui.modalContent,
+  modalHeader: { ...ui.modalHeader, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   label: { fontSize: 14, fontWeight: '600', color: colors.text },
   chipRow: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.s2 },
   chip: {

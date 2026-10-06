@@ -17,6 +17,7 @@ import {
   LayoutDashboard,
   LoaderCircle,
   LogOut,
+  Menu,
   Pencil,
   Plus,
   Search,
@@ -37,6 +38,8 @@ import { ThemeToggle } from '../../components/ThemeToggle';
 import { ProfileSettings } from '../../components/ProfileSettings';
 import styles from './PlatformAdmin.module.css';
 import logoMark from '../../assets/brand/logo-mark.png';
+import { useMobileNav } from '../../hooks/useMobileNav';
+import { PageSkeleton } from '../../components/PageSkeleton';
 
 type Section =
   'dashboard' | 'clientes' | 'planes' | 'suscripciones' | 'pagos' | 'soporte' | 'perfil';
@@ -735,6 +738,7 @@ export function PlatformAdminPage() {
     [data, setData] = useState(empty),
     [loading, setLoading] = useState(true),
     [toast, setToast] = useState<{ message: string; kind: 'success' | 'error' } | null>(null);
+  const mobileNav = useMobileNav();
   const load = () => {
     setLoading(true);
     platformAdminApi
@@ -758,7 +762,10 @@ export function PlatformAdminPage() {
   return (
     <div className={styles.shell}>
       {toast && <FeedbackToast notice={toast} onClose={() => setToast(null)} />}
-      <aside className={styles.sidebar}>
+      {mobileNav.open && (
+        <div className={styles.navBackdrop} onClick={mobileNav.close} aria-hidden="true" />
+      )}
+      <aside className={styles.sidebar} id="app-sidebar" data-open={mobileNav.open || undefined}>
         <div className={styles.brand}>
           <img src={logoMark} alt="" width={36} height={36} />
           GanadoIA
@@ -787,6 +794,16 @@ export function PlatformAdminPage() {
       </aside>
       <div className={styles.workspace}>
         <header className={styles.topbar}>
+          <button
+            type="button"
+            className={styles.menuButton}
+            aria-label={mobileNav.open ? 'Cerrar menú' : 'Abrir menú'}
+            aria-expanded={mobileNav.open}
+            aria-controls="app-sidebar"
+            onClick={mobileNav.toggle}
+          >
+            {mobileNav.open ? <X size={20} /> : <Menu size={20} />}
+          </button>
           <strong>Panel Administrador de Plataforma</strong>
           <div>
             <ThemeToggle />
@@ -807,10 +824,7 @@ export function PlatformAdminPage() {
             <p>{titles[active][1]}</p>
           </header>
           {loading ? (
-            <div className={styles.loading}>
-              <LoaderCircle />
-              Cargando información…
-            </div>
+            <PageSkeleton label="Cargando información…" />
           ) : active === 'dashboard' ? (
             <Dashboard data={data} />
           ) : active === 'clientes' ? (

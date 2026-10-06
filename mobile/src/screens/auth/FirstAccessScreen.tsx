@@ -7,7 +7,8 @@ import { Notice } from '../../components/ui/Notice';
 import { authApi } from '../../services/auth/auth.api';
 import { getFormError } from '../../services/api/client';
 import { useAuth } from '../../context/AuthContext';
-import { colors, spacing } from '../../theme/tokens';
+import { colors } from '../../theme/tokens';
+import { ui } from '../../theme/ui';
 import { typography } from '../../theme/typography';
 
 export function FirstAccessScreen() {
@@ -104,7 +105,7 @@ export function FirstAccessScreen() {
 }
 
 const styles = StyleSheet.create({
-  page: { flex: 1, backgroundColor: colors.background },
-  content: { padding: spacing.s5, gap: spacing.s4 },
+  page: ui.page,
+  content: { ...ui.authContent },
   help: { fontSize: 13, color: colors.muted },
 });

@@ -5,6 +5,7 @@ import { Badge } from '../../components/ui/Badge';
 import { AsyncState } from '../../components/ui/AsyncState';
 import { text, formatDate } from '../../utils/format';
 import { colors, spacing } from '../../theme/tokens';
+import { ui } from '../../theme/ui';
 
 export function AdminSubscriptionsScreen() {
   const { data, loading, error, reload } = useAdminData();
@@ -41,8 +42,8 @@ export function AdminSubscriptionsScreen() {
 }
 
 const styles = StyleSheet.create({
-  page: { flex: 1, backgroundColor: colors.background },
-  content: { padding: spacing.s4, gap: spacing.s3 },
+  page: ui.page,
+  content: { ...ui.content },
   row: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   primary: { fontSize: 15, fontWeight: '700', color: colors.text },
   meta: { fontSize: 13, color: colors.muted },

@@ -25,6 +25,7 @@ import { TextField } from '../../components/ui/TextField';
 import { Notice } from '../../components/ui/Notice';
 import { text, num } from '../../utils/format';
 import { colors, spacing, radius } from '../../theme/tokens';
+import { ui } from '../../theme/ui';
 import { typography } from '../../theme/typography';
 
 const statusLabels: Record<string, string> = {
@@ -354,8 +355,8 @@ function NewTicketModal({
 }
 
 const styles = StyleSheet.create({
-  page: { flex: 1, backgroundColor: colors.background },
-  content: { padding: spacing.s4, gap: spacing.s3 },
+  page: ui.page,
+  content: { ...ui.content },
   listHeader: { gap: spacing.s3 },
   ticketCard: { gap: spacing.s1 },
   ticketSubject: { fontSize: 15, fontWeight: '700', color: colors.text },
@@ -404,9 +405,9 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  modalPage: { flex: 1, backgroundColor: colors.background },
-  modalContent: { padding: spacing.s5, gap: spacing.s4 },
-  modalHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+  modalPage: ui.modalPage,
+  modalContent: ui.modalContent,
+  modalHeader: { ...ui.modalHeader, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   label: { fontSize: 14, fontWeight: '600', color: colors.text },
   chipRow: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.s2 },
   chip: {

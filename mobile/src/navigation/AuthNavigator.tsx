@@ -23,9 +23,14 @@ export function AuthNavigator() {
   return (
     <Stack.Navigator
       screenOptions={{
-        headerStyle: { backgroundColor: colors.surface },
-        headerTintColor: colors.text,
+        // El título vive dentro de cada pantalla (serif de la marca); la barra solo lleva "Atrás".
+        headerTitle: '',
+        headerBackButtonDisplayMode: 'minimal',
+        headerStyle: { backgroundColor: colors.background },
+        headerTintColor: colors.green800,
         headerShadowVisible: false,
+        contentStyle: { backgroundColor: colors.background },
+        animation: 'slide_from_right',
       }}
     >
       <Stack.Screen name="Landing" component={LandingScreen} options={{ headerShown: false }} />

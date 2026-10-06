@@ -24,7 +24,9 @@ import { AdminSubscriptionsScreen } from '../screens/admin/AdminSubscriptionsScr
 import { AdminPaymentsScreen } from '../screens/admin/AdminPaymentsScreen';
 import { AdminSupportAgentsScreen } from '../screens/admin/AdminSupportAgentsScreen';
 import { ProfileScreen } from '../screens/auth/ProfileScreen';
-import { colors, spacing } from '../theme/tokens';
+import { colors } from '../theme/tokens';
+import { BrandMark } from '../components/ui/BrandMark';
+import { drawerScreenOptions, drawerStyles } from './drawerTheme';
 
 const Drawer = createDrawerNavigator();
 
@@ -40,6 +42,7 @@ const items: Array<{ id: string; label: string; icon: ComponentType<{ size?: num
 
 function DrawerContent(props: DrawerContentComponentProps) {
   const { user, logout } = useAuth();
+  const activeRoute = props.state.routes[props.state.index]?.name;
 
   const confirmLogout = () => {
     Alert.alert('Cerrar sesión', '¿Seguro que quieres salir de tu cuenta?', [
@@ -51,23 +54,27 @@ function DrawerContent(props: DrawerContentComponentProps) {
   return (
     <DrawerContentScrollView {...props} contentContainerStyle={{ flexGrow: 1 }}>
       <View style={styles.brand}>
-        <View style={styles.brandMark}>
-          <Text style={styles.brandMarkText}>G</Text>
-        </View>
-        <Text style={styles.brandName}>GanadoIA</Text>
+        <BrandMark size={34} />
       </View>
 
       <View style={styles.group}>
         {items.map((item) => {
           const Icon = item.icon;
+          const active = activeRoute === item.label;
           return (
             <Pressable
               key={item.id}
-              style={styles.navRow}
+              style={({ pressed }) => [
+                styles.navRow,
+                active && styles.navRowActive,
+                pressed && !active && styles.pressedSurface,
+              ]}
               onPress={() => props.navigation.navigate(item.label)}
+              accessibilityRole="button"
+              accessibilityState={{ selected: active }}
             >
-              <Icon size={19} color={colors.text} />
-              <Text style={styles.navLabel}>{item.label}</Text>
+              <Icon size={19} color={active ? colors.green700 : colors.muted} />
+              <Text style={[styles.navLabel, active && styles.navLabelActive]}>{item.label}</Text>
             </Pressable>
           );
         })}
@@ -92,8 +99,13 @@ function DrawerContent(props: DrawerContentComponentProps) {
       )}
 
       <View style={styles.footer}>
-        <Pressable style={styles.logout} onPress={confirmLogout} hitSlop={8}>
-          <LogOut size={18} color="#b4232c" />
+        <Pressable
+          style={({ pressed }) => [styles.logout, pressed && styles.logoutPressed]}
+          onPress={confirmLogout}
+          hitSlop={8}
+          accessibilityRole="button"
+        >
+          <LogOut size={18} color={colors.danger} />
           <Text style={styles.logoutText}>Cerrar sesión</Text>
         </Pressable>
       </View>
@@ -104,7 +116,10 @@ function DrawerContent(props: DrawerContentComponentProps) {
 export function AdminNavigator() {
   return (
     <AdminDataProvider>
-      <Drawer.Navigator drawerContent={(props) => <DrawerContent {...props} />}>
+      <Drawer.Navigator
+        drawerContent={(props) => <DrawerContent {...props} />}
+        screenOptions={drawerScreenOptions}
+      >
         {items.map((item) => (
           <Drawer.Screen key={item.id} name={item.label} component={item.component} />
         ))}
@@ -114,47 +129,6 @@ export function AdminNavigator() {
 }
 
 const styles = StyleSheet.create({
-  brand: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.s2,
-    paddingHorizontal: spacing.s4,
-    paddingTop: spacing.s2,
-    paddingBottom: spacing.s3,
-  },
-  brandMark: {
-    width: 32,
-    height: 32,
-    borderRadius: 8,
-    backgroundColor: colors.green600,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  brandMarkText: { color: '#fff', fontWeight: '700', fontSize: 16 },
-  brandName: { fontSize: 18, fontWeight: '700', color: colors.text },
-  group: { marginBottom: spacing.s5, paddingHorizontal: spacing.s4, gap: spacing.s1 },
-  navRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.s2, minHeight: 48 },
-  navLabel: { fontSize: 16, color: colors.text },
-  profile: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.s2,
-    marginHorizontal: spacing.s4,
-    marginBottom: spacing.s3,
-  },
-  avatarImage: { width: 36, height: 36, borderRadius: 18 },
-  avatarFallback: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
-    backgroundColor: colors.green100,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  avatarFallbackText: { color: colors.green800, fontWeight: '700' },
-  profileName: { fontSize: 14, fontWeight: '700', color: colors.text },
-  profileRole: { fontSize: 12, color: colors.muted },
-  footer: { marginTop: 'auto', borderTopWidth: 1, borderTopColor: colors.border, padding: spacing.s4 },
-  logout: { flexDirection: 'row', alignItems: 'center', gap: spacing.s2, minHeight: 48 },
-  logoutText: { color: '#b4232c', fontWeight: '700', fontSize: 16 },
+  ...drawerStyles,
+  group: { ...drawerStyles.group, gap: 2 },
 });

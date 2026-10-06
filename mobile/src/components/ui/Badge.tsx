@@ -1,5 +1,5 @@
 import { Text, View, StyleSheet } from 'react-native';
-import { status } from '../../theme/tokens';
+import { radius, status } from '../../theme/tokens';
 
 type Tone = keyof typeof status;
 const statusTone: Record<string, Tone> = {
@@ -27,12 +27,20 @@ export function Badge({ children }: { children: string }) {
   const tone = status[statusTone[key] ?? 'neutral'];
   return (
     <View style={[styles.badge, { backgroundColor: tone.bg }]}>
-      <Text style={[styles.text, { color: tone.fg }]}>{statusLabels[key] ?? children}</Text>
+      <Text style={[styles.text, { color: tone.fg }]} numberOfLines={1}>
+        {statusLabels[key] ?? children}
+      </Text>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  badge: { alignSelf: 'flex-start', borderRadius: 99, paddingHorizontal: 10, paddingVertical: 4 },
-  text: { fontSize: 13, fontWeight: '600' },
+  badge: {
+    alignSelf: 'flex-start',
+    minHeight: 24,
+    justifyContent: 'center',
+    paddingHorizontal: 9,
+    borderRadius: radius.xs,
+  },
+  text: { fontSize: 12, fontWeight: '600' },
 });

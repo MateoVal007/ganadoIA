@@ -29,6 +29,7 @@ import {
   Headphones,
   LayoutDashboard,
   LoaderCircle,
+  Menu,
   LogOut,
   MapPin,
   Package,
@@ -53,6 +54,8 @@ import {
 } from 'lucide-react';
 import { ownerDashboardApi, type OwnerData } from '../../controllers/owner-dashboard.controller';
 import { metalCardHandlers } from '../../utils/metal-card';
+import { useMobileNav } from '../../hooks/useMobileNav';
+import { PageSkeleton } from '../../components/PageSkeleton';
 import logoMark from '../../assets/brand/logo-mark.png';
 import { ownerNavigation, type OwnerSection } from '../../models/owner-dashboard.model';
 import { persistentSession } from '../../models/session.model';
@@ -4303,6 +4306,7 @@ export function OwnerDashboardPage() {
   const { section = 'dashboard' } = useParams(),
     navigate = useNavigate();
   const [user, setUser] = useState<AuthUser | null>(() => persistentSession.user());
+  const mobileNav = useMobileNav();
   const allowedSections = user ? sectionsByRole[user.role] : [];
   const active = (
     allowedSections.includes(section as OwnerSection) ? section : 'dashboard'
@@ -4459,7 +4463,10 @@ export function OwnerDashboardPage() {
   return (
     <div className={styles.shell}>
       {toast && <FeedbackToast notice={toast} onClose={() => setToast(null)} />}
-      <aside className={styles.sidebar}>
+      {mobileNav.open && (
+        <div className={styles.navBackdrop} onClick={mobileNav.close} aria-hidden="true" />
+      )}
+      <aside className={styles.sidebar} id="app-sidebar" data-open={mobileNav.open || undefined}>
         <div className={styles.brand}>
           <img src={logoMark} alt="" width={36} height={36} />
           GanadoIA
@@ -4554,6 +4561,16 @@ export function OwnerDashboardPage() {
       </aside>
       <div className={styles.workspace}>
         <header className={styles.topbar}>
+          <button
+            type="button"
+            className={styles.menuButton}
+            aria-label={mobileNav.open ? 'Cerrar menú' : 'Abrir menú'}
+            aria-expanded={mobileNav.open}
+            aria-controls="app-sidebar"
+            onClick={mobileNav.toggle}
+          >
+            {mobileNav.open ? <X size={20} /> : <Menu size={20} />}
+          </button>
           <strong>{ranch}</strong>
           <div>
             <ThemeToggle />
@@ -4592,10 +4609,7 @@ export function OwnerDashboardPage() {
             </div>
           </div>
           {loading ? (
-            <div className={styles.loading}>
-              <LoaderCircle />
-              Cargando datos del rancho…
-            </div>
+            <PageSkeleton label="Cargando datos del rancho…" />
           ) : (
             <div key={active} className={styles.view}>
               {views[active]}
