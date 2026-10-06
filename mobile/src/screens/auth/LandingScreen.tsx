@@ -48,7 +48,7 @@ export function LandingScreen({ navigation }: Props) {
           </Text>
           <View style={styles.actions}>
             <Button
-              label="Probar 10 días gratis"
+              label="Probar 20 días gratis"
               icon={ArrowRight}
               onPress={() => navigation.navigate('Plans')}
             />
@@ -122,7 +122,7 @@ export function LandingScreen({ navigation }: Props) {
         <View style={styles.cta}>
           <Text style={styles.ctaTitle}>Digitaliza tu operación ganadera</Text>
           <Text style={styles.ctaCopy}>
-            Configura tu primer rancho y prueba las herramientas durante 10 días.
+            Elige cualquier plan y pruébalo gratis durante 20 días, sin tarjeta.
           </Text>
           <Button
             label="Ver planes"

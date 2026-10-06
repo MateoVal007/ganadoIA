@@ -1,14 +1,22 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
 import { persistentSession } from '../storage/session';
+import { onSubscriptionLock } from '../services/api/client';
 import type { AuthUser } from '../types/auth';
+
+type LogoutOptions = { toLogin?: boolean; notice?: string };
 
 type AuthContextValue = {
   token: string | null;
   user: AuthUser | null;
   loading: boolean;
+  /** Pantalla con la que abre el flujo público: la landing o, tras salir del pago, el login. */
+  authEntry: 'Landing' | 'Login';
   login: (token: string, user: AuthUser) => Promise<void>;
   updateUser: (user: AuthUser) => Promise<void>;
-  logout: () => Promise<void>;
+  logout: (options?: LogoutOptions) => Promise<void>;
+  /** Aviso pendiente para el login (por ejemplo, suscripción del rancho vencida). */
+  loginNotice: string;
+  clearLoginNotice: () => void;
 };
 
 const AuthContext = createContext<AuthContextValue | null>(null);
@@ -17,6 +25,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [token, setToken] = useState<string | null>(null);
   const [user, setUser] = useState<AuthUser | null>(null);
   const [loading, setLoading] = useState(true);
+  const [authEntry, setAuthEntry] = useState<'Landing' | 'Login'>('Landing');
+  const [loginNotice, setLoginNotice] = useState('');
 
   useEffect(() => {
     (async () => {
@@ -39,14 +49,52 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     await persistentSession.saveUser(nextUser);
     setUser(nextUser);
   };
-  const logout = async () => {
+  const logout = async (options: LogoutOptions = {}) => {
     await persistentSession.clear();
+    setAuthEntry(options.toLogin ? 'Login' : 'Landing');
+    setLoginNotice(options.notice ?? '');
     setToken(null);
     setUser(null);
   };
+  const clearLoginNotice = () => setLoginNotice('');
+
+  // Si la suscripción vence con la sesión abierta: el propietario pasa a la pantalla de pago y
+  // el colaborador vuelve al login con el aviso del backend.
+  useEffect(
+    () =>
+      onSubscriptionLock((code, message) => {
+        if (code === 'SUBSCRIPTION_EXPIRED') {
+          setUser((current) => {
+            if (!current || current.subscriptionLocked) return current;
+            const locked = { ...current, subscriptionLocked: true };
+            void persistentSession.saveUser(locked);
+            return locked;
+          });
+          return;
+        }
+        void persistentSession.clear();
+        setAuthEntry('Login');
+        setLoginNotice(message);
+        setToken(null);
+        setUser(null);
+      }),
+    [],
+  );
 
   return (
-    <AuthContext.Provider value={{ token, user, loading, login, updateUser, logout }}>
+    <AuthContext.Provider
+      value={{
+        token,
+        user,
+        loading,
+        authEntry,
+        login,
+        updateUser,
+        logout,
+        loginNotice,
+        clearLoginNotice,
+      }}
+    >
       {children}
     </AuthContext.Provider>
   );

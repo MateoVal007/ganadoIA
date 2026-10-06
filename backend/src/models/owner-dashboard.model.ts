@@ -1,5 +1,6 @@
 import type { ResultSetHeader, RowDataPacket } from 'mysql2';
 import { databasePool } from '../config/database.js';
+import { env } from '../config/env.js';
 import { currencyService } from '../services/currency.service.js';
 import { feedingConsumptionService } from '../services/feeding-consumption.service.js';
 
@@ -14,6 +15,7 @@ export const ownerDashboardRepository = {
     const plans = await rows(`SELECT p.id, LOWER(p.code) code, p.name, p.description,
       p.monthly_price price, p.annual_price annualPrice, p.currency,
       p.trial_days trialDays, p.is_recommended popular,
+      p.card_color cardColor, p.card_metallic cardMetallic,
       JSON_OBJECTAGG(pl.limit_code, pl.limit_value) limits
       FROM plans p LEFT JOIN plan_limits pl ON pl.plan_id=p.id
       WHERE p.status='ACTIVE' GROUP BY p.id ORDER BY p.monthly_price`);
@@ -30,7 +32,7 @@ export const ownerDashboardRepository = {
     }));
   },
 
-  async data(userId: number, selectedRanchId?: number) {
+  async data(userId: number, selectedRanchId?: number, lockedOrganizationIds: number[] = []) {
     const pendingInvitations = await rows(
       `SELECT i.id,o.name organizationName,r.name ranchName,ro.name role,i.expires_at expiresAt
        FROM invitations i
@@ -44,8 +46,10 @@ export const ownerDashboardRepository = {
        ORDER BY i.created_at DESC`,
       [userId],
     );
-    const ranches = await rows(
+    // Los ranchos de organizaciones con la suscripción vencida no se muestran a sus colaboradores.
+    const ranches = (await rows(
       `SELECT o.id organizationId, o.name organizationName,o.owner_user_id ownerUserId,
+      o.country organizationCountry,
       CONCAT(owner.first_name,' ',owner.last_name) ownerName,
       r.id ranchId, r.name ranchName, r.country, r.department, r.city,
       r.surface_hectares surface, r.production_type productionType
@@ -59,7 +63,7 @@ export const ownerDashboardRepository = {
         )
       ) ORDER BY r.name`,
       [userId, userId],
-    );
+    )).filter((ranch) => !lockedOrganizationIds.includes(Number(ranch.organizationId)));
     const current = selectedRanchId
       ? (ranches.find((ranch) => Number(ranch.ranchId) === selectedRanchId) ?? ranches[0])
       : ranches[0];
@@ -198,11 +202,13 @@ export const ownerDashboardRepository = {
         [organizationId],
       ),
       rows(
-        `SELECT s.id,p.name plan,p.code planCode,s.billing_period billingPeriod,s.start_date startDate,
+        `SELECT s.id,p.name plan,p.code planCode,p.card_color cardColor,p.card_metallic cardMetallic,
+        s.billing_period billingPeriod,s.start_date startDate,
         s.end_date endDate,s.next_billing_date nextBillingDate,s.currency,s.status,
+        s.cancel_at_period_end cancelAtPeriodEnd,s.stripe_subscription_id IS NOT NULL managedByStripe,
         JSON_OBJECTAGG(pl.limit_code,pl.limit_value) limits
         FROM subscriptions s JOIN plans p ON p.id=s.plan_id LEFT JOIN plan_limits pl ON pl.plan_id=p.id
-        WHERE s.organization_id=? AND s.status IN ('TRIAL','ACTIVE') GROUP BY s.id ORDER BY s.id DESC LIMIT 1`,
+        WHERE s.organization_id=? AND s.status IN ('TRIAL','ACTIVE','PAYMENT_FAILED') GROUP BY s.id ORDER BY s.id DESC LIMIT 1`,
         [organizationId],
       ),
       rows(
@@ -285,6 +291,11 @@ export const ownerDashboardRepository = {
     billingPeriod: 'MONTHLY' | 'ANNUAL',
     ranchId: number,
   ) {
+    // Con cobros reales activos, el cambio de plan solo puede pasar por Stripe.
+    if (env.STRIPE_SECRET_KEY)
+      throw new OwnerDataError(
+        'Los cambios de plan se pagan con tarjeta. Hazlo desde la versión web de GanadoIA.',
+      );
     const connection = await databasePool.getConnection();
     try {
       await connection.beginTransaction();

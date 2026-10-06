@@ -3,6 +3,7 @@ import { env } from './config/env.js';
 import { authRepository } from './models/auth.model.js';
 import { notificationService } from './services/notification.service.js';
 import { feedingConsumptionService } from './services/feeding-consumption.service.js';
+import { subscriptionPurge } from './modules/subscriptions/subscription-purge.js';
 
 const app = createApp();
 
@@ -31,3 +32,11 @@ const processFeedingConsumption = () =>
     .catch((error) => console.error('No se pudo registrar el consumo de alimentación:', error));
 void processFeedingConsumption();
 setInterval(processFeedingConsumption, 60 * 60 * 1000).unref();
+
+// Organizaciones sin pago: inicia el plazo de 30 días y elimina los datos de las que lo superaron.
+const purgeUnpaidOrganizations = () =>
+  subscriptionPurge
+    .purgeExpired()
+    .catch((error) => console.error('No se pudo revisar las organizaciones sin pago:', error));
+void purgeUnpaidOrganizations();
+setInterval(purgeUnpaidOrganizations, 60 * 60 * 1000).unref();

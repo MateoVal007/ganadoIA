@@ -13,6 +13,8 @@ export interface AuthUser {
     | 'PLATFORM_ADMIN' | 'SUPPORT' | 'RANCH_OWNER' | 'CO_OWNER'
     | 'VETERINARIAN' | 'FIELD_COLLABORATOR' | 'PARTNER';
   status: 'ACTIVE' | 'INACTIVE' | 'SUSPENDED';
+  /** Propietario con la suscripción vencida: solo ve la pantalla de pago. */
+  subscriptionLocked?: boolean;
 }
 
 export interface RegisterUserInput {

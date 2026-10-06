@@ -80,23 +80,19 @@
   animation-delay: 175ms;
 }
 .zoneGrid > *,
-.reportGrid > *,
-.planGrid > * {
+.reportGrid > * {
   animation: riseIn 420ms var(--ease-out) backwards;
 }
 .zoneGrid > :nth-child(2),
-.reportGrid > :nth-child(2),
-.planGrid > :nth-child(2) {
+.reportGrid > :nth-child(2) {
   animation-delay: 50ms;
 }
 .zoneGrid > :nth-child(3),
-.reportGrid > :nth-child(3),
-.planGrid > :nth-child(3) {
+.reportGrid > :nth-child(3) {
   animation-delay: 100ms;
 }
 .zoneGrid > :nth-child(n + 4),
-.reportGrid > :nth-child(n + 4),
-.planGrid > :nth-child(n + 4) {
+.reportGrid > :nth-child(n + 4) {
   animation-delay: 150ms;
 }
 .notificationButton i,
@@ -475,8 +471,7 @@
 .reportButtons button,
 .reportHeader button,
 .notification button,
-.modal footer button,
-.planGrid button {
+.modal footer button {
   display: inline-flex;
   min-height: 42px;
   padding: 0 16px;
@@ -1905,246 +1900,36 @@ button.zone small {
 }
 
 /* ───────────── Suscripción ───────────── */
-.planGrid {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 16px;
-}
-.planGrid .card {
-  display: flex;
-  margin: 0;
-  flex-direction: column;
-}
-.planGrid button {
-  width: 100%;
-  margin-top: auto;
-}
-.planGrid .card > small {
-  margin-top: 10px;
-  font-size: 0.75rem;
-}
-.subscriptionPlan {
-  position: relative;
-  overflow: hidden;
-  border-width: 1px;
-  color: #fff;
-}
 
 /* ── Efecto metálico ──
  * ::before es el brillo especular que sigue al puntero (--shine-x/--shine-y desde JS).
  * ::after es el reflejo diagonal que cruza la tarjeta en ola, como luz sobre metal.
  */
-.subscriptionPlan {
-  --sheen: 0.4;
-  isolation: isolate;
-  transition:
-    transform 520ms var(--ease-out),
-    box-shadow 260ms var(--ease-out);
-}
-.subscriptionPlan[data-lit] {
-  transition:
-    transform 90ms linear,
-    box-shadow 260ms var(--ease-out);
-}
-.subscriptionPlan > * {
-  position: relative;
-  z-index: 2;
-}
-.subscriptionPlan::before {
-  position: absolute;
-  z-index: 1;
-  border-radius: inherit;
-  background: radial-gradient(
-    circle at var(--shine-x, 85%) var(--shine-y, 0%),
-    rgb(255 255 255 / 26%),
-    rgb(255 255 255 / 6%) 28%,
-    transparent 55%
-  );
-  content: '';
-  inset: 0;
-  opacity: 0.55;
-  pointer-events: none;
-  transition: opacity 320ms ease;
-}
-.subscriptionPlan[data-lit]::before {
-  opacity: 1;
-}
-.subscriptionPlan::after {
-  position: absolute;
-  z-index: 1;
-  background: linear-gradient(
-    105deg,
-    transparent 34%,
-    rgb(255 255 255 / calc(var(--sheen) * 0.35)) 44%,
-    rgb(255 255 255 / var(--sheen)) 50%,
-    rgb(255 255 255 / calc(var(--sheen) * 0.35)) 56%,
-    transparent 66%
-  );
-  content: '';
-  inset: 0 -60%;
-  mix-blend-mode: var(--sheen-blend, overlay);
-  pointer-events: none;
-  transform: translateX(-75%);
-  animation: metalSheen 7s var(--ease-in-out) infinite;
-}
-.subscriptionPlan:nth-child(2)::after {
-  animation-delay: 450ms;
-}
-.subscriptionPlan:nth-child(3)::after {
-  animation-delay: 900ms;
-}
-.subscriptionPlan:nth-child(4)::after {
-  animation-delay: 1350ms;
-}
-@keyframes metalSheen {
-  0% {
-    transform: translateX(-75%);
-  }
-  32%,
-  100% {
-    transform: translateX(75%);
-  }
-}
-.planPREMIUM,
-.planPLATINUM {
-  --sheen: 0.42;
-  --sheen-blend: normal;
-  box-shadow:
-    inset 0 1px 0 rgb(255 255 255 / 45%),
-    inset 0 -1px 0 rgb(0 0 0 / 18%),
-    var(--shadow-sm);
-}
-@media (hover: hover) and (pointer: fine) {
-  .subscriptionPlan:hover {
-    box-shadow: 0 30px 60px -20px rgb(8 42 29 / 45%);
-  }
-  .subscriptionPlan:not([data-lit]):hover {
-    transform: translateY(-4px);
-  }
-}
-.subscriptionPlan > svg {
-  width: 36px;
-  height: 36px;
-  margin-bottom: 12px;
-  padding: 8px;
-  border-radius: 10px;
-  background: rgb(255 255 255 / 16%);
-}
-.subscriptionPlan h2 {
-  margin-bottom: 4px;
-}
-.subscriptionPlan :is(h2, p, small, .metricValue, .planFeatures) {
-  position: relative;
-  color: inherit !important;
-}
-.subscriptionPlan .metricValue {
-  margin-top: 0;
-  padding-top: 0;
-}
-.subscriptionPlan p {
-  min-height: 3em;
-  opacity: 0.86;
-}
-.planFeatures {
-  display: grid;
-  margin: 4px 0 20px;
-  padding: 14px 0 0;
-  gap: 8px;
-  border-top: 1px solid color-mix(in srgb, currentColor 20%, transparent);
-  list-style: none;
-  font-size: 0.9rem;
-  line-height: 1.4;
-}
-.planFeatures li {
-  display: flex;
-  gap: 8px;
-}
-.planFeatures li::before {
-  width: 5px;
-  height: 5px;
-  margin-top: 0.5em;
-  flex: 0 0 auto;
-  border-radius: 50%;
-  background: currentColor;
-  content: '';
-  opacity: 0.7;
-}
-.planBASIC {
-  border-color: #285743;
-  background: linear-gradient(150deg, #194b37 0%, #102d23 58%, #0b2119 100%);
-}
-.planSTANDARD {
-  border-color: #59d193;
-  background: linear-gradient(150deg, #1f9d62 0%, #117649 52%, #0b4f34 100%);
-}
-.planPREMIUM {
-  border-color: #efd778;
-  background: linear-gradient(135deg, #76550f 0%, #b7831d 30%, #d2ac45 55%, #9a6c13 100%);
-}
-.planPLATINUM {
-  border-color: #dfe6ea;
-  background: linear-gradient(135deg, #45515a 0%, #74818b 30%, #9ba6ad 55%, #626f79 100%);
-}
-.planPREMIUM,
-.planPLATINUM {
-  background-size: 220% 220%;
-  animation: planMetalShift 10s ease-in-out infinite;
-}
-.planPREMIUM :is(h2, p, small, strong, li),
-.planPLATINUM :is(h2, p, small, strong, li) {
-  text-shadow: 0 1px 1px rgb(0 0 0 / 22%);
-}
-@keyframes planMetalShift {
-  0%,
-  100% {
-    background-position: 0% 50%;
-  }
-  50% {
-    background-position: 100% 50%;
-  }
-}
-.subscriptionPlan .primary {
-  border-color: transparent !important;
-  background: #fff !important;
-  box-shadow: 0 6px 16px -6px rgb(0 0 0 / 40%);
-  color: var(--green-900) !important;
-}
-.subscriptionPlan .primary:not(:disabled):hover {
-  background: var(--green-50) !important;
-}
-.currentPlan {
-  border-color: rgb(255 255 255 / 45%) !important;
-  background: rgb(17 27 32 / 38%) !important;
-  backdrop-filter: blur(6px);
-  box-shadow: none !important;
-  color: #fff !important;
-  cursor: default !important;
-  opacity: 1 !important;
-}
+
 .subscriptionUsage {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 0 32px;
 }
+.planCards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 250px), 1fr));
+  gap: 16px;
+}
 .currentPlanSummary .metricIcon {
   background: var(--green-50);
 }
-.currentPlanSummary[data-plan='premium'] .card,
-.currentPlanSummary[data-plan='platinum'] .card {
-  border-color: transparent;
-  color: #fff;
+/* Planes con tarjeta metálica: el resumen toma el color del plan elegido por el administrador. */
+.currentPlanSummary[data-themed] .card {
+  border-color: var(--plan-border);
+  background: var(--plan-solid) !important;
+  color: var(--plan-fg);
 }
-.currentPlanSummary[data-plan='premium'] .card {
-  background: linear-gradient(135deg, #76550f 0%, #b7831d 100%) !important;
+.currentPlanSummary[data-themed] .card * {
+  color: var(--plan-fg) !important;
 }
-.currentPlanSummary[data-plan='platinum'] .card {
-  background: linear-gradient(135deg, #4a5660 0%, #7f8d97 100%) !important;
-}
-.currentPlanSummary:is([data-plan='premium'], [data-plan='platinum']) .card * {
-  color: #fff !important;
-}
-.currentPlanSummary:is([data-plan='premium'], [data-plan='platinum']) .metricIcon {
-  background: rgb(255 255 255 / 18%);
+.currentPlanSummary[data-themed] .metricIcon {
+  background: color-mix(in srgb, var(--plan-fg) 16%, transparent);
   box-shadow: none;
 }
 
@@ -2345,21 +2130,7 @@ button.zone small {
 :global(:root[data-theme='dark']) .notificationButton i {
   border-color: #141619;
 }
-:global(:root[data-theme='dark'])
-  :is(
-    .actions,
-    .reportActions,
-    .reportButtons,
-    .reportHeader,
-    .notification,
-    .modal footer,
-    .planGrid
-  )
-  button:not(.primary, .dangerButton, .saleButton, .currentPlan) {
-  border-color: var(--border);
-  background: #1f2226;
-  color: #edf7f1;
-}
+
 :global(:root[data-theme='dark'])
   :is(.actions, .reportActions, .reportButtons, .reportHeader, .notification, .modal footer)
   button:not(.primary, .dangerButton, .saleButton):not(:disabled):hover {
@@ -2527,53 +2298,9 @@ button.zone small {
 }
 
 /* Las tarjetas de planes conservan su material en modo oscuro. */
-:global(:root[data-theme='dark']) .subscriptionPlan.planBASIC {
-  border-color: #285743 !important;
-  background: linear-gradient(150deg, #194b37 0%, #102d23 58%, #0b2119 100%) !important;
-}
-:global(:root[data-theme='dark']) .subscriptionPlan.planSTANDARD {
-  border-color: #59d193 !important;
-  background: linear-gradient(150deg, #1f9d62 0%, #117649 52%, #0b4f34 100%) !important;
-}
-:global(:root[data-theme='dark']) .subscriptionPlan.planPREMIUM {
-  border-color: #efd778 !important;
-  background: linear-gradient(
-    135deg,
-    #76550f 0%,
-    #b7831d 30%,
-    #d2ac45 55%,
-    #9a6c13 100%
-  ) !important;
-  background-size: 220% 220% !important;
-}
-:global(:root[data-theme='dark']) .subscriptionPlan.planPLATINUM {
-  border-color: #dfe6ea !important;
-  background: linear-gradient(
-    135deg,
-    #45515a 0%,
-    #74818b 30%,
-    #9ba6ad 55%,
-    #626f79 100%
-  ) !important;
-  background-size: 220% 220% !important;
-}
-:global(:root[data-theme='dark']) .subscriptionPlan :is(h2, p, small, strong, li, span),
-:global(:root[data-theme='dark']) .subscriptionPlan .metricValue {
-  color: #fff !important;
-}
-:global(:root[data-theme='dark']) .subscriptionPlan > svg {
-  color: #fff;
-}
-:global(:root[data-theme='dark']) .subscriptionPlan .primary {
-  background: #fff !important;
-  color: var(--green-900) !important;
-}
 
 /* ───────────── Responsive ───────────── */
 @media (max-width: 1180px) {
-  .planGrid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
   .cattleFilters {
     grid-template-columns: 1fr 1fr;
   }
@@ -2679,7 +2406,6 @@ button.zone small {
   .filters,
   .zoneGrid,
   .reportGrid,
-  .planGrid,
   .subscriptionUsage {
     grid-template-columns: 1fr;
   }

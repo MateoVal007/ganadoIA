@@ -18,11 +18,14 @@ export interface AuthUser {
     | 'FIELD_COLLABORATOR'
     | 'PARTNER';
   status: 'ACTIVE' | 'INACTIVE' | 'SUSPENDED';
+  /** Propietario con la suscripción vencida: solo puede usar la pantalla de pago. */
+  subscriptionLocked?: boolean;
 }
 
 export function homeForRole(user: AuthUser) {
   if (user.role === 'PLATFORM_ADMIN') return '/admin/dashboard';
   if (user.role === 'SUPPORT') return '/soporte/casos';
+  if (user.subscriptionLocked) return '/suscripcion-vencida';
   if (user.role !== 'RANCH_OWNER') return '/propietario/dashboard';
   return '/propietario/dashboard';
 }

@@ -15,6 +15,7 @@ import { text, num } from '../../utils/format';
 import { colors, spacing, radius } from '../../theme/tokens';
 import { ui } from '../../theme/ui';
 import { typography } from '../../theme/typography';
+import { accountCountry } from '../../utils/account';
 
 const locations = ranchLocations as unknown as Record<string, Record<string, string[]>>;
 const productionTypes = ['Cría', 'Leche', 'Engorde', 'Doble propósito', 'Mixto', 'Otro'];
@@ -43,11 +44,11 @@ export function RanchesScreen() {
   const [editingId, setEditingId] = useState<number | null>(null);
   const [form, setForm] = useState<FormState>(emptyForm);
   const [saving, setSaving] = useState(false);
-  const [notice, setNotice] = useState<{ kind: 'success' | 'error'; message: string } | null>(
-    null,
-  );
+  const [notice, setNotice] = useState<{ kind: 'success' | 'error'; message: string } | null>(null);
 
   const canManage = user?.role === 'RANCH_OWNER';
+  // Los ranchos solo se registran en el país de la cuenta.
+  const country = accountCountry(data?.context, user);
   const limits = useMemo(() => {
     const raw = data?.subscription?.limits;
     return (typeof raw === 'string' ? JSON.parse(raw) : (raw ?? {})) as Record<string, number>;
@@ -60,7 +61,7 @@ export function RanchesScreen() {
 
   const openCreate = () => {
     setEditingId(null);
-    setForm(emptyForm);
+    setForm({ ...emptyForm, country });
     setNotice(null);
     setModalOpen(true);
   };
@@ -69,7 +70,7 @@ export function RanchesScreen() {
     setEditingId(num(ranch.ranchId));
     setForm({
       name: text(ranch.ranchName, ''),
-      country: text(ranch.country, 'Bolivia'),
+      country,
       department: text(ranch.department, ''),
       city: text(ranch.city, ''),
       surface: text(ranch.surface, ''),
@@ -177,19 +178,23 @@ export function RanchesScreen() {
             maxLength={150}
           />
           <View style={{ gap: spacing.s1 }}>
-            <Text style={styles.label}>País</Text>
+            <Text style={styles.label}>País de la cuenta</Text>
             <View style={styles.chipRow}>
-              {Object.keys(locations).map((country) => (
-                <Pressable
-                  key={country}
-                  onPress={() => setForm((f) => ({ ...f, country, department: '', city: '' }))}
-                  style={[styles.chip, form.country === country && styles.chipActive]}
-                >
-                  <Text style={form.country === country ? styles.chipTextActive : styles.chipText}>
-                    {country}
-                  </Text>
-                </Pressable>
-              ))}
+              {Object.keys(locations)
+                .filter((item) => item === country)
+                .map((country) => (
+                  <Pressable
+                    key={country}
+                    onPress={() => setForm((f) => ({ ...f, country, department: '', city: '' }))}
+                    style={[styles.chip, form.country === country && styles.chipActive]}
+                  >
+                    <Text
+                      style={form.country === country ? styles.chipTextActive : styles.chipText}
+                    >
+                      {country}
+                    </Text>
+                  </Pressable>
+                ))}
             </View>
           </View>
           {departments.length > 0 && (
@@ -278,7 +283,12 @@ const styles = StyleSheet.create({
   fabWrap: { position: 'absolute', bottom: spacing.s4, left: spacing.s4, right: spacing.s4 },
   modalPage: ui.modalPage,
   modalContent: ui.modalContent,
-  modalHeader: { ...ui.modalHeader, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+  modalHeader: {
+    ...ui.modalHeader,
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+  },
   label: { fontSize: 14, fontWeight: '600', color: colors.text },
   chipRow: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.s2 },
   chip: {

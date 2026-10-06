@@ -85,7 +85,7 @@ export function SecurityScreen() {
       <TextField label="Código" value={code} onChangeText={setCode} keyboardType="number-pad" maxLength={6} />
       <Button label="Verificar identidad" onPress={verifyIdentity} />
 
-      <Button label="Cerrar sesión" variant="secondary" onPress={logout} />
+      <Button label="Cerrar sesión" variant="secondary" onPress={() => logout()} />
     </ScrollView>
   );
 }

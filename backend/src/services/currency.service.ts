@@ -53,7 +53,18 @@ async function rates() {
   }
 }
 
+/** Moneda local en la que cada cuenta registra sus finanzas, según el país de la cuenta. */
+export function currencyForCountry(value?: string): SupportedCurrency {
+  return currencies[normalizeCountry(value)];
+}
+
 export const currencyService = {
+  /** Convierte montos locales a USD (referencial, con el tipo de cambio vigente). */
+  async toUsd(amount: number, currency: string) {
+    if (currency === 'USD') return amount;
+    const rate = (await rates())[currency as SupportedCurrency];
+    return rate ? amount / rate : 0;
+  },
   async quote(countryValue?: string) {
     const country = normalizeCountry(countryValue);
     const currency = currencies[country];

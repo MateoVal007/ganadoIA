@@ -2,9 +2,12 @@ import { Router } from 'express';
 import { ownerDashboardController } from '../controllers/owner-dashboard.controller.js';
 import { asyncHandler } from '../middleware/async-handler.js';
 import { authenticate } from '../middleware/authenticate.js';
+import { requireActiveSubscription } from '../modules/subscriptions/subscription-access.js';
 
 export const ownerDashboardRouter = Router();
 ownerDashboardRouter.get('/plans', asyncHandler(ownerDashboardController.plans));
+// Todo lo que sigue opera sobre el rancho: requiere una suscripción vigente.
+ownerDashboardRouter.use(authenticate, requireActiveSubscription);
 ownerDashboardRouter.get('/data', authenticate, asyncHandler(ownerDashboardController.data));
 ownerDashboardRouter.put(
   '/profile',

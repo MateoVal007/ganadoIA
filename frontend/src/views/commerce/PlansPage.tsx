@@ -1,53 +1,50 @@
 import { useEffect, useState } from 'react';
-import { Check } from 'lucide-react';
 import { Link, useNavigate } from 'react-router-dom';
+import { PlanCard } from '../../components/PlanCard';
+import { describeLimits, usdPrice } from '../../utils/plan-format';
 import { ownerDashboardApi } from '../../controllers/owner-dashboard.controller';
-import type { Plan } from '../../models/commerce.model';
-import { metalCardHandlers } from '../../utils/metal-card';
+import { persistentSession } from '../../models/session.model';
 import styles from './Commerce.module.css';
 
-const limitLabels: Record<string, [string, string, string]> = {
-  ANIMALS: ['animal', 'animales', 'Animales sin límite'],
-  MEMBERS: ['colaborador', 'colaboradores', 'Colaboradores sin límite'],
-  RANCHES: ['rancho', 'ranchos', 'Ranchos sin límite'],
-  AI_QUERIES: ['consulta IA al mes', 'consultas IA al mes', 'Chat IA sin límite'],
-};
-const describeLimit = (key: string, value: number) => {
-  const label = limitLabels[key];
-  if (!label) return `${key}: ${value < 0 ? 'Sin límite' : value}`;
-  if (value < 0) return label[2];
-  return `${value.toLocaleString('es')} ${value === 1 ? label[0] : label[1]}`;
-};
+type PlanRow = Record<string, unknown>;
+
+// El cobro es siempre en USD; el monto en moneda local es solo una referencia aproximada.
+const localPrice = (plan: PlanRow) =>
+  new Intl.NumberFormat('es', {
+    style: 'currency',
+    currency: String(plan.currency ?? 'BOB'),
+    maximumFractionDigits: 0,
+  }).format(Number(plan.price) || 0);
 
 export function PlansPage() {
   const navigate = useNavigate();
-  const [plans, setPlans] = useState<Plan[]>([]);
+  const [plans, setPlans] = useState<PlanRow[]>([]);
   const [country, setCountry] = useState('Bolivia');
   const [error, setError] = useState('');
   useEffect(() => {
     ownerDashboardApi
       .plans(country)
-      .then((rows) =>
-        setPlans(
-          rows.map((row) => ({
-            id: String(row.code) as Plan['id'],
-            name: String(row.name),
-            price: Number(row.price),
-            description: String(row.description ?? ''),
-            popular: Boolean(row.popular),
-            currency: String(row.currency) as Plan['currency'],
-            features: Object.entries((row.limits ?? {}) as Record<string, number>).map(
-              ([key, value]) => describeLimit(key, Number(value)),
-            ),
-          })),
-        ),
-      )
+      .then(setPlans)
       .catch(() => setError('No se pudieron cargar los planes. Intenta nuevamente.'));
   }, [country]);
-  const choose = (planId: string) => {
-    sessionStorage.setItem('selectedPlan', planId);
-    navigate('/registro');
+
+  const user = persistentSession.user();
+  const subscribed = Boolean(
+    persistentSession.token() && user?.role === 'RANCH_OWNER' && user.onboardingCompleted,
+  );
+  const choose = (plan: PlanRow) => {
+    const code = String(plan.code);
+    // Un propietario ya registrado paga el plan directamente; uno nuevo empieza la prueba.
+    if (subscribed) {
+      sessionStorage.setItem('changePlan', JSON.stringify(plan));
+      navigate('/cambiar-plan');
+      return;
+    }
+    sessionStorage.setItem('selectedPlan', code);
+    sessionStorage.setItem('selectedPlanName', String(plan.name));
+    navigate(user ? '/configuracion-inicial' : '/registro');
   };
+
   return (
     <main className={styles.page}>
       <header className={styles.header}>
@@ -56,7 +53,8 @@ export function PlansPage() {
         </Link>
         <h1>Elige el plan para tu rancho</h1>
         <p className={styles.subtitle}>
-          Comienza con 10 días gratis. El pago mostrado durante esta etapa es una simulación.
+          Prueba cualquier plan gratis durante 20 días, sin tarjeta. Los precios y cobros son en
+          dólares (USD); el monto en tu moneda es solo referencial.
         </p>
         <div className={styles.toolbar}>
           <label className={`${styles.field} ${styles.countryField}`}>
@@ -74,36 +72,33 @@ export function PlansPage() {
       </header>
       {error && <div className={styles.error}>{error}</div>}
       <section className={styles.plans}>
-        {plans.map((plan) => (
-          <article
-            key={plan.id}
-            data-plan={plan.id}
-            className={`${styles.plan} ${plan.popular ? styles.popular : ''}`}
-            {...metalCardHandlers}
-          >
-            {plan.popular && <span className={styles.badge}>Más popular</span>}
-            <h2>{plan.name}</h2>
-            <p>{plan.description}</p>
-            <div className={styles.price}>
-              {new Intl.NumberFormat('es', {
-                style: 'currency',
-                currency: plan.currency ?? 'BOB',
-              }).format(plan.price)}
-              <small>por mes</small>
-            </div>
-            <ul className={styles.features}>
-              {plan.features.map((feature) => (
-                <li key={feature}>
-                  <Check aria-hidden="true" />
-                  {feature}
-                </li>
-              ))}
-            </ul>
-            <button className={styles.button} onClick={() => choose(plan.id)}>
-              Iniciar prueba gratuita
-            </button>
-          </article>
-        ))}
+        {plans.map((plan, index) => {
+          const trialDays = Number(plan.trialDays ?? 20);
+          return (
+            <PlanCard
+              key={String(plan.code)}
+              index={index}
+              code={String(plan.code)}
+              name={String(plan.name)}
+              description={String(plan.description ?? '')}
+              color={plan.cardColor as string | null}
+              metallic={plan.cardMetallic == null ? null : Boolean(plan.cardMetallic)}
+              badge={plan.popular ? 'Más popular' : undefined}
+              highlighted={Boolean(plan.popular)}
+              price={usdPrice(plan.priceUsd)}
+              priceNote={`USD por mes · ≈ ${localPrice(plan)} referencial${
+                trialDays > 0 && !subscribed ? ` · ${trialDays} días de prueba gratis` : ''
+              }`}
+              features={describeLimits(plan.limits)}
+            >
+              <button type="button" onClick={() => choose(plan)}>
+                {subscribed || trialDays === 0
+                  ? `Adquirir ${String(plan.name)}`
+                  : `Probar ${trialDays} días gratis`}
+              </button>
+            </PlanCard>
+          );
+        })}
       </section>
     </main>
   );

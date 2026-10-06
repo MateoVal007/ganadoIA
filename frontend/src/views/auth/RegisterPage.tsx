@@ -32,7 +32,8 @@ export function RegisterPage() {
     <AuthShell>
       <h1>Crear cuenta</h1>
       <p className={styles.subtitle}>
-        Plan {selectedPlan}. Serás el propietario administrador de tu primer rancho.
+        Plan {sessionStorage.getItem('selectedPlanName') ?? selectedPlan} · 20 días de prueba
+        gratis. Serás el propietario administrador de tu primer rancho.
       </p>
       <form className={styles.form} onSubmit={continueToPayment}>
         <div className={styles.row}>
@@ -101,7 +102,7 @@ export function RegisterPage() {
             />
           </div>
         </label>
-        <button className={styles.button}>Continuar al pago</button>
+        <button className={styles.button}>Continuar</button>
       </form>
       <p>
         <Link className={styles.link} to="/planes">

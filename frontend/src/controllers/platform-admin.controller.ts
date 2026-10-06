@@ -18,12 +18,17 @@ export type PlanInput = {
   currency: 'USD';
   trialDays: number;
   recommended: boolean;
+  /** Color base de la tarjeta (#rrggbb) y si es metálica animada o normal. */
+  cardColor: string;
+  cardMetallic: boolean;
   limits: { MEMBERS: number; RANCHES: number; ANIMALS: number; AI_QUERIES: number };
 };
 const auth = () => ({ headers: { Authorization: `Bearer ${persistentSession.token() ?? ''}` } });
 export const platformAdminApi = {
   async data() {
-    return (await apiClient.get<PlatformAdminData>('/admin/data', auth())).data;
+    // El panel reúne toda la plataforma en una consulta pesada: se le da más margen.
+    return (await apiClient.get<PlatformAdminData>('/admin/data', { ...auth(), timeout: 30_000 }))
+      .data;
   },
   async savePlan(input: PlanInput, id?: number) {
     return (
@@ -34,6 +39,10 @@ export const platformAdminApi = {
         ...auth(),
       })
     ).data;
+  },
+  async restorePlan(id: number) {
+    return (await apiClient.post<{ message: string }>(`/admin/plans/${id}/restore`, {}, auth()))
+      .data;
   },
   async archivePlan(id: number) {
     return (await apiClient.delete<{ message: string }>(`/admin/plans/${id}`, auth())).data;

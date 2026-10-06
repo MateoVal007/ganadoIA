@@ -173,13 +173,16 @@ export function OnboardingPage() {
     setSaving(true);
     setError('');
     try {
+      // El plan elegido empieza como prueba gratuita; el cobro llega al terminar la prueba.
       await authApi.completeOnboarding({
         ...draft,
-        planCode: sessionStorage.getItem('selectedPlan') ?? 'standard',
+        planCode: (sessionStorage.getItem('selectedPlan') ?? 'basic').toUpperCase(),
       });
       persistentSession.saveUser({ ...user, onboardingCompleted: true });
       persistentSession.saveRanch(draft);
       sessionStorage.removeItem('onboardingDraft');
+      sessionStorage.removeItem('selectedPlan');
+      sessionStorage.removeItem('selectedPlanName');
       window.location.replace('/propietario/dashboard');
     } catch (caught) {
       setError(getFormError(caught));
@@ -231,7 +234,7 @@ export function OnboardingPage() {
               </label>
               <div className={styles.row}>
                 <label className={styles.field}>
-                  País
+                  País de tu cuenta
                   <select
                     name="country"
                     value={draft.country}
@@ -244,9 +247,12 @@ export function OnboardingPage() {
                       })
                     }
                   >
-                    {countries.map((item) => (
-                      <option key={item}>{item}</option>
-                    ))}
+                    {/* El rancho queda en el país con el que se registró la cuenta. */}
+                    {countries
+                      .filter((item) => !user?.country || item === user.country)
+                      .map((item) => (
+                        <option key={item}>{item}</option>
+                      ))}
                   </select>
                 </label>
                 <label className={styles.field}>

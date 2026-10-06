@@ -80,228 +80,21 @@
   text-decoration: underline;
 }
 
-/* Tarjetas de planes: cada nivel conserva su material (verde, esmeralda, oro, platino). */
+/* Grilla de planes: el administrador puede crear tantos como quiera; se reacomodan solos. */
 .plans {
   display: grid;
   max-width: 1320px;
   margin: auto;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr));
   align-items: stretch;
   gap: clamp(14px, 1.6vw, 22px);
-}
-.plan {
-  position: relative;
-  display: flex;
-  min-width: 0;
-  padding: clamp(24px, 2.2vw, 32px);
-  overflow: hidden;
-  flex-direction: column;
-  border: 1px solid var(--border);
-  border-radius: 22px;
-  background: var(--surface);
-  box-shadow:
-    0 1px 2px rgb(10 55 37 / 6%),
-    0 14px 34px -14px rgb(10 55 37 / 22%);
 }
 
 /* ── Efecto metálico ──
  * ::before es el brillo especular que sigue al puntero (--shine-x/--shine-y desde JS).
  * ::after es el reflejo diagonal que cruza la tarjeta en ola, como luz sobre metal.
  */
-.plan {
-  --sheen: 0.4;
-  isolation: isolate;
-  transition:
-    transform 520ms var(--ease-out),
-    box-shadow 260ms var(--ease-out);
-}
-.plan[data-lit] {
-  transition:
-    transform 90ms linear,
-    box-shadow 260ms var(--ease-out);
-}
-.plan > :not(.badge) {
-  position: relative;
-  z-index: 2;
-}
-.plan::before {
-  position: absolute;
-  z-index: 1;
-  border-radius: inherit;
-  background: radial-gradient(
-    circle at var(--shine-x, 85%) var(--shine-y, 0%),
-    rgb(255 255 255 / 26%),
-    rgb(255 255 255 / 6%) 28%,
-    transparent 55%
-  );
-  content: '';
-  inset: 0;
-  opacity: 0.55;
-  pointer-events: none;
-  transition: opacity 320ms ease;
-}
-.plan[data-lit]::before {
-  opacity: 1;
-}
-.plan::after {
-  position: absolute;
-  z-index: 1;
-  background: linear-gradient(
-    105deg,
-    transparent 34%,
-    rgb(255 255 255 / calc(var(--sheen) * 0.35)) 44%,
-    rgb(255 255 255 / var(--sheen)) 50%,
-    rgb(255 255 255 / calc(var(--sheen) * 0.35)) 56%,
-    transparent 66%
-  );
-  content: '';
-  inset: 0 -60%;
-  mix-blend-mode: var(--sheen-blend, overlay);
-  pointer-events: none;
-  transform: translateX(-75%);
-  animation: metalSheen 7s var(--ease-in-out) infinite;
-}
-.plan:nth-child(2)::after {
-  animation-delay: 450ms;
-}
-.plan:nth-child(3)::after {
-  animation-delay: 900ms;
-}
-.plan:nth-child(4)::after {
-  animation-delay: 1350ms;
-}
-@keyframes metalSheen {
-  0% {
-    transform: translateX(-75%);
-  }
-  32%,
-  100% {
-    transform: translateX(75%);
-  }
-}
-.plan:is([data-plan='premium'], [data-plan='platinum']) {
-  --sheen: 0.42;
-  --sheen-blend: normal;
-  box-shadow:
-    inset 0 1px 0 rgb(255 255 255 / 45%),
-    inset 0 -1px 0 rgb(0 0 0 / 18%),
-    0 1px 2px rgb(10 55 37 / 6%),
-    0 14px 34px -14px rgb(10 55 37 / 30%);
-}
-@media (hover: hover) and (pointer: fine) {
-  .plan:hover {
-    box-shadow:
-      0 2px 4px rgb(10 55 37 / 8%),
-      0 30px 60px -20px rgb(10 55 37 / 45%);
-  }
-  .plan:not([data-lit]):hover {
-    transform: translateY(-4px);
-  }
-}
-.plan[data-plan='basic'] {
-  border-color: #285743;
-  background: linear-gradient(150deg, #194b37 0%, #102d23 58%, #0b2119 100%);
-  color: #f3fbf6;
-}
-.plan[data-plan='standard'] {
-  border-color: #59d193;
-  background: linear-gradient(150deg, #1f9d62 0%, #117649 52%, #0b4f34 100%);
-  color: #fff;
-}
-.plan[data-plan='premium'] {
-  border-color: #efd778;
-  background: linear-gradient(
-    135deg,
-    #5b410d 0%,
-    #a87918 18%,
-    #efd778 42%,
-    #b98520 62%,
-    #6b4b0e 100%
-  );
-  color: #211805;
-}
-.plan[data-plan='platinum'] {
-  border-color: #dfe6ea;
-  background: linear-gradient(
-    135deg,
-    #303a42 0%,
-    #7f8c96 20%,
-    #e3e8eb 44%,
-    #a9b3ba 63%,
-    #525e67 100%
-  );
-  color: #111b20;
-}
-.plan[data-plan='premium'],
-.plan[data-plan='platinum'] {
-  background-size: 220% 220%;
-  animation: metalShift 10s ease-in-out infinite;
-}
-@keyframes metalShift {
-  0%,
-  100% {
-    background-position: 0% 50%;
-  }
-  50% {
-    background-position: 100% 50%;
-  }
-}
-:global(:root) .plan[data-plan] :is(h2, p, small, li, .price) {
-  color: inherit !important;
-}
-:global(:root)
-  .plan:is([data-plan='premium'], [data-plan='platinum'])
-  :is(h2, p, small, li, .price) {
-  text-shadow: 0 1px 0 rgb(255 255 255 / 30%);
-}
-.popular {
-  outline: 2px solid color-mix(in srgb, #59d193 70%, transparent);
-  outline-offset: 3px;
-}
-.badge {
-  position: absolute;
-  z-index: 3;
-  top: 18px;
-  right: 18px;
-  padding: 5px 10px;
-  border-radius: 8px;
-  background: rgb(255 255 255 / 92%);
-  color: var(--green-900);
-  font-size: 0.75rem;
-  font-weight: 700;
-}
-.plan h2 {
-  margin: 0;
-  font-size: clamp(1.35rem, 1.6vw, 1.6rem);
-  line-height: 1.15;
-  letter-spacing: -0.02em;
-}
-.plan > p {
-  min-height: 3.2em;
-  margin: 10px 0 0;
-  font-size: 0.95rem;
-  line-height: 1.55;
-  opacity: 0.86;
-}
-.price {
-  display: grid;
-  margin: 28px 0 0;
-  padding-bottom: 22px;
-  border-bottom: 1px solid color-mix(in srgb, currentColor 18%, transparent);
-  font-size: clamp(1.75rem, 2.2vw, 2.25rem);
-  font-weight: 700;
-  line-height: 1.05;
-  letter-spacing: -0.03em;
-  font-variant-numeric: tabular-nums;
-  overflow-wrap: anywhere;
-}
-.price small {
-  margin-top: 6px;
-  font-size: 0.85rem;
-  font-weight: 500;
-  letter-spacing: 0;
-  opacity: 0.8;
-}
+
 .features {
   display: grid;
   margin: 22px 0 28px;
@@ -324,23 +117,7 @@
 }
 
 /* Entrada escalonada de las tarjetas de planes. */
-.plans > .plan {
-  animation:
-    planIn 520ms var(--ease-out) backwards,
-    metalShift 10s ease-in-out infinite;
-}
-.plans > .plan:not([data-plan='premium'], [data-plan='platinum']) {
-  animation: planIn 520ms var(--ease-out) backwards;
-}
-.plans > .plan:nth-child(2) {
-  animation-delay: 70ms, 0ms;
-}
-.plans > .plan:nth-child(3) {
-  animation-delay: 140ms, 0ms;
-}
-.plans > .plan:nth-child(4) {
-  animation-delay: 210ms, 0ms;
-}
+
 .header > *,
 .card {
   animation: planIn 480ms var(--ease-out) backwards;
@@ -353,11 +130,6 @@
 }
 .features li svg {
   transition: transform 240ms var(--ease-out);
-}
-@media (hover: hover) and (pointer: fine) {
-  .plan:hover .features li svg {
-    transform: scale(1.15);
-  }
 }
 
 /* Botones */
@@ -380,8 +152,7 @@
   border-color: color-mix(in srgb, var(--green-600) 45%, var(--border));
   background: var(--green-50);
 }
-.primary,
-.popular .button {
+.primary {
   border-color: transparent;
   background: var(--green-700);
   box-shadow:
@@ -394,37 +165,7 @@
   border-color: transparent;
   background: var(--green-800);
 }
-.plan[data-plan='basic'] .button,
-.plan[data-plan='standard'] .button {
-  border-color: rgb(255 255 255 / 38%);
-  background: rgb(255 255 255 / 12%);
-  box-shadow: none;
-  color: #fff;
-}
-.plan[data-plan='standard'] .button {
-  border-color: transparent;
-  background: #fff;
-  color: var(--green-900);
-}
-.plan[data-plan='premium'] .button,
-.plan[data-plan='platinum'] .button {
-  border-color: rgb(17 27 32 / 28%);
-  background: rgb(255 255 255 / 55%);
-  box-shadow: none;
-  color: #162018;
-}
-.plan[data-plan] .button:not(:disabled):hover {
-  background: rgb(255 255 255 / 78%);
-  color: #162018;
-}
-.plan[data-plan='basic'] .button:not(:disabled):hover {
-  background: rgb(255 255 255 / 20%);
-  color: #fff;
-}
-.plan[data-plan='standard'] .button:not(:disabled):hover {
-  background: #eaf7f0;
-  color: var(--green-900);
-}
+
 .button:disabled {
   cursor: progress;
   opacity: 0.7;
@@ -538,6 +279,57 @@
   background: #fff4f3;
   color: #a2271f;
 }
+/* Suscripción vencida */
+.danger {
+  display: flex;
+  margin-bottom: 20px;
+  padding: 12px 14px;
+  gap: 10px;
+  align-items: flex-start;
+  border: 1px solid #f2c4c1;
+  border-radius: 12px;
+  background: #fff4f3;
+  color: #a2271f;
+  line-height: 1.5;
+  animation: commerceNotice 240ms var(--ease-out);
+}
+.danger svg {
+  margin-top: 2px;
+  flex: 0 0 auto;
+}
+.planPreview {
+  margin: 4px 0 24px;
+}
+.warning {
+  display: flex;
+  margin-bottom: 20px;
+  padding: 12px 14px;
+  gap: 10px;
+  align-items: flex-start;
+  border: 1px solid #f3d9a4;
+  border-radius: 12px;
+  background: #fdf6e7;
+  color: #7a4f00;
+  line-height: 1.5;
+  animation: commerceNotice 240ms var(--ease-out);
+}
+.warning svg {
+  margin-top: 2px;
+  flex: 0 0 auto;
+}
+.logoutButton {
+  display: flex;
+  margin-top: 12px;
+  gap: 8px;
+  align-items: center;
+  justify-content: center;
+  color: var(--muted);
+}
+.logoutButton:not(:disabled):hover {
+  border-color: #f2c4c1;
+  background: #fff4f3;
+  color: #a2271f;
+}
 @keyframes commerceNotice {
   from {
     opacity: 0;
@@ -622,40 +414,18 @@
 :global(:root[data-theme='dark']) .subtitle {
   color: #afc2b9 !important;
 }
-:global(:root[data-theme='dark']) .plan {
-  box-shadow: 0 16px 40px -12px rgb(0 0 0 / 50%);
-}
-:global(:root[data-theme='dark']) .plan[data-plan='basic'] {
-  background: linear-gradient(150deg, #194b37, #0c261c 70%, #081b14);
-}
-:global(:root[data-theme='dark']) .plan[data-plan='standard'] {
-  background: linear-gradient(150deg, #1d945d, #0e6841 58%, #073f2a);
-}
+
 :global(:root[data-theme='dark']) .button {
   border-color: #3b4148;
   background: #1f2226;
   color: #edf7f1;
 }
-:global(:root[data-theme='dark']) .primary,
-:global(:root[data-theme='dark']) .popular .button {
+:global(:root[data-theme='dark']) .primary {
   border-color: transparent;
   background: var(--green-600);
   color: #fff !important;
 }
-:global(:root[data-theme='dark']) .plan[data-plan='basic'] .button {
-  border-color: rgb(255 255 255 / 40%);
-  background: rgb(255 255 255 / 12%);
-  color: #fff;
-}
-:global(:root[data-theme='dark']) .plan[data-plan='standard'] .button {
-  background: #fff;
-  color: var(--green-900) !important;
-}
-:global(:root[data-theme='dark']) .plan:is([data-plan='premium'], [data-plan='platinum']) .button {
-  border-color: rgb(17 27 32 / 34%);
-  background: rgb(255 255 255 / 55%);
-  color: #162018;
-}
+
 :global(:root[data-theme='dark']) .field input,
 :global(:root[data-theme='dark']) .field select {
   border-color: #3b4148;
@@ -671,6 +441,21 @@
   color: #9ae4ba;
 }
 :global(:root[data-theme='dark']) .error {
+  border-color: #6a2f31;
+  background: #3b1d1f;
+  color: #ffb8ba;
+}
+:global(:root[data-theme='dark']) .danger {
+  border-color: #6a2f31;
+  background: #3b1d1f;
+  color: #ffb8ba;
+}
+:global(:root[data-theme='dark']) .warning {
+  border-color: #5c4718;
+  background: #2f2614;
+  color: #f5d38a;
+}
+:global(:root[data-theme='dark']) .logoutButton:not(:disabled):hover {
   border-color: #6a2f31;
   background: #3b1d1f;
   color: #ffb8ba;

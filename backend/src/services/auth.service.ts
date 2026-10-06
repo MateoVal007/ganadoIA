@@ -4,6 +4,12 @@ import jwt, { type SignOptions } from 'jsonwebtoken';
 import { env } from '../config/env.js';
 import { AppError } from '../middleware/error-handler.js';
 import { authRepository } from '../models/auth.model.js';
+import { normalizeCountry } from './currency.service.js';
+import {
+  MEMBER_LOCKED_CODE,
+  MEMBER_LOCKED_MESSAGE,
+  subscriptionAccess,
+} from '../modules/subscriptions/subscription-access.js';
 import type { AuthCodePurpose, AuthCodeRecord, UserRecord } from '../models/auth.types.js';
 import {
   assertMailConfigured,
@@ -26,6 +32,8 @@ const publicUser = async (user: UserRecord) => ({
   onboardingCompleted: Boolean(user.onboarding_completed),
   role: await authRepository.findGlobalRole(user.id),
   status: user.status,
+  // El propietario con la suscripción vencida solo puede usar la pantalla de pago.
+  subscriptionLocked: (await subscriptionAccess.state(user.id)).ownerLocked,
 });
 
 const generateCode = () => crypto.randomInt(100000, 1000000).toString();
@@ -128,6 +136,8 @@ export const authService = {
     if (!user.email_verified_at && !user.must_change_password)
       throw new AppError(403, 'Debes confirmar tu correo.');
     if (user.status !== 'ACTIVE') throw new AppError(403, 'Tu cuenta no está activa.');
+    if ((await subscriptionAccess.state(user.id)).memberLocked)
+      throw new AppError(403, MEMBER_LOCKED_MESSAGE, MEMBER_LOCKED_CODE);
     return { accessToken: signAccessToken(user), user: await publicUser(user) };
   },
 
@@ -221,6 +231,14 @@ export const authService = {
   ) {
     const user = await authRepository.findUserById(userId);
     if (!user) throw new AppError(404, 'Usuario no encontrado.');
+    if (user.onboarding_completed)
+      return { message: 'Configuración inicial completada.', onboardingCompleted: true };
+    // El primer rancho queda en el país con el que se registró la cuenta.
+    if (user.country && normalizeCountry(input.country) !== normalizeCountry(user.country))
+      throw new AppError(
+        400,
+        `Tu cuenta está registrada en ${normalizeCountry(user.country)}: tu rancho debe estar en ese país.`,
+      );
     await authRepository.saveOnboarding(userId, input);
     return { message: 'Configuración inicial completada.', onboardingCompleted: true };
   },

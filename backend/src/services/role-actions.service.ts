@@ -3,6 +3,7 @@ import type { PoolConnection } from 'mysql2/promise';
 import { databasePool } from '../config/database.js';
 import { AppError } from '../middleware/error-handler.js';
 import { feedingConsumptionService } from './feeding-consumption.service.js';
+import { currencyForCountry, normalizeCountry } from './currency.service.js';
 
 type RoleName = 'Propietario' | 'Co-Propietario' | 'Veterinario' | 'Colaborador' | 'Socio';
 
@@ -41,6 +42,25 @@ async function notifyManagers(
       actorId,
     ],
   );
+}
+
+/**
+ * País de la cuenta: se fija al crearla. Los ranchos solo se registran en ese país y las finanzas
+ * se llevan en su moneda local.
+ */
+async function organizationCountry(organizationId: number) {
+  const [rows] = await databasePool.query<RowDataPacket[]>(
+    'SELECT country FROM organizations WHERE id=? LIMIT 1',
+    [organizationId],
+  );
+  return normalizeCountry(String(rows[0]?.country ?? ''));
+}
+function assertAccountCountry(requested: unknown, accountCountry: string) {
+  if (requested && normalizeCountry(String(requested)) !== accountCountry)
+    throw new AppError(
+      400,
+      `Tu cuenta está registrada en ${accountCountry}: solo puedes registrar ranchos en ${accountCountry}. Para otro país debes crear otra cuenta.`,
+    );
 }
 
 async function access(userId: number, ranchId: number, roles: RoleName[]) {
@@ -222,6 +242,9 @@ export const roleActionsService = {
       );
       result = updated;
     } else if (entity === 'ranches') {
+      const country = await organizationCountry(Number(permission.organizationId));
+      assertAccountCountry(input.country, country);
+      input.country = country;
       const [updated] = await databasePool.execute<ResultSetHeader>(
         `UPDATE ranches r JOIN organizations o ON o.id=r.organization_id SET r.name=?,r.country=?,r.department=?,r.city=?,r.surface_hectares=?,r.production_type=? WHERE r.id=? AND r.id=? AND o.owner_user_id=?`,
         dbValues(
@@ -284,6 +307,8 @@ export const roleActionsService = {
       result = updated;
     } else if (entity === 'finances') {
       const context = await access(userId, ranchId, ['Socio']);
+      // Las finanzas siempre se registran en la moneda local de la cuenta.
+      input.currency = currencyForCountry(await organizationCountry(Number(context.organizationId)));
       await databasePool.execute(
         `INSERT INTO financial_categories (organization_id,name,category_type,is_active) VALUES (?,?,?,1) ON DUPLICATE KEY UPDATE is_active=1`,
         dbValues(Number(context.organizationId), input.category, input.type),
@@ -370,7 +395,7 @@ export const roleActionsService = {
     try {
       await connection.beginTransaction();
       const [organizations] = await connection.query<RowDataPacket[]>(
-        `SELECT o.id,
+        `SELECT o.id,o.country,
           COALESCE((SELECT pl.limit_value FROM subscriptions s
             JOIN plan_limits pl ON pl.plan_id=s.plan_id AND pl.limit_code='RANCHES'
             WHERE s.organization_id=o.id AND s.status IN ('ACTIVE','TRIAL')
@@ -381,6 +406,8 @@ export const roleActionsService = {
       );
       const organization = organizations[0];
       if (!organization) throw new AppError(403, 'Solo el propietario puede crear ranchos.');
+      const accountCountry = normalizeCountry(String(organization.country ?? ''));
+      assertAccountCountry(input.country, accountCountry);
       const limit = Number(organization.ranchLimit);
       const count = Number(organization.ranchCount);
       if (limit === 0)
@@ -398,7 +425,7 @@ export const roleActionsService = {
         [
           organization.id,
           input.name,
-          input.country,
+          accountCountry,
           input.department ?? null,
           input.city ?? null,
           input.surface ?? null,
@@ -608,6 +635,7 @@ export const roleActionsService = {
     },
   ) {
     const context = await access(userId, input.ranchId, ['Socio']);
+    const currency = currencyForCountry(await organizationCountry(Number(context.organizationId)));
     await databasePool.execute(
       `INSERT INTO financial_categories (organization_id,name,category_type,is_active) VALUES (?,?,?,1) ON DUPLICATE KEY UPDATE is_active=1`,
       [context.organizationId, input.category, input.type],
@@ -624,7 +652,7 @@ export const roleActionsService = {
         categories[0]?.id,
         input.type,
         input.amount,
-        input.currency,
+        currency,
         mysqlDateTime(input.date),
         input.description ?? null,
         userId,

@@ -3,24 +3,11 @@ import { AccessibilityInfo, Animated, Easing, StyleSheet, Text, View } from 'rea
 import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
 import { Check } from 'lucide-react-native';
 import { radius, spacing } from '../../theme/tokens';
+import { planTheme } from '../../utils/plan-theme';
 
-// Materiales de cada plan, iguales a la web: verde, esmeralda, oro y platino.
-const materials: Record<string, { stops: string[]; text: string; border: string; metal: boolean }> = {
-  basic: { stops: ['#194b37', '#102d23', '#0b2119'], text: '#f3fbf6', border: '#285743', metal: false },
-  standard: { stops: ['#1f9d62', '#117649', '#0b4f34'], text: '#ffffff', border: '#59d193', metal: false },
-  premium: {
-    stops: ['#5b410d', '#a87918', '#efd778', '#b98520', '#6b4b0e'],
-    text: '#211805',
-    border: '#efd778',
-    metal: true,
-  },
-  platinum: {
-    stops: ['#303a42', '#7f8c96', '#e3e8eb', '#a9b3ba', '#525e67'],
-    text: '#111b20',
-    border: '#dfe6ea',
-    metal: true,
-  },
-};
+// Mismas posiciones del degradado que en la web.
+const METAL_STOPS = [0, 0.18, 0.42, 0.62, 1];
+const SOLID_STOPS = [0, 0.55, 1];
 
 const limitLabels: Record<string, [string, string, string]> = {
   ANIMALS: ['animal', 'animales', 'Animales sin límite'],
@@ -47,12 +34,30 @@ type Props = {
   price: string;
   features: string[];
   badge?: string;
+  /** Texto bajo el precio; por defecto "por mes". */
+  priceNote?: string;
   index?: number;
+  /** Color base elegido por el administrador; sin él se usa el del plan anterior. */
+  color?: string | null;
+  /** Tarjeta animada metálica, o tarjeta normal de un solo tono. */
+  metallic?: boolean | null;
   children?: React.ReactNode;
 };
 
-export function PlanCard({ code, name, description, price, features, badge, index = 0, children }: Props) {
-  const material = materials[code.toLowerCase()] ?? materials.basic!;
+export function PlanCard({
+  code,
+  name,
+  description,
+  price,
+  features,
+  badge,
+  priceNote = 'por mes',
+  index = 0,
+  color,
+  metallic,
+  children,
+}: Props) {
+  const material = planTheme(color, metallic, code);
   const [width, setWidth] = useState(0);
   const sweep = useRef(new Animated.Value(0)).current;
 
@@ -60,7 +65,8 @@ export function PlanCard({ code, name, description, price, features, badge, inde
   useEffect(() => {
     let loop: Animated.CompositeAnimation | undefined;
     AccessibilityInfo.isReduceMotionEnabled().then((reduced) => {
-      if (reduced) return;
+      // Solo las tarjetas metálicas llevan el reflejo animado.
+      if (reduced || !material.metallic) return;
       loop = Animated.loop(
         Animated.sequence([
           Animated.delay(index * 450),
@@ -77,11 +83,10 @@ export function PlanCard({ code, name, description, price, features, badge, inde
       loop.start();
     });
     return () => loop?.stop();
-  }, [index, sweep]);
+  }, [index, sweep, material.metallic]);
 
   const translateX = sweep.interpolate({ inputRange: [0, 1], outputRange: [-width, width * 1.4] });
-  const gradientId = `plan-${code}`;
-  const strength = material.metal ? 0.42 : 0.22;
+  const gradientId = `plan-${code}-${index}`;
 
   return (
     <View
@@ -94,7 +99,7 @@ export function PlanCard({ code, name, description, price, features, badge, inde
             {material.stops.map((color, stop) => (
               <Stop
                 key={color + stop}
-                offset={stop / (material.stops.length - 1)}
+                offset={(material.metallic ? METAL_STOPS : SOLID_STOPS)[stop]}
                 stopColor={color}
               />
             ))}
@@ -102,7 +107,7 @@ export function PlanCard({ code, name, description, price, features, badge, inde
         </Defs>
         <Rect width="100%" height="100%" fill={`url(#${gradientId})`} />
       </Svg>
-      {width > 0 && (
+      {width > 0 && material.metallic && (
         <Animated.View
           pointerEvents="none"
           style={[styles.sheen, { width: width * 0.5, transform: [{ translateX }, { rotate: '18deg' }] }]}
@@ -111,7 +116,7 @@ export function PlanCard({ code, name, description, price, features, badge, inde
             <Defs>
               <LinearGradient id={`${gradientId}-sheen`} x1="0" y1="0" x2="1" y2="0">
                 <Stop offset="0" stopColor="#ffffff" stopOpacity="0" />
-                <Stop offset="0.5" stopColor="#ffffff" stopOpacity={strength} />
+                <Stop offset="0.5" stopColor="#ffffff" stopOpacity={0.42} />
                 <Stop offset="1" stopColor="#ffffff" stopOpacity="0" />
               </LinearGradient>
             </Defs>
@@ -134,7 +139,7 @@ export function PlanCard({ code, name, description, price, features, badge, inde
         ) : null}
         <View style={[styles.priceRow, { borderBottomColor: `${material.text}30` }]}>
           <Text style={[styles.price, { color: material.text }]}>{price}</Text>
-          <Text style={[styles.period, { color: material.text }]}>por mes</Text>
+          <Text style={[styles.period, { color: material.text }]}>{priceNote}</Text>
         </View>
         <View style={styles.features}>
           {features.map((feature) => (

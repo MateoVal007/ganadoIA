@@ -1,0 +1,248 @@
+/* Tarjeta de plan: los colores llegan como variables desde utils/plan-theme.ts. */
+.planCard {
+  --sheen: 0.42;
+  position: relative;
+  display: flex;
+  min-width: 0;
+  padding: clamp(24px, 2.2vw, 32px);
+  overflow: hidden;
+  flex-direction: column;
+  border: 1px solid var(--plan-border);
+  border-radius: 22px;
+  background: var(--plan-bg);
+  box-shadow:
+    0 1px 2px rgb(10 55 37 / 6%),
+    0 14px 34px -14px rgb(10 55 37 / 26%);
+  color: var(--plan-fg);
+  isolation: isolate;
+  transition:
+    transform 520ms var(--ease-out),
+    box-shadow 260ms var(--ease-out);
+  animation: planIn 520ms var(--ease-out) backwards;
+  animation-delay: calc(var(--plan-index, 0) * 70ms);
+}
+.planCard[data-highlighted] {
+  outline: 2px solid color-mix(in srgb, var(--plan-border) 80%, transparent);
+  outline-offset: 3px;
+}
+.planCard > :not(.badge) {
+  position: relative;
+  z-index: 2;
+}
+/* Todo el texto hereda el color calculado para la tarjeta, también en modo oscuro. */
+:global(:root) .planCard :is(h2, p, small, li, strong, .price) {
+  color: inherit !important;
+}
+
+/* ── Tarjeta metálica ──
+ * ::before es el brillo que sigue al puntero (--shine-x/--shine-y desde JS) y ::after el
+ * reflejo diagonal que la cruza, como luz sobre una lámina de metal.
+ */
+.planCard[data-metal] {
+  background-size: 220% 220%;
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 45%),
+    inset 0 -1px 0 rgb(0 0 0 / 18%),
+    0 1px 2px rgb(10 55 37 / 6%),
+    0 14px 34px -14px rgb(10 55 37 / 32%);
+  animation:
+    planIn 520ms var(--ease-out) backwards,
+    planMetalShift 10s ease-in-out infinite;
+  animation-delay: calc(var(--plan-index, 0) * 70ms), 0ms;
+}
+.planCard[data-metal][data-lit] {
+  transition:
+    transform 90ms linear,
+    box-shadow 260ms var(--ease-out);
+}
+.planCard[data-metal]::before {
+  position: absolute;
+  z-index: 1;
+  border-radius: inherit;
+  background: radial-gradient(
+    circle at var(--shine-x, 85%) var(--shine-y, 0%),
+    rgb(255 255 255 / 26%),
+    rgb(255 255 255 / 6%) 28%,
+    transparent 55%
+  );
+  content: '';
+  inset: 0;
+  opacity: 0.55;
+  pointer-events: none;
+  transition: opacity 320ms ease;
+}
+.planCard[data-metal][data-lit]::before {
+  opacity: 1;
+}
+.planCard[data-metal]::after {
+  position: absolute;
+  z-index: 1;
+  background: linear-gradient(
+    105deg,
+    transparent 34%,
+    rgb(255 255 255 / calc(var(--sheen) * 0.35)) 44%,
+    rgb(255 255 255 / var(--sheen)) 50%,
+    rgb(255 255 255 / calc(var(--sheen) * 0.35)) 56%,
+    transparent 66%
+  );
+  content: '';
+  inset: 0 -60%;
+  pointer-events: none;
+  transform: translateX(-75%);
+  animation: planSheen 7s var(--ease-in-out) infinite;
+  animation-delay: calc(var(--plan-index, 0) * 450ms);
+}
+.planCard[data-metal] :is(h2, p, small, li, .price) {
+  text-shadow: 0 1px 0 rgb(255 255 255 / 22%);
+}
+@media (hover: hover) and (pointer: fine) {
+  .planCard:hover {
+    box-shadow:
+      0 2px 4px rgb(10 55 37 / 8%),
+      0 30px 60px -20px rgb(10 55 37 / 45%);
+  }
+  .planCard:not([data-lit]):hover {
+    transform: translateY(-4px);
+  }
+}
+
+.badge {
+  position: absolute;
+  z-index: 3;
+  top: 18px;
+  right: 18px;
+  padding: 5px 10px;
+  border-radius: 8px;
+  background: rgb(255 255 255 / 92%);
+  color: #0d4430;
+  font-size: 0.75rem;
+  font-weight: 700;
+}
+.planCard h2 {
+  margin: 0;
+  font-size: clamp(1.35rem, 1.6vw, 1.6rem);
+  line-height: 1.15;
+  letter-spacing: -0.02em;
+  overflow-wrap: anywhere;
+}
+.badge + h2 {
+  padding-right: 104px;
+}
+.planCard > p {
+  min-height: 3.2em;
+  margin: 10px 0 0;
+  font-size: 0.95rem;
+  line-height: 1.55;
+  opacity: 0.86;
+}
+.price {
+  display: grid;
+  margin: 28px 0 0;
+  padding-bottom: 22px;
+  border-bottom: 1px solid color-mix(in srgb, currentColor 18%, transparent);
+  font-size: clamp(1.75rem, 2.2vw, 2.25rem);
+  font-weight: 700;
+  line-height: 1.05;
+  letter-spacing: -0.03em;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+.price small {
+  margin-top: 6px;
+  font-size: 0.85rem;
+  font-weight: 500;
+  letter-spacing: 0;
+  opacity: 0.8;
+}
+.features {
+  display: grid;
+  margin: 22px 0 28px;
+  padding: 0;
+  gap: 12px;
+  list-style: none;
+  line-height: 1.4;
+}
+.features li {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+}
+.features svg {
+  width: 18px;
+  height: 18px;
+  margin-top: 1px;
+  flex: 0 0 auto;
+  opacity: 0.9;
+}
+.actions {
+  display: grid;
+  margin-top: auto;
+  gap: 8px;
+}
+/* Botones dentro de la tarjeta: blancos sobre fondos oscuros, oscuros sobre metales claros. */
+.actions :is(button, a) {
+  display: inline-flex;
+  width: 100%;
+  min-height: 46px;
+  padding: 0 16px;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  border: 1px solid color-mix(in srgb, currentColor 30%, transparent);
+  border-radius: 12px;
+  background: rgb(255 255 255 / 94%);
+  box-shadow: 0 6px 16px -8px rgb(0 0 0 / 45%);
+  color: #10251c !important;
+  font: inherit;
+  font-weight: 650;
+  text-decoration: none;
+  cursor: pointer;
+  transition:
+    transform 160ms var(--ease-out),
+    background-color 160ms ease;
+}
+.actions :is(button, a):not(:disabled):hover {
+  background: #fff;
+}
+.actions :is(button, a):not(:disabled):active {
+  transform: scale(0.98);
+}
+.actions button:disabled {
+  border-color: color-mix(in srgb, currentColor 40%, transparent);
+  background: rgb(17 27 32 / 28%);
+  box-shadow: none;
+  color: inherit !important;
+  cursor: default;
+}
+
+@keyframes planIn {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+}
+@keyframes planMetalShift {
+  0%,
+  100% {
+    background-position: 0% 50%;
+  }
+  50% {
+    background-position: 100% 50%;
+  }
+}
+@keyframes planSheen {
+  0% {
+    transform: translateX(-75%);
+  }
+  32%,
+  100% {
+    transform: translateX(75%);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .planCard,
+  .planCard[data-metal],
+  .planCard[data-metal]::after {
+    animation: none;
+  }
+}

@@ -18,6 +18,9 @@ export type PlanInput = {
   currency: 'USD';
   trialDays: number;
   recommended: boolean;
+  /** Color base de la tarjeta (#rrggbb) y si es metálica animada o normal. */
+  cardColor: string;
+  cardMetallic: boolean;
   limits: { MEMBERS: number; RANCHES: number; ANIMALS: number; AI_QUERIES: number };
 };
 
@@ -29,6 +32,8 @@ export const adminApi = {
       body: input,
       token,
     }),
+  restorePlan: (token: string, id: number) =>
+    apiRequest<{ message: string }>(`/admin/plans/${id}/restore`, { method: 'POST', body: {}, token }),
   archivePlan: (token: string, id: number) =>
     apiRequest<{ message: string }>(`/admin/plans/${id}`, { method: 'DELETE', token }),
   createSupportAgent: (

@@ -189,7 +189,6 @@
 /* ───────────── Botones ───────────── */
 .topbar button:not(:global(.theme-toggle)),
 .toolbar button,
-.cardActions button,
 .modal footer button,
 .formGrid footer button {
   display: inline-flex;
@@ -207,12 +206,12 @@
   font-size: 0.925rem;
   font-weight: 600;
 }
-:is(.topbar, .toolbar, .cardActions, .modal footer, .formGrid footer)
+:is(.topbar, .toolbar, .modal footer, .formGrid footer)
   button:not(:global(.theme-toggle), .primary):not(:disabled):hover {
   border-color: color-mix(in srgb, var(--green-600) 40%, var(--border));
   background: var(--surface-muted);
 }
-:is(.topbar, .toolbar, .cardActions) button svg {
+:is(.topbar, .toolbar) button svg {
   width: 17px;
   height: 17px;
 }
@@ -533,17 +532,16 @@
   animation: riseIn 380ms var(--ease-out) backwards;
 }
 .metrics .card,
-.clientGrid > *,
-.planGrid > * {
+.clientGrid > * {
   animation: riseIn 440ms var(--ease-out) backwards;
 }
-:is(.metrics, .clientGrid, .planGrid) > :nth-child(2) {
+:is(.metrics, .clientGrid) > :nth-child(2) {
   animation-delay: 50ms;
 }
-:is(.metrics, .clientGrid, .planGrid) > :nth-child(3) {
+:is(.metrics, .clientGrid) > :nth-child(3) {
   animation-delay: 100ms;
 }
-:is(.metrics, .clientGrid, .planGrid) > :nth-child(n + 4) {
+:is(.metrics, .clientGrid) > :nth-child(n + 4) {
   animation-delay: 150ms;
 }
 .tableWrap tbody tr {
@@ -563,21 +561,18 @@
 }
 @media (hover: hover) and (pointer: fine) {
   .metrics .card,
-  .clientGrid .card,
-  .planGrid .card {
+  .clientGrid .card {
     transition:
       border-color 200ms ease,
       box-shadow 240ms var(--ease-out),
       transform 240ms var(--ease-out);
   }
   .metrics .card:hover,
-  .clientGrid .card:hover,
-  .planGrid .card:hover {
+  .clientGrid .card:hover {
     border-color: color-mix(in srgb, var(--green-600) 30%, var(--border));
     box-shadow: var(--shadow-md);
   }
-  .clientGrid .card:hover,
-  .planGrid .card:hover {
+  .clientGrid .card:hover {
     transform: translateY(-2px);
   }
   .metrics .card > svg {
@@ -629,20 +624,17 @@
   border-color: var(--green-600);
   box-shadow: var(--ring);
 }
-.clientGrid,
-.planGrid {
+.clientGrid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(340px, 1fr));
   gap: 16px;
 }
-.clientGrid .card,
-.planGrid .card {
+.clientGrid .card {
   display: flex;
   margin: 0;
   flex-direction: column;
 }
-.clientHeading,
-.planHeading {
+.clientHeading {
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
@@ -711,66 +703,6 @@
 }
 
 /* ───────────── Planes ───────────── */
-.planHeading h2 {
-  margin: 0;
-}
-.planGrid .card > p {
-  margin: 8px 0 0;
-  font-size: 0.9rem;
-}
-.prices {
-  display: grid;
-  margin: 16px 0;
-  padding: 12px 14px;
-  grid-template-columns: 1fr 1fr;
-  gap: 12px;
-  border-radius: 12px;
-  background: var(--surface-muted);
-}
-.prices span {
-  display: grid;
-  color: var(--muted);
-  font-size: 0.8rem;
-}
-.prices b {
-  margin-top: 2px;
-  color: var(--text);
-  font-size: 1.1rem;
-  font-variant-numeric: tabular-nums;
-}
-.planGrid ul {
-  display: grid;
-  margin: 0 0 18px;
-  padding: 0;
-  gap: 6px;
-  list-style: none;
-  font-size: 0.9rem;
-}
-.planGrid li {
-  display: flex;
-  gap: 8px;
-}
-.planGrid li::before {
-  width: 5px;
-  height: 5px;
-  margin-top: 0.55em;
-  flex: 0 0 auto;
-  border-radius: 50%;
-  background: var(--green-600);
-  content: '';
-}
-.cardActions {
-  display: flex;
-  margin-top: auto;
-  padding-top: 14px;
-  flex-wrap: wrap;
-  gap: 8px;
-  border-top: 1px solid var(--border);
-}
-.cardActions button {
-  min-height: 38px;
-  padding: 0 12px;
-}
 
 /* ───────────── Tablas ───────────── */
 .tableCard {
@@ -1020,7 +952,7 @@
   color: #78d5a4;
 }
 :global(:root[data-theme='dark'])
-  :is(.toolbar, .cardActions, .modal footer, .formGrid footer)
+  :is(.toolbar, .modal footer, .formGrid footer)
   button:not(.primary) {
   border-color: var(--border);
   background: #1f2226;
@@ -1045,7 +977,6 @@
 }
 :global(:root[data-theme='dark']) .modal footer,
 :global(:root[data-theme='dark']) .clientStats span,
-:global(:root[data-theme='dark']) .prices,
 :global(:root[data-theme='dark']) .tableWrap thead th {
   background: #1f2226 !important;
 }
@@ -1179,12 +1110,10 @@
   }
   .toolbar,
   .formGrid,
-  .clientGrid,
-  .planGrid {
+  .clientGrid {
     grid-template-columns: 1fr;
   }
-  .clientStats,
-  .prices {
+  .clientStats {
     grid-template-columns: 1fr;
   }
   .backdrop,
@@ -1279,4 +1208,225 @@
       no-repeat scroll,
     radial-gradient(farthest-side at 100% 50%, rgb(0 0 0 / 45%), transparent) right center / 12px
       100% no-repeat scroll;
+}
+
+/* ───────────── Planes: tarjetas y editor con vista previa ───────────── */
+.planCards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr));
+  gap: 18px;
+}
+.planCardWrap {
+  display: grid;
+  min-width: 0;
+}
+.planCardWrap[data-archived] {
+  opacity: 0.62;
+  filter: saturate(0.6);
+}
+.planCardActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+/* Los botones se reparten el ancho y bajan a otra fila si la tarjeta es angosta. */
+.planCardActions button {
+  flex: 1 1 auto;
+  width: auto !important;
+  min-width: max-content;
+  min-height: 40px !important;
+  padding: 0 12px !important;
+  gap: 6px !important;
+  font-size: 0.85rem;
+  white-space: nowrap;
+}
+.planCardActions button svg {
+  flex: 0 0 auto;
+}
+.planModal {
+  width: min(1180px, calc(100vw - 32px));
+  max-height: min(92dvh, 980px);
+}
+.planEditor {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(280px, 340px);
+  gap: 26px;
+  align-items: start;
+}
+.planEditor > footer {
+  position: sticky;
+  z-index: 3;
+  bottom: 0;
+  grid-column: 1 / -1;
+}
+.planEditorFields {
+  display: grid;
+  min-width: 0;
+  gap: 22px;
+}
+.planEditorFields fieldset {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.planEditorFields legend {
+  display: flex;
+  margin-bottom: 12px;
+  padding: 0;
+  align-items: center;
+  gap: 8px;
+  color: var(--text);
+  font-size: 0.95rem;
+  font-weight: 650;
+}
+.planEditorFields fieldset.formGrid > legend {
+  grid-column: 1 / -1;
+}
+.checkRow {
+  flex-direction: row !important;
+  align-items: center;
+  align-self: end;
+  gap: 10px !important;
+  min-height: 44px;
+}
+.checkRow input,
+.styleToggle input {
+  width: 18px !important;
+  min-height: 18px !important;
+  height: 18px;
+  margin: 0;
+  flex: 0 0 auto;
+  accent-color: var(--green-700);
+}
+.appearance {
+  display: grid;
+  gap: 16px;
+  padding: 18px !important;
+  border: 1px solid var(--border) !important;
+  border-radius: 16px;
+  background: var(--surface-muted);
+}
+.appearance > legend {
+  float: left;
+  width: 100%;
+  margin-bottom: 0 !important;
+}
+.styleToggle {
+  display: flex;
+  padding: 14px;
+  align-items: flex-start;
+  gap: 12px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface);
+  cursor: pointer;
+  transition: border-color 160ms ease;
+}
+.styleToggle:has(input:checked) {
+  border-color: var(--green-600);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--green-600) 16%, transparent);
+}
+.styleToggle input {
+  margin-top: 2px;
+}
+.styleToggle span {
+  display: grid;
+  gap: 4px;
+}
+.styleToggle strong {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.925rem;
+}
+.styleToggle small {
+  color: var(--muted);
+  line-height: 1.45;
+}
+.planPreviewPane {
+  position: sticky;
+  top: 72px;
+  display: grid;
+  min-width: 0;
+  gap: 12px;
+  align-self: start;
+  padding-bottom: 8px;
+}
+.previewLabel {
+  display: flex;
+  margin: 0;
+  align-items: center;
+  gap: 6px;
+  color: var(--muted);
+  font-size: 0.8rem;
+  font-weight: 650;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+.previewHint {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.825rem;
+  line-height: 1.45;
+}
+.confirmModal {
+  width: min(480px, calc(100vw - 32px));
+}
+.confirmText {
+  margin: 0;
+  padding: 20px 22px 4px;
+  color: var(--muted);
+  line-height: 1.55;
+}
+.confirmModal > .confirmFooter {
+  margin: 18px 0 0;
+}
+.dangerSolid {
+  border-color: transparent !important;
+  background: #b4232c !important;
+  color: #fff !important;
+}
+.dangerSolid:hover {
+  background: #96202a !important;
+}
+@media (max-width: 960px) {
+  .planEditor {
+    grid-template-columns: 1fr;
+  }
+  .planPreviewPane {
+    position: static;
+    order: -1;
+    max-width: 380px;
+  }
+}
+
+/* Ganancia de cada propietario expresada en USD. */
+.clientEarnings {
+  display: grid;
+  margin-top: 14px;
+  padding-top: 12px;
+  gap: 4px;
+  border-top: 1px solid var(--border);
+}
+.clientEarnings > div {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+.clientEarnings b {
+  color: var(--green-700);
+  font-size: 1.05rem;
+  font-variant-numeric: tabular-nums;
+}
+.clientEarnings b[data-negative] {
+  color: #b4232c;
+}
+.clientEarnings small {
+  color: var(--muted);
+  font-size: 0.78rem;
+  line-height: 1.4;
 }

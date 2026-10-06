@@ -53,7 +53,10 @@ import {
   type LucideIcon,
 } from 'lucide-react';
 import { ownerDashboardApi, type OwnerData } from '../../controllers/owner-dashboard.controller';
-import { metalCardHandlers } from '../../utils/metal-card';
+import { billingApi, type BillingStatus } from '../../controllers/billing.controller';
+import { PlanCard } from '../../components/PlanCard';
+import { describeLimits, usdPrice } from '../../utils/plan-format';
+import { planTheme, planThemeStyle } from '../../utils/plan-theme';
 import { useMobileNav } from '../../hooks/useMobileNav';
 import { PageSkeleton } from '../../components/PageSkeleton';
 import logoMark from '../../assets/brand/logo-mark.png';
@@ -150,6 +153,17 @@ const ranchCountries = [
   { value: 'México', label: 'México' },
   { value: 'Chile', label: 'Chile' },
 ];
+// Cada cuenta opera en un único país (el de su registro) y lleva sus finanzas en esa moneda.
+const localCurrencies: Record<string, string> = {
+  Bolivia: 'BOB',
+  Argentina: 'ARS',
+  México: 'MXN',
+  Chile: 'CLP',
+};
+const accountCountry = (data: OwnerData) =>
+  text(data.context?.organizationCountry, persistentSession.user()?.country ?? 'Bolivia');
+const localCurrency = (data: OwnerData) => localCurrencies[accountCountry(data)] ?? 'BOB';
+
 function ranchLocationFields(country = 'Bolivia', department = '', city = ''): ActionField[] {
   const departments = Object.entries(ranchLocations).flatMap(([countryName, subdivisions]) =>
     Object.keys(subdivisions).map((name) => ({ value: name, label: name, when: countryName })),
@@ -170,10 +184,13 @@ function ranchLocationFields(country = 'Bolivia', department = '', city = ''): A
   return [
     {
       name: 'country',
-      label: 'País',
+      label: 'País de la cuenta',
       required: true,
       value: country,
-      options: ranchCountries.map(({ value, label }) => ({ value, label })),
+      // Solo el país de la cuenta: para otro país se necesita otra cuenta.
+      options: ranchCountries
+        .filter(({ value }) => value === country)
+        .map(({ value, label }) => ({ value, label })),
     },
     {
       name: 'department',
@@ -567,6 +584,7 @@ const statusLabels: Record<string, string> = {
   INACTIVE: 'Inactivo',
   PENDING: 'Pendiente',
   TRIAL: 'Prueba',
+  PAYMENT_FAILED: 'Pago rechazado',
   HEALTHY: 'Sana',
   SICK: 'Enferma',
   IN_TREATMENT: 'En tratamiento',
@@ -3301,15 +3319,10 @@ function Finanzas({ data, canWrite, onChanged, notify }: ModuleActionProps) {
             { name: 'amount', label: 'Monto', type: 'number', required: true },
             {
               name: 'currency',
-              label: 'Moneda',
+              label: 'Moneda (local de tu cuenta)',
               required: true,
-              options: [
-                { value: 'BOB', label: 'BOB' },
-                { value: 'ARS', label: 'ARS' },
-                { value: 'MXN', label: 'MXN' },
-                { value: 'CLP', label: 'CLP' },
-                { value: 'USD', label: 'USD' },
-              ],
+              value: localCurrency(data),
+              options: [{ value: localCurrency(data), label: localCurrency(data) }],
             },
             { name: 'date', label: 'Fecha y hora', type: 'datetime-local', required: true },
             { name: 'description', label: 'Descripción' },
@@ -3373,13 +3386,10 @@ function Finanzas({ data, canWrite, onChanged, notify }: ModuleActionProps) {
                       },
                       {
                         name: 'currency',
-                        label: 'Moneda',
+                        label: 'Moneda (local de tu cuenta)',
                         required: true,
-                        value: text(f.currency),
-                        options: ['BOB', 'ARS', 'MXN', 'CLP', 'USD'].map((value) => ({
-                          value,
-                          label: value,
-                        })),
+                        value: localCurrency(data),
+                        options: [{ value: localCurrency(data), label: localCurrency(data) }],
                       },
                       {
                         name: 'date',
@@ -4069,7 +4079,7 @@ function Ranchos({ data, onChanged, notify }: Omit<ModuleActionProps, 'canWrite'
           disabled={atLimit}
           fields={[
             { name: 'name', label: 'Nombre del rancho', required: true },
-            ...ranchLocationFields(),
+            ...ranchLocationFields(accountCountry(data)),
             {
               name: 'surface',
               label: 'Superficie (hectáreas)',
@@ -4118,7 +4128,7 @@ function Ranchos({ data, onChanged, notify }: Omit<ModuleActionProps, 'canWrite'
                   value: text(ranch.ranchName),
                 },
                 ...ranchLocationFields(
-                  text(ranch.country, 'Bolivia'),
+                  accountCountry(data),
                   text(ranch.department, ''),
                   text(ranch.city, ''),
                 ),
@@ -4146,6 +4156,82 @@ function Ranchos({ data, onChanged, notify }: Omit<ModuleActionProps, 'canWrite'
     </>
   );
 }
+/** Método de pago, avisos de cobro y acceso al portal de facturación de Stripe. */
+function BillingPanel() {
+  const navigate = useNavigate();
+  const [billing, setBilling] = useState<BillingStatus | null>(null);
+  const [opening, setOpening] = useState(false);
+  const [error, setError] = useState('');
+  useEffect(() => {
+    billingApi
+      .status()
+      .then(setBilling)
+      .catch(() => setBilling(null));
+  }, []);
+  if (!billing?.enabled) return null;
+  const openPortal = async () => {
+    setOpening(true);
+    setError('');
+    try {
+      window.location.assign((await billingApi.portal()).url);
+    } catch (caught) {
+      setError(getFormError(caught));
+      setOpening(false);
+    }
+  };
+  const warning =
+    billing.status === 'past_due'
+      ? {
+          title: 'No pudimos cobrar tu suscripción',
+          body: 'Actualiza tu tarjeta para evitar la suspensión del servicio.',
+        }
+      : billing.localStatus === 'TRIAL' && !billing.hasPaymentMethod
+        ? {
+            title: 'Estás usando la prueba gratuita',
+            body: `Tu prueba termina el ${date(billing.endDate)}. Desde ese día deberás pagar tu plan para seguir usando GanadoIA; si no pagas en los 30 días siguientes, se eliminarán los datos de tu cuenta.`,
+          }
+        : billing.cancelAtPeriodEnd
+          ? {
+              title: 'Tu suscripción no se renovará',
+              body: `Seguirás teniendo acceso hasta el ${date(billing.endDate)}.`,
+            }
+          : null;
+  return (
+    <Card>
+      <h2>Método de pago</h2>
+      {warning && (
+        <div className={styles.alert}>
+          <AlertTriangle size={17} />
+          <div>
+            <strong>{warning.title}</strong>
+            <span>{warning.body}</span>
+          </div>
+        </div>
+      )}
+      {error && <p className={styles.muted}>{error}</p>}
+      <p className={styles.muted}>
+        {billing.card
+          ? `Tarjeta ${billing.card.brand.toUpperCase()} terminada en ${billing.card.last4}. Los cobros se realizan en USD.`
+          : billing.hasPaymentMethod
+            ? 'Método de pago registrado. Los cobros se realizan en USD.'
+            : 'Aún no registraste un método de pago.'}
+      </p>
+      <div className={styles.actions}>
+        {billing.localStatus === 'TRIAL' && !billing.hasPaymentMethod && (
+          <button className={styles.primary} onClick={() => navigate('/planes')}>
+            <CreditCard size={17} /> Pagar mi plan ahora
+          </button>
+        )}
+        {billing.hasCustomer && (
+          <button onClick={openPortal} disabled={opening}>
+            {opening ? 'Abriendo…' : 'Administrar pagos y facturas'}
+          </button>
+        )}
+      </div>
+    </Card>
+  );
+}
+
 function Suscripcion({ data, plans }: { data: OwnerData; plans: Array<Record<string, unknown>> }) {
   const s = data.subscription;
   const navigate = useNavigate();
@@ -4161,6 +4247,11 @@ function Suscripcion({ data, plans }: { data: OwnerData; plans: Array<Record<str
     ['Colaboradores', collaboratorsUsed, currentLimits.MEMBERS],
     ['Ranchos', data.ranches.length, currentLimits.RANCHES],
   ] as Array<[string, number, number]>;
+  const currentTheme = planTheme(
+    s?.cardColor as string | null,
+    s?.cardMetallic == null ? null : Boolean(s.cardMetallic),
+    text(s?.planCode),
+  );
   const choosePlan = (plan: Record<string, unknown>) => {
     sessionStorage.setItem(
       'changePlan',
@@ -4171,11 +4262,23 @@ function Suscripcion({ data, plans }: { data: OwnerData; plans: Array<Record<str
   return (
     <>
       {s ? (
-        <div className={styles.currentPlanSummary} data-plan={text(s.planCode).toLowerCase()}>
+        <div
+          className={styles.currentPlanSummary}
+          data-themed={currentTheme.metallic || undefined}
+          style={planThemeStyle(currentTheme)}
+        >
           <Metrics>
             <Metric label="PLAN ACTUAL" value={text(s.plan)} Icon={CreditCard} />
-            <Metric label="ESTADO" value={translatedText(s.status)} Icon={CheckCircle2} />
-            <Metric label="FECHA FINAL" value={date(s.endDate)} Icon={CalendarDays} />
+            <Metric
+              label="ESTADO"
+              value={text(s.status) === 'TRIAL' ? 'Prueba gratuita' : translatedText(s.status)}
+              Icon={CheckCircle2}
+            />
+            <Metric
+              label={text(s.status) === 'TRIAL' ? 'FIN DE LA PRUEBA' : 'FECHA FINAL'}
+              value={date(s.endDate)}
+              Icon={CalendarDays}
+            />
           </Metrics>
         </div>
       ) : (
@@ -4183,6 +4286,7 @@ function Suscripcion({ data, plans }: { data: OwnerData; plans: Array<Record<str
           <Empty label="No existe una suscripción activa para la organización." />
         </Card>
       )}
+      <BillingPanel />
       {s && (
         <Card>
           <h2>Uso de límites del plan</h2>
@@ -4208,56 +4312,28 @@ function Suscripcion({ data, plans }: { data: OwnerData; plans: Array<Record<str
         </Card>
       )}
       <h2>Planes disponibles</h2>
-      <div className={styles.planGrid}>
-        {plans.map((p) => {
-          const limits = (
-            typeof p.limits === 'string' ? JSON.parse(p.limits) : (p.limits ?? {})
-          ) as Record<string, number>;
-          const isCurrent = text(s?.planCode) === text(p.code).toUpperCase();
-          const planClass = styles[`plan${text(p.code).toUpperCase()}`] ?? '';
+      <div className={styles.planCards}>
+        {plans.map((p, index) => {
+          const isCurrent =
+            text(s?.planCode) === text(p.code).toUpperCase() && text(s?.status) !== 'TRIAL';
           return (
-            <Card
+            <PlanCard
               key={text(p.id)}
-              className={`${styles.subscriptionPlan} ${planClass}`}
-              {...metalCardHandlers}
+              index={index}
+              code={text(p.code)}
+              name={text(p.name)}
+              description={text(p.description, '')}
+              color={p.cardColor as string | null}
+              metallic={p.cardMetallic == null ? null : Boolean(p.cardMetallic)}
+              badge={isCurrent ? 'Plan actual' : p.popular ? 'Más popular' : undefined}
+              price={usdPrice(p.priceUsd)}
+              priceNote={`USD por mes · ≈ ${money(p.price, text(p.currency))} referencial en ${text(p.country)}`}
+              features={describeLimits(p.limits)}
             >
-              <CreditCard />
-              <h2>{text(p.name)}</h2>
-              <strong className={styles.metricValue}>
-                {money(p.price, text(p.currency, 'MXN'))}
-              </strong>
-              <p>{text(p.description)}</p>
-              <ul className={styles.planFeatures}>
-                <li>
-                  {limits.MEMBERS < 0
-                    ? 'Colaboradores ilimitados'
-                    : `Hasta ${limits.MEMBERS} colaboradores`}
-                </li>
-                <li>
-                  {limits.RANCHES < 0
-                    ? 'Ranchos ilimitados'
-                    : `Hasta ${limits.RANCHES} ${limits.RANCHES === 1 ? 'rancho' : 'ranchos'}`}
-                </li>
-                <li>
-                  {limits.ANIMALS < 0 ? 'Animales ilimitados' : `Hasta ${limits.ANIMALS} animales`}
-                </li>
-                <li>
-                  {limits.AI_QUERIES < 0
-                    ? 'Chat IA ilimitado'
-                    : `${limits.AI_QUERIES} consultas IA al mes`}
-                </li>
-              </ul>
-              <button
-                className={isCurrent ? styles.currentPlan : styles.primary}
-                disabled={isCurrent}
-                onClick={() => choosePlan(p)}
-              >
-                {isCurrent ? 'Plan actual' : 'Cambiar a este plan'}
+              <button disabled={isCurrent} onClick={() => choosePlan(p)}>
+                {isCurrent ? 'Plan actual' : `Adquirir ${text(p.name)}`}
               </button>
-              <small className={styles.muted}>
-                Convertido desde USD para {text(p.country)} · tipo de cambio referencial
-              </small>
-            </Card>
+            </PlanCard>
           );
         })}
       </div>
@@ -4347,6 +4423,7 @@ export function OwnerDashboardPage() {
     else if (user?.role === 'FIELD_COLLABORATOR') navigate('/propietario/ganado');
   };
   if (!persistentSession.token() || !user) return <Navigate to="/login" replace />;
+  if (user.subscriptionLocked) return <Navigate to="/suscripcion-vencida" replace />;
   const markRead = () =>
     ownerDashboardApi
       .markNotificationsRead()

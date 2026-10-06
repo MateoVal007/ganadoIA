@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { authApi } from '../../controllers/auth.controller';
+import { LOGIN_NOTICE_KEY } from '../../infrastructure/api/client';
 import { persistentSession } from '../../models/session.model';
 import { homeForRole } from '../../models/auth.model';
 import styles from './Auth.module.css';
@@ -10,7 +11,12 @@ import { PasswordInput } from './PasswordInput';
 
 export function LoginPage() {
   const navigate = useNavigate();
-  const [error, setError] = useState('');
+  // Aviso que deja la sesión cerrada por una suscripción vencida (colaboradores).
+  const [error, setError] = useState(() => {
+    const notice = sessionStorage.getItem(LOGIN_NOTICE_KEY) ?? '';
+    sessionStorage.removeItem(LOGIN_NOTICE_KEY);
+    return notice;
+  });
   const [loading, setLoading] = useState(false);
 
   async function submit(event: FormEvent<HTMLFormElement>) {
