@@ -11,6 +11,7 @@ export interface Plan {
   id: 'basic' | 'standard' | 'premium' | 'platinum';
   name: string;
   price: number;
+  priceUsd?: number;
   description: string;
   features: string[];
   popular?: boolean;
@@ -28,7 +29,7 @@ export const plans: Plan[] = [
   {
     id: 'basic',
     name: 'Básico',
-    price: 499,
+    price: 0,
     description: 'Para ranchos pequeños que comienzan su transformación digital',
     features: ['3 miembros', '1 rancho', '200 animales', 'Ganado y pesajes'],
   },

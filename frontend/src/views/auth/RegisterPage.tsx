@@ -101,7 +101,7 @@ export function RegisterPage() {
             />
           </div>
         </label>
-        <button className={styles.button}>Continuar al pago</button>
+        <button className={styles.button}>Continuar</button>
       </form>
       <p>
         <Link className={styles.link} to="/planes">

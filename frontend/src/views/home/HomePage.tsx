@@ -68,7 +68,7 @@ export function HomePage() {
           </p>
           <div className={styles.heroActions}>
             <Link className={styles.primary} to="/planes">
-              Probar 10 días gratis <ArrowRight aria-hidden="true" />
+              Comenzar con Básico gratis <ArrowRight aria-hidden="true" />
             </Link>
             <Link className={styles.secondary} to="/login">
               Ya tengo una cuenta
@@ -143,7 +143,7 @@ export function HomePage() {
       <section className={styles.cta}>
         <div>
           <h2>Digitaliza tu operación ganadera</h2>
-          <p>Configura tu primer rancho y prueba las herramientas durante 10 días.</p>
+          <p>Configura tu primer rancho con Básico gratis o adquiere un plan con más capacidad.</p>
         </div>
         <Link className={styles.ctaButton} to="/planes">
           Ver planes <ArrowRight aria-hidden="true" />

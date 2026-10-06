@@ -333,13 +333,13 @@ export const authRepository = {
       }
       const [plan] = await connection.query<RowDataPacket[]>(
         "SELECT id,currency,trial_days FROM plans WHERE code=? AND status='ACTIVE' LIMIT 1",
-        [input.planCode],
+        ['BASIC'],
       );
       if (plan[0])
         await connection.execute(
           `INSERT INTO subscriptions (organization_id,plan_id,billing_period,start_date,end_date,agreed_price,currency,status)
-        VALUES (?,?, 'TRIAL',NOW(),DATE_ADD(NOW(),INTERVAL ? DAY),0,?,'TRIAL')`,
-          [organizationId, plan[0].id, plan[0].trial_days, plan[0].currency],
+        VALUES (?,?, 'FREE',NOW(),NULL,0,?,'ACTIVE')`,
+          [organizationId, plan[0].id, plan[0].currency],
         );
       await connection.execute('UPDATE users SET onboarding_completed=TRUE WHERE id=?', [userId]);
       await connection.commit();

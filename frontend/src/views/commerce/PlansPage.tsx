@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Check } from 'lucide-react';
 import { Link, useNavigate } from 'react-router-dom';
 import { ownerDashboardApi } from '../../controllers/owner-dashboard.controller';
+import { persistentSession } from '../../models/session.model';
 import type { Plan } from '../../models/commerce.model';
 import { metalCardHandlers } from '../../utils/metal-card';
 import styles from './Commerce.module.css';
@@ -33,6 +34,7 @@ export function PlansPage() {
             id: String(row.code) as Plan['id'],
             name: String(row.name),
             price: Number(row.price),
+            priceUsd: Number(row.priceUsd),
             description: String(row.description ?? ''),
             popular: Boolean(row.popular),
             currency: String(row.currency) as Plan['currency'],
@@ -46,7 +48,20 @@ export function PlansPage() {
   }, [country]);
   const choose = (planId: string) => {
     sessionStorage.setItem('selectedPlan', planId);
-    navigate('/registro');
+    const user = persistentSession.user();
+    if (persistentSession.token() && user?.onboardingCompleted) {
+      void ownerDashboardApi
+        .plans(country)
+        .then((rows) => {
+          const plan = rows.find((row) => String(row.code).toLowerCase() === planId.toLowerCase());
+          if (!plan) return setError('El plan seleccionado no está disponible.');
+          sessionStorage.setItem('changePlan', JSON.stringify(plan));
+          navigate('/cambiar-plan');
+        })
+        .catch(() => setError('No se pudo preparar la compra. Intenta nuevamente.'));
+      return;
+    }
+    navigate(user ? '/configuracion-inicial' : '/registro');
   };
   return (
     <main className={styles.page}>
@@ -56,7 +71,8 @@ export function PlansPage() {
         </Link>
         <h1>Elige el plan para tu rancho</h1>
         <p className={styles.subtitle}>
-          Comienza con 10 días gratis. El pago mostrado durante esta etapa es una simulación.
+          Empieza gratis con Básico o adquiere un plan con más capacidad. Los planes de pago se
+          renuevan automáticamente.
         </p>
         <div className={styles.toolbar}>
           <label className={`${styles.field} ${styles.countryField}`}>
@@ -85,11 +101,13 @@ export function PlansPage() {
             <h2>{plan.name}</h2>
             <p>{plan.description}</p>
             <div className={styles.price}>
-              {new Intl.NumberFormat('es', {
-                style: 'currency',
-                currency: plan.currency ?? 'BOB',
-              }).format(plan.price)}
-              <small>por mes</small>
+              {plan.id === 'basic'
+                ? 'Gratis'
+                : new Intl.NumberFormat('es', {
+                    style: 'currency',
+                    currency: 'USD',
+                  }).format(plan.priceUsd ?? plan.price)}
+              <small>{plan.id === 'basic' ? 'sin tarjeta ni vencimiento' : 'USD por mes'}</small>
             </div>
             <ul className={styles.features}>
               {plan.features.map((feature) => (
@@ -100,7 +118,7 @@ export function PlansPage() {
               ))}
             </ul>
             <button className={styles.button} onClick={() => choose(plan.id)}>
-              Iniciar prueba gratuita
+              {plan.id === 'basic' ? 'Comenzar gratis' : `Adquirir ${plan.name}`}
             </button>
           </article>
         ))}

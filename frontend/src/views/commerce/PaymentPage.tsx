@@ -14,7 +14,6 @@ export function PaymentPage() {
   const submitting = useRef(false);
   const finishRegistration = useCallback(() => {
     sessionStorage.removeItem('pendingRegistration');
-    sessionStorage.removeItem('selectedPlan');
     navigate('/login', { replace: true });
   }, [navigate]);
   const raw = sessionStorage.getItem('pendingRegistration');
@@ -47,50 +46,36 @@ export function PaymentPage() {
     <main className={styles.page}>
       <header className={styles.header}>
         <div className={styles.brand}>GanadoIA</div>
-        <h1>Activa tu prueba gratuita</h1>
-        <p className={styles.subtitle}>Pago simulado · Plan {plan?.name}</p>
+        <h1>
+          {planId === 'basic' ? 'Comienza gratis' : `Adquiere el plan ${plan?.name ?? planId}`}
+        </h1>
+        <p className={styles.subtitle}>
+          {planId === 'basic'
+            ? 'Básico gratuito · sin tarjeta'
+            : 'Crea tu cuenta para continuar con el pago seguro'}
+        </p>
       </header>
       <section className={styles.card}>
         <p>
-          Los campos son opcionales para esta simulación. Si escribes datos, validaremos su formato.
+          {planId === 'basic'
+            ? 'Configura tu rancho y utiliza Básico gratis, sin tarjeta ni cobros automáticos.'
+            : 'Primero crea y verifica tu cuenta y configura tu rancho. Después pagarás con tarjeta dentro de la app; el plan se activa al confirmar el pago.'}
         </p>
         <form className={styles.form} onSubmit={pay}>
-          <label className={styles.field}>
-            Nombre en la tarjeta
-            <input name="cardName" defaultValue={`${buyer.firstName} ${buyer.lastName}`} />
-          </label>
-          <label className={styles.field}>
-            Número de tarjeta
-            <input
-              name="cardNumber"
-              inputMode="numeric"
-              pattern="[0-9 ]{13,23}"
-              placeholder="0000 0000 0000 0000"
-            />
-          </label>
-          <div className={styles.row}>
-            <label className={styles.field}>
-              Vencimiento
-              <input name="expiration" pattern="(0[1-9]|1[0-2])/[0-9]{2}" placeholder="MM/AA" />
-            </label>
-            <label className={styles.field}>
-              CVV
-              <input name="cvv" inputMode="numeric" pattern="[0-9]{3,4}" placeholder="123" />
-            </label>
-          </div>
-          <label className={styles.field}>
-            Código postal
-            <input name="postalCode" pattern="[A-Za-z0-9 -]{3,10}" />
-          </label>
           <button
             className={`${styles.button} ${styles.primary}`}
             disabled={loading || Boolean(notice)}
           >
-            {loading ? 'Procesando…' : 'Simular pago y activar prueba'}
+            {loading ? 'Creando tu cuenta…' : 'Crear cuenta y continuar'}
           </button>
         </form>
       </section>
-      {notice && <FeedbackToast notice={notice} onClose={finishRegistration} />}
+      {notice && (
+        <FeedbackToast
+          notice={notice}
+          onClose={notice.kind === 'success' ? finishRegistration : () => setNotice(null)}
+        />
+      )}
     </main>
   );
 }

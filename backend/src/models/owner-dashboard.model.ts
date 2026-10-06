@@ -1,5 +1,6 @@
 import type { ResultSetHeader, RowDataPacket } from 'mysql2';
 import { databasePool } from '../config/database.js';
+import { env } from '../config/env.js';
 import { currencyService } from '../services/currency.service.js';
 import { feedingConsumptionService } from '../services/feeding-consumption.service.js';
 
@@ -200,9 +201,10 @@ export const ownerDashboardRepository = {
       rows(
         `SELECT s.id,p.name plan,p.code planCode,s.billing_period billingPeriod,s.start_date startDate,
         s.end_date endDate,s.next_billing_date nextBillingDate,s.currency,s.status,
+        s.cancel_at_period_end cancelAtPeriodEnd,s.stripe_subscription_id IS NOT NULL managedByStripe,
         JSON_OBJECTAGG(pl.limit_code,pl.limit_value) limits
         FROM subscriptions s JOIN plans p ON p.id=s.plan_id LEFT JOIN plan_limits pl ON pl.plan_id=p.id
-        WHERE s.organization_id=? AND s.status IN ('TRIAL','ACTIVE') GROUP BY s.id ORDER BY s.id DESC LIMIT 1`,
+        WHERE s.organization_id=? AND s.status IN ('TRIAL','ACTIVE','PAYMENT_FAILED') GROUP BY s.id ORDER BY s.id DESC LIMIT 1`,
         [organizationId],
       ),
       rows(
@@ -285,6 +287,11 @@ export const ownerDashboardRepository = {
     billingPeriod: 'MONTHLY' | 'ANNUAL',
     ranchId: number,
   ) {
+    // Con cobros reales activos, el cambio de plan solo puede pasar por Stripe.
+    if (env.STRIPE_SECRET_KEY)
+      throw new OwnerDataError(
+        'Los cambios de plan se pagan con tarjeta. Hazlo desde la versión web de GanadoIA.',
+      );
     const connection = await databasePool.getConnection();
     try {
       await connection.beginTransaction();

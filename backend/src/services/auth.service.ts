@@ -221,6 +221,8 @@ export const authService = {
   ) {
     const user = await authRepository.findUserById(userId);
     if (!user) throw new AppError(404, 'Usuario no encontrado.');
+    if (user.onboarding_completed)
+      return { message: 'Configuración inicial completada.', onboardingCompleted: true };
     await authRepository.saveOnboarding(userId, input);
     return { message: 'Configuración inicial completada.', onboardingCompleted: true };
   },

@@ -5,6 +5,7 @@ import { RecoveryPage } from './views/auth/RecoveryPage';
 import { RegisterPage } from './views/auth/RegisterPage';
 import { SecurityPage } from './views/auth/SecurityPage';
 import { PaymentPage } from './views/commerce/PaymentPage';
+import { TrialPaymentPage } from './views/commerce/TrialPaymentPage';
 import { PaymentSuccessPage } from './views/commerce/PaymentSuccessPage';
 import { ChangePlanPaymentPage } from './views/commerce/ChangePlanPaymentPage';
 import { PlansPage } from './views/commerce/PlansPage';
@@ -25,6 +26,7 @@ function App() {
       <Route path="/pago" element={<PaymentPage />} />
       <Route path="/pago-completado" element={<PaymentSuccessPage />} />
       <Route path="/cambiar-plan" element={<ChangePlanPaymentPage />} />
+      <Route path="/activar-prueba" element={<TrialPaymentPage />} />
       <Route path="/configuracion-inicial" element={<OnboardingPage />} />
       <Route path="/recuperar-contrasena" element={<RecoveryPage />} />
       <Route path="/security" element={<SecurityPage />} />

@@ -1,6 +1,7 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { CheckCircle2 } from 'lucide-react';
 import { Navigate } from 'react-router-dom';
+import { ownerDashboardApi } from '../../controllers/owner-dashboard.controller';
 import { authApi } from '../../controllers/auth.controller';
 import type { AuthUser } from '../../models/auth.model';
 import { persistentSession } from '../../models/session.model';
@@ -175,11 +176,25 @@ export function OnboardingPage() {
     try {
       await authApi.completeOnboarding({
         ...draft,
-        planCode: sessionStorage.getItem('selectedPlan') ?? 'standard',
+        planCode: 'BASIC',
       });
       persistentSession.saveUser({ ...user, onboardingCompleted: true });
       persistentSession.saveRanch(draft);
       sessionStorage.removeItem('onboardingDraft');
+      const selected = sessionStorage.getItem('selectedPlan') ?? 'basic';
+      if (selected.toLowerCase() !== 'basic') {
+        const available = await ownerDashboardApi.plans(draft.country);
+        const plan = available.find(
+          (item) => String(item.code).toLowerCase() === selected.toLowerCase(),
+        );
+        if (plan) {
+          sessionStorage.setItem('changePlan', JSON.stringify(plan));
+          sessionStorage.removeItem('selectedPlan');
+          window.location.replace('/cambiar-plan');
+          return;
+        }
+      }
+      sessionStorage.removeItem('selectedPlan');
       window.location.replace('/propietario/dashboard');
     } catch (caught) {
       setError(getFormError(caught));

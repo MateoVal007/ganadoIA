@@ -53,6 +53,7 @@ import {
   type LucideIcon,
 } from 'lucide-react';
 import { ownerDashboardApi, type OwnerData } from '../../controllers/owner-dashboard.controller';
+import { billingApi, type BillingStatus } from '../../controllers/billing.controller';
 import { metalCardHandlers } from '../../utils/metal-card';
 import { useMobileNav } from '../../hooks/useMobileNav';
 import { PageSkeleton } from '../../components/PageSkeleton';
@@ -567,6 +568,7 @@ const statusLabels: Record<string, string> = {
   INACTIVE: 'Inactivo',
   PENDING: 'Pendiente',
   TRIAL: 'Prueba',
+  PAYMENT_FAILED: 'Pago rechazado',
   HEALTHY: 'Sana',
   SICK: 'Enferma',
   IN_TREATMENT: 'En tratamiento',
@@ -4146,6 +4148,84 @@ function Ranchos({ data, onChanged, notify }: Omit<ModuleActionProps, 'canWrite'
     </>
   );
 }
+/** Método de pago, avisos de cobro y acceso al portal de facturación de Stripe. */
+function BillingPanel() {
+  const navigate = useNavigate();
+  const [billing, setBilling] = useState<BillingStatus | null>(null);
+  const [opening, setOpening] = useState(false);
+  const [error, setError] = useState('');
+  useEffect(() => {
+    billingApi
+      .status()
+      .then(setBilling)
+      .catch(() => setBilling(null));
+  }, []);
+  if (!billing?.enabled) return null;
+  const openPortal = async () => {
+    setOpening(true);
+    setError('');
+    try {
+      window.location.assign((await billingApi.portal()).url);
+    } catch (caught) {
+      setError(getFormError(caught));
+      setOpening(false);
+    }
+  };
+  const warning =
+    billing.status === 'past_due'
+      ? {
+          title: 'No pudimos cobrar tu suscripción',
+          body: 'Actualiza tu tarjeta para evitar la suspensión del servicio.',
+        }
+      : billing.localStatus === 'TRIAL' && !billing.hasPaymentMethod
+        ? {
+            title: 'Elige cómo continuar después de tu prueba anterior',
+            body: `Tu prueba vence el ${date(billing.endDate)}. Puedes utilizar Básico gratis o adquirir un plan de pago.`,
+          }
+        : billing.cancelAtPeriodEnd
+          ? {
+              title: 'Tu suscripción no se renovará',
+              body: `Seguirás teniendo acceso hasta el ${date(billing.endDate)}.`,
+            }
+          : null;
+  return (
+    <Card>
+      <h2>Método de pago</h2>
+      {warning && (
+        <div className={styles.alert}>
+          <AlertTriangle size={17} />
+          <div>
+            <strong>{warning.title}</strong>
+            <span>{warning.body}</span>
+          </div>
+        </div>
+      )}
+      {error && <p className={styles.muted}>{error}</p>}
+      <p className={styles.muted}>
+        {billing.card
+          ? `Tarjeta ${billing.card.brand.toUpperCase()} terminada en ${billing.card.last4}. Los cobros se realizan en USD.`
+          : billing.hasPaymentMethod
+            ? 'Método de pago registrado. Los cobros se realizan en USD.'
+            : billing.planCode === 'basic'
+              ? 'Básico es gratuito. No requiere tarjeta ni tiene cobros automáticos.'
+              : 'Aún no registraste un método de pago.'}
+      </p>
+      <div className={styles.actions}>
+        {billing.localStatus === 'TRIAL' && !billing.hasPaymentMethod && (
+          <button className={styles.primary} onClick={() => navigate('/planes')}>
+            <CreditCard size={17} /> Elegir un plan
+          </button>
+        )}
+        {billing.hasCustomer && (
+          <button onClick={openPortal} disabled={opening}>
+            {opening ? 'Abriendo…' : 'Administrar pagos y facturas'}
+          </button>
+        )}
+      </div>
+    </Card>
+  );
+}
+
 function Suscripcion({ data, plans }: { data: OwnerData; plans: Array<Record<string, unknown>> }) {
   const s = data.subscription;
   const navigate = useNavigate();
@@ -4175,7 +4255,13 @@ function Suscripcion({ data, plans }: { data: OwnerData; plans: Array<Record<str
           <Metrics>
             <Metric label="PLAN ACTUAL" value={text(s.plan)} Icon={CreditCard} />
             <Metric label="ESTADO" value={translatedText(s.status)} Icon={CheckCircle2} />
-            <Metric label="FECHA FINAL" value={date(s.endDate)} Icon={CalendarDays} />
+            <Metric
+              label={text(s.planCode).toUpperCase() === 'BASIC' ? 'VIGENCIA' : 'FECHA FINAL'}
+              value={
+                text(s.planCode).toUpperCase() === 'BASIC' ? 'Sin vencimiento' : date(s.endDate)
+              }
+              Icon={CalendarDays}
+            />
           </Metrics>
         </div>
       ) : (
@@ -4183,6 +4269,7 @@ function Suscripcion({ data, plans }: { data: OwnerData; plans: Array<Record<str
           <Empty label="No existe una suscripción activa para la organización." />
         </Card>
       )}
+      <BillingPanel />
       {s && (
         <Card>
           <h2>Uso de límites del plan</h2>
@@ -4224,7 +4311,9 @@ function Suscripcion({ data, plans }: { data: OwnerData; plans: Array<Record<str
               <CreditCard />
               <h2>{text(p.name)}</h2>
               <strong className={styles.metricValue}>
-                {money(p.price, text(p.currency, 'MXN'))}
+                {text(p.code).toLowerCase() === 'basic'
+                  ? 'Gratis'
+                  : `${money(p.priceUsd, 'USD')} / mes`}
               </strong>
               <p>{text(p.description)}</p>
               <ul className={styles.planFeatures}>
@@ -4252,7 +4341,11 @@ function Suscripcion({ data, plans }: { data: OwnerData; plans: Array<Record<str
                 disabled={isCurrent}
                 onClick={() => choosePlan(p)}
               >
-                {isCurrent ? 'Plan actual' : 'Cambiar a este plan'}
+                {isCurrent
+                  ? 'Plan actual'
+                  : text(p.code).toLowerCase() === 'basic'
+                    ? 'Usar Básico gratis'
+                    : `Adquirir ${text(p.name)}`}
               </button>
               <small className={styles.muted}>
                 Convertido desde USD para {text(p.country)} · tipo de cambio referencial
