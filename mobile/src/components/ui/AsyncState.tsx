@@ -14,7 +14,7 @@ type Props = {
 };
 
 // Esqueleto con la forma del contenido: métricas y filas, para que no salte el layout.
-function Skeleton() {
+export function Skeleton() {
   const pulse = useRef(new Animated.Value(0.55)).current;
   useEffect(() => {
     let loop: Animated.CompositeAnimation | undefined;

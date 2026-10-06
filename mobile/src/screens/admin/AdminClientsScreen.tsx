@@ -5,7 +5,7 @@ import { Card } from '../../components/ui/Card';
 import { Badge } from '../../components/ui/Badge';
 import { TextField } from '../../components/ui/TextField';
 import { AsyncState } from '../../components/ui/AsyncState';
-import { text, num } from '../../utils/format';
+import { text, num, money } from '../../utils/format';
 import { colors, spacing } from '../../theme/tokens';
 import { ui } from '../../theme/ui';
 
@@ -64,6 +64,19 @@ export function AdminClientsScreen() {
                     <View style={[styles.trackFill, { width: `${ratio * 100}%` }]} />
                   </View>
                 </View>
+                {/* Ganancias registradas en moneda local, expresadas en USD (referencial). */}
+                <View style={styles.earnings}>
+                  <View style={styles.earningsRow}>
+                    <Text style={styles.meta}>Ganancia del propietario</Text>
+                    <Text style={[styles.profit, num(c.profitUsd) < 0 && styles.loss]}>
+                      {money(c.profitUsd, 'USD')}
+                    </Text>
+                  </View>
+                  <Text style={styles.meta}>
+                    Ingresos {money(c.incomeUsd, 'USD')} · Gastos {money(c.expenseUsd, 'USD')} ·
+                    desde {text(c.localCurrency, 'moneda local')}
+                  </Text>
+                </View>
               </Card>
             );
           }}
@@ -85,4 +98,18 @@ const styles = StyleSheet.create({
   meta: { fontSize: 12, color: colors.muted },
   track: { height: 6, borderRadius: 99, backgroundColor: colors.surfaceMuted, overflow: 'hidden' },
   trackFill: { height: '100%', backgroundColor: colors.green600 },
+  earnings: {
+    gap: 2,
+    paddingTop: spacing.s2,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: colors.border,
+  },
+  earningsRow: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between' },
+  profit: {
+    fontSize: 15,
+    fontWeight: '700',
+    color: colors.green700,
+    fontVariant: ['tabular-nums'],
+  },
+  loss: { color: colors.danger },
 });

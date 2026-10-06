@@ -15,10 +15,8 @@ import {
   FileText,
   Headphones,
   LayoutDashboard,
-  LoaderCircle,
   LogOut,
   Menu,
-  Pencil,
   Plus,
   Search,
   Settings,
@@ -28,7 +26,6 @@ import {
 } from 'lucide-react';
 import {
   platformAdminApi,
-  type PlanInput,
   type PlatformAdminData,
 } from '../../controllers/platform-admin.controller';
 import { persistentSession } from '../../models/session.model';
@@ -37,6 +34,7 @@ import { FeedbackToast } from '../../components/FeedbackToast';
 import { ThemeToggle } from '../../components/ThemeToggle';
 import { ProfileSettings } from '../../components/ProfileSettings';
 import styles from './PlatformAdmin.module.css';
+import { AdminPlans } from './AdminPlans';
 import logoMark from '../../assets/brand/logo-mark.png';
 import { useMobileNav } from '../../hooks/useMobileNav';
 import { PageSkeleton } from '../../components/PageSkeleton';
@@ -146,11 +144,6 @@ const translatedAdminText = (value: unknown) => {
   };
   return labels[raw.trim().toUpperCase()] ?? raw;
 };
-const parseLimits = (plan: Record<string, unknown>) =>
-  (typeof plan.limits === 'string' ? JSON.parse(plan.limits) : (plan.limits ?? {})) as Record<
-    string,
-    number
-  >;
 
 function Dashboard({ data }: { data: PlatformAdminData }) {
   const active = data.subscriptions.filter((s) =>
@@ -251,15 +244,31 @@ function Clients({ data }: { data: PlatformAdminData }) {
   );
   const exportCsv = () => {
     const rows = [
-      ['Propietario', 'Correo', 'Organización', 'Plan', 'Ranchos', 'Animales', 'Colaboradores'],
+      [
+        'Propietario',
+        'Correo',
+        'Organización',
+        'País',
+        'Plan',
+        'Ranchos',
+        'Animales',
+        'Colaboradores',
+        'Ingresos (USD)',
+        'Gastos (USD)',
+        'Ganancia (USD)',
+      ],
       ...clients.map((c) => [
         text(c.owner),
         text(c.email),
         text(c.organization),
+        text(c.country),
         text(c.plan),
         text(c.ranches),
         text(c.animals),
         `${text(c.membersUsed)}/${text(c.memberLimit)}`,
+        num(c.incomeUsd).toFixed(2),
+        num(c.expenseUsd).toFixed(2),
+        num(c.profitUsd).toFixed(2),
       ]),
     ];
     const blob = new Blob(
@@ -343,225 +352,23 @@ function Clients({ data }: { data: PlatformAdminData }) {
                   <i style={{ width: `${pct}%` }} />
                 </div>
               </div>
-            </Card>
-          );
-        })}
-      </div>
-    </>
-  );
-}
-const blankPlan: PlanInput = {
-  code: '',
-  name: '',
-  description: '',
-  monthlyPrice: 0,
-  annualPrice: 0,
-  currency: 'USD',
-  trialDays: 10,
-  recommended: false,
-  limits: { MEMBERS: 3, RANCHES: 1, ANIMALS: 200, AI_QUERIES: 20 },
-};
-function Plans({
-  data,
-  reload,
-  notify,
-}: {
-  data: PlatformAdminData;
-  reload: () => void;
-  notify: (m: string, k?: 'error' | 'success') => void;
-}) {
-  const [editing, setEditing] = useState<{ id?: number; input: PlanInput } | null>(null),
-    [saving, setSaving] = useState(false);
-  const fromPlan = (p: Record<string, unknown>, duplicate = false): PlanInput => {
-    const l = parseLimits(p);
-    return {
-      code: duplicate ? `${text(p.code)}_COPIA` : text(p.code),
-      name: duplicate ? `${text(p.name)} (copia)` : text(p.name),
-      description: text(p.description, ''),
-      monthlyPrice: num(p.monthlyPrice),
-      annualPrice: num(p.annualPrice),
-      currency: 'USD',
-      trialDays: num(p.trialDays),
-      recommended: Boolean(p.recommended),
-      limits: {
-        MEMBERS: num(l.MEMBERS),
-        RANCHES: num(l.RANCHES),
-        ANIMALS: num(l.ANIMALS),
-        AI_QUERIES: num(l.AI_QUERIES),
-      },
-    };
-  };
-  const submit = async (e: FormEvent) => {
-    e.preventDefault();
-    if (!editing) return;
-    setSaving(true);
-    try {
-      const r = await platformAdminApi.savePlan(editing.input, editing.id);
-      notify(r.message);
-      setEditing(null);
-      reload();
-    } catch (err) {
-      notify(getFormError(err), 'error');
-    } finally {
-      setSaving(false);
-    }
-  };
-  return (
-    <>
-      <div className={styles.actions}>
-        <button className={styles.primary} onClick={() => setEditing({ input: blankPlan })}>
-          <Plus />
-          Crear plan
-        </button>
-      </div>
-      <div className={styles.planGrid}>
-        {data.plans.map((p) => {
-          const l = parseLimits(p);
-          return (
-            <Card key={text(p.id)}>
-              <div className={styles.planHeading}>
-                <h2>{text(p.name)}</h2>
-                <Status>{text(p.status)}</Status>
-              </div>
-              <p>{text(p.description)}</p>
-              <div className={styles.prices}>
-                <span>
-                  Mensual <b>{money(p.monthlyPrice, text(p.currency))}</b>
-                </span>
-                <span>
-                  Anual <b>{money(p.annualPrice, text(p.currency))}</b>
-                </span>
-              </div>
-              <ul>
-                <li>{l.MEMBERS < 0 ? 'Colaboradores ilimitados' : `${l.MEMBERS} colaboradores`}</li>
-                <li>{l.RANCHES < 0 ? 'Ranchos ilimitados' : `${l.RANCHES} ranchos`}</li>
-                <li>{l.ANIMALS < 0 ? 'Animales ilimitados' : `${l.ANIMALS} animales`}</li>
-                <li>
-                  {l.AI_QUERIES < 0 ? 'Chat IA ilimitado' : `${l.AI_QUERIES} consultas IA/mes`}
-                </li>
-              </ul>
-              <div className={styles.cardActions}>
-                <button onClick={() => setEditing({ id: num(p.id), input: fromPlan(p) })}>
-                  <Pencil />
-                  Editar
-                </button>
-                <button onClick={() => setEditing({ input: fromPlan(p, true) })}>Duplicar</button>
-                <button
-                  className={styles.danger}
-                  onClick={async () => {
-                    try {
-                      const r = await platformAdminApi.archivePlan(num(p.id));
-                      notify(r.message);
-                      reload();
-                    } catch (e) {
-                      notify(getFormError(e), 'error');
-                    }
-                  }}
-                >
-                  Archivar
-                </button>
+              {/* Las ganancias se registran en la moneda local del rancho; aquí se muestran en USD. */}
+              <div className={styles.clientEarnings}>
+                <div>
+                  <span>Ganancia del propietario</span>
+                  <b data-negative={num(c.profitUsd) < 0 || undefined}>
+                    {money(c.profitUsd, 'USD')}
+                  </b>
+                </div>
+                <small>
+                  Ingresos {money(c.incomeUsd, 'USD')} · Gastos {money(c.expenseUsd, 'USD')} ·
+                  convertido desde {text(c.localCurrency, 'moneda local')} (referencial)
+                </small>
               </div>
             </Card>
           );
         })}
       </div>
-      {editing && (
-        <div className={styles.backdrop} onMouseDown={() => !saving && setEditing(null)}>
-          <section className={styles.modal} onMouseDown={(e) => e.stopPropagation()}>
-            <header>
-              <h2>{editing.id ? 'Editar plan' : 'Crear plan'}</h2>
-              <button onClick={() => setEditing(null)}>
-                <X />
-              </button>
-            </header>
-            <form onSubmit={submit}>
-              <div className={styles.formGrid}>
-                {[
-                  ['code', 'Código'],
-                  ['name', 'Nombre'],
-                  ['monthlyPrice', 'Precio mensual'],
-                  ['annualPrice', 'Precio anual'],
-                  ['trialDays', 'Días de prueba'],
-                ].map(([key, label]) => (
-                  <label key={key}>
-                    {label}
-                    <input
-                      required
-                      type={key.includes('Price') || key === 'trialDays' ? 'number' : 'text'}
-                      value={String(editing.input[key as keyof PlanInput])}
-                      onChange={(e) =>
-                        setEditing({
-                          ...editing,
-                          input: {
-                            ...editing.input,
-                            [key]:
-                              key.includes('Price') || key === 'trialDays'
-                                ? Number(e.target.value)
-                                : e.target.value,
-                          },
-                        })
-                      }
-                    />
-                  </label>
-                ))}
-                <label>
-                  Moneda base
-                  <input value="USD" readOnly aria-readonly="true" />
-                </label>
-                <label className={styles.full}>
-                  Descripción
-                  <textarea
-                    value={editing.input.description}
-                    onChange={(e) =>
-                      setEditing({
-                        ...editing,
-                        input: { ...editing.input, description: e.target.value },
-                      })
-                    }
-                  />
-                </label>
-                {Object.entries(editing.input.limits).map(([key, value]) => (
-                  <label key={key}>
-                    {
-                      (
-                        {
-                          MEMBERS: 'Colaboradores',
-                          RANCHES: 'Ranchos',
-                          ANIMALS: 'Animales',
-                          AI_QUERIES: 'Consultas IA',
-                        } as Record<string, string>
-                      )[key]
-                    }
-                    <input
-                      type="number"
-                      min="-1"
-                      required
-                      value={value}
-                      onChange={(e) =>
-                        setEditing({
-                          ...editing,
-                          input: {
-                            ...editing.input,
-                            limits: { ...editing.input.limits, [key]: Number(e.target.value) },
-                          },
-                        })
-                      }
-                    />
-                  </label>
-                ))}
-              </div>
-              <footer>
-                <button type="button" onClick={() => setEditing(null)}>
-                  Cancelar
-                </button>
-                <button className={styles.primary} disabled={saving}>
-                  {saving ? <LoaderCircle className={styles.spin} /> : <CheckCircle2 />}Guardar
-                </button>
-              </footer>
-            </form>
-          </section>
-        </div>
-      )}
     </>
   );
 }
@@ -830,7 +637,7 @@ export function PlatformAdminPage() {
           ) : active === 'clientes' ? (
             <Clients data={data} />
           ) : active === 'planes' ? (
-            <Plans
+            <AdminPlans
               data={data}
               reload={load}
               notify={(message, kind = 'success') => setToast({ message, kind })}

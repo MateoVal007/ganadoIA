@@ -3,7 +3,6 @@ import { Navigate, useNavigate } from 'react-router-dom';
 import { FeedbackToast, type FeedbackNotice } from '../../components/FeedbackToast';
 import { authApi } from '../../controllers/auth.controller';
 import type { RegisterUserInput } from '../../models/auth.model';
-import { plans } from '../../models/commerce.model';
 import { getFormError } from '../auth/form-error';
 import styles from './Commerce.module.css';
 
@@ -20,7 +19,7 @@ export function PaymentPage() {
   const planId = sessionStorage.getItem('selectedPlan');
   if (!raw || !planId) return <Navigate to="/planes" replace />;
   const buyer = JSON.parse(raw) as RegisterUserInput;
-  const plan = plans.find((item) => item.id === planId);
+  const planName = sessionStorage.getItem('selectedPlanName') ?? planId;
 
   async function pay(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -46,20 +45,14 @@ export function PaymentPage() {
     <main className={styles.page}>
       <header className={styles.header}>
         <div className={styles.brand}>GanadoIA</div>
-        <h1>
-          {planId === 'basic' ? 'Comienza gratis' : `Adquiere el plan ${plan?.name ?? planId}`}
-        </h1>
-        <p className={styles.subtitle}>
-          {planId === 'basic'
-            ? 'Básico gratuito · sin tarjeta'
-            : 'Crea tu cuenta para continuar con el pago seguro'}
-        </p>
+        <h1>Prueba {planName} gratis</h1>
+        <p className={styles.subtitle}>20 días sin cobro · sin tarjeta para comenzar</p>
       </header>
       <section className={styles.card}>
         <p>
-          {planId === 'basic'
-            ? 'Configura tu rancho y utiliza Básico gratis, sin tarjeta ni cobros automáticos.'
-            : 'Primero crea y verifica tu cuenta y configura tu rancho. Después pagarás con tarjeta dentro de la app; el plan se activa al confirmar el pago.'}
+          Crea y verifica tu cuenta, configura tu rancho y usa el plan {planName} durante 20 días
+          sin pagar. Al terminar la prueba deberás pagar el plan con tarjeta para seguir usando
+          GanadoIA; si no lo haces en los 30 días siguientes, se eliminarán los datos de tu cuenta.
         </p>
         <form className={styles.form} onSubmit={pay}>
           <button

@@ -1,3 +1,5 @@
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { SELECTED_PLAN_KEY } from '../../services/commerce/commerce.api';
 import { useState } from 'react';
 import { ScrollView, Text, StyleSheet, View, Pressable } from 'react-native';
 import { TextField } from '../../components/ui/TextField';
@@ -17,7 +19,8 @@ export function OnboardingScreen() {
   const { token, user, updateUser } = useAuth();
   const [organizationName, setOrganizationName] = useState('');
   const [ranchName, setRanchName] = useState('');
-  const [country, setCountry] = useState('Bolivia');
+  // El primer rancho queda en el país con el que se registró la cuenta.
+  const [country, setCountry] = useState(user?.country ?? 'Bolivia');
   const [department, setDepartment] = useState('');
   const [city, setCity] = useState('');
   const [productionType, setProductionType] = useState('Engorde');
@@ -37,11 +40,15 @@ export function OnboardingScreen() {
         department,
         city,
         productionType,
-        planCode: 'STANDARD',
+        // El plan elegido antes de registrarse empieza como prueba gratuita.
+        planCode: (
+          (await AsyncStorage.getItem(SELECTED_PLAN_KEY).catch(() => null)) ?? 'BASIC'
+        ).toUpperCase(),
         zones: [],
         animals: [],
         collaborators: [],
       });
+      await AsyncStorage.removeItem(SELECTED_PLAN_KEY).catch(() => undefined);
       await updateUser({ ...user, onboardingCompleted: true });
     } catch (caught) {
       setError(getFormError(caught));
@@ -65,17 +72,21 @@ export function OnboardingScreen() {
       />
       <TextField label="Nombre del rancho" value={ranchName} onChangeText={setRanchName} />
       <View style={{ gap: spacing.s1 }}>
-        <Text style={styles.label}>País</Text>
+        <Text style={styles.label}>País de tu cuenta</Text>
         <View style={styles.chipRow}>
-          {countries.map((item) => (
-            <Pressable
-              key={item}
-              onPress={() => setCountry(item)}
-              style={[styles.chip, country === item && styles.chipActive]}
-            >
-              <Text style={country === item ? styles.chipTextActive : styles.chipText}>{item}</Text>
-            </Pressable>
-          ))}
+          {countries
+            .filter((item) => !user?.country || item === user.country)
+            .map((item) => (
+              <Pressable
+                key={item}
+                onPress={() => setCountry(item)}
+                style={[styles.chip, country === item && styles.chipActive]}
+              >
+                <Text style={country === item ? styles.chipTextActive : styles.chipText}>
+                  {item}
+                </Text>
+              </Pressable>
+            ))}
         </View>
       </View>
       <TextField label="Departamento" value={department} onChangeText={setDepartment} />

@@ -1,7 +1,6 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { CheckCircle2 } from 'lucide-react';
 import { Navigate } from 'react-router-dom';
-import { ownerDashboardApi } from '../../controllers/owner-dashboard.controller';
 import { authApi } from '../../controllers/auth.controller';
 import type { AuthUser } from '../../models/auth.model';
 import { persistentSession } from '../../models/session.model';
@@ -174,27 +173,16 @@ export function OnboardingPage() {
     setSaving(true);
     setError('');
     try {
+      // El plan elegido empieza como prueba gratuita; el cobro llega al terminar la prueba.
       await authApi.completeOnboarding({
         ...draft,
-        planCode: 'BASIC',
+        planCode: (sessionStorage.getItem('selectedPlan') ?? 'basic').toUpperCase(),
       });
       persistentSession.saveUser({ ...user, onboardingCompleted: true });
       persistentSession.saveRanch(draft);
       sessionStorage.removeItem('onboardingDraft');
-      const selected = sessionStorage.getItem('selectedPlan') ?? 'basic';
-      if (selected.toLowerCase() !== 'basic') {
-        const available = await ownerDashboardApi.plans(draft.country);
-        const plan = available.find(
-          (item) => String(item.code).toLowerCase() === selected.toLowerCase(),
-        );
-        if (plan) {
-          sessionStorage.setItem('changePlan', JSON.stringify(plan));
-          sessionStorage.removeItem('selectedPlan');
-          window.location.replace('/cambiar-plan');
-          return;
-        }
-      }
       sessionStorage.removeItem('selectedPlan');
+      sessionStorage.removeItem('selectedPlanName');
       window.location.replace('/propietario/dashboard');
     } catch (caught) {
       setError(getFormError(caught));
@@ -246,7 +234,7 @@ export function OnboardingPage() {
               </label>
               <div className={styles.row}>
                 <label className={styles.field}>
-                  País
+                  País de tu cuenta
                   <select
                     name="country"
                     value={draft.country}
@@ -259,9 +247,12 @@ export function OnboardingPage() {
                       })
                     }
                   >
-                    {countries.map((item) => (
-                      <option key={item}>{item}</option>
-                    ))}
+                    {/* El rancho queda en el país con el que se registró la cuenta. */}
+                    {countries
+                      .filter((item) => !user?.country || item === user.country)
+                      .map((item) => (
+                        <option key={item}>{item}</option>
+                      ))}
                   </select>
                 </label>
                 <label className={styles.field}>

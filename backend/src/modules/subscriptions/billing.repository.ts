@@ -34,6 +34,29 @@ export interface StripeSubscriptionSnapshot {
 // Estados que representan la suscripción vigente de una organización.
 const CURRENT_STATUSES = "('TRIAL','ACTIVE','PAYMENT_PENDING','PAYMENT_FAILED')";
 
+/**
+ * Una suscripción da acceso si está activa o en prueba. Las de Stripe se renuevan por webhook,
+ * así que valen por su estado; las locales (prueba de 20 días) solo hasta su fecha de fin.
+ * No hay planes gratuitos: una organización con suscripciones pero ninguna vigente queda
+ * bloqueada hasta pagar (prueba terminada, cobro fallido, suspendida o cancelada).
+ */
+const VALID_SUBSCRIPTION = `s.status IN ('TRIAL','ACTIVE')
+  AND (s.stripe_subscription_id IS NOT NULL OR s.end_date>NOW())`;
+const HAS_VALID = `EXISTS(SELECT 1 FROM subscriptions s WHERE s.organization_id=o.id AND ${VALID_SUBSCRIPTION})`;
+const HAS_ANY = 'EXISTS(SELECT 1 FROM subscriptions s WHERE s.organization_id=o.id)';
+/** Condición SQL (sobre el alias o de organizations) de una organización sin pago vigente. */
+export const ORGANIZATION_LOCKED = `(NOT ${HAS_VALID} AND ${HAS_ANY})`;
+/** Días que se conservan los datos de una organización sin pago antes de eliminarlos. */
+export const PURGE_AFTER_DAYS = 30;
+
+export interface OrganizationAccess {
+  organizationId: number;
+  organizationName: string;
+  isOwner: boolean;
+  locked: boolean;
+  paymentLapsedAt: Date | null;
+}
+
 export const billingRepository = {
   async ownerOrganization(userId: number): Promise<BillingOrganization | null> {
     const [organization] = await rows(
@@ -108,35 +131,6 @@ export const billingRepository = {
       [organizationId],
     );
     return result.map((row) => String(row.id));
-  },
-
-  async activateBasic(organizationId: number) {
-    const plan = await this.planByCode('BASIC');
-    if (!plan) throw new Error('El plan Básico no está disponible.');
-    const connection = await databasePool.getConnection();
-    try {
-      await connection.beginTransaction();
-      await connection.query('SELECT id FROM organizations WHERE id=? FOR UPDATE', [
-        organizationId,
-      ]);
-      await connection.execute(
-        `UPDATE subscriptions SET status='CANCELLED',cancelled_at=NOW()
-         WHERE organization_id=? AND status IN ${CURRENT_STATUSES}`,
-        [organizationId],
-      );
-      await connection.execute(
-        `INSERT INTO subscriptions
-         (organization_id,plan_id,billing_period,start_date,end_date,agreed_price,currency,status)
-         VALUES (?,?,'FREE',NOW(),NULL,0,'USD','ACTIVE')`,
-        [organizationId, plan.id],
-      );
-      await connection.commit();
-    } catch (error) {
-      await connection.rollback();
-      throw error;
-    } finally {
-      connection.release();
-    }
   },
 
   /** Refleja en la base local el estado que Stripe reporta para una suscripción. */
@@ -252,5 +246,70 @@ export const billingRepository = {
       eventId,
       type,
     ]);
+  },
+
+  /** Organizaciones del usuario (propia o como colaborador) y si su suscripción está vencida. */
+  async accessByUser(userId: number): Promise<OrganizationAccess[]> {
+    const result = await rows(
+      `SELECT o.id organizationId,o.name organizationName,o.owner_user_id=? isOwner,
+        o.payment_lapsed_at paymentLapsedAt,${ORGANIZATION_LOCKED} locked
+       FROM organizations o
+       WHERE o.status='ACTIVE' AND o.deleted_at IS NULL AND (o.owner_user_id=? OR EXISTS (
+         SELECT 1 FROM organization_users ou
+         WHERE ou.organization_id=o.id AND ou.user_id=? AND ou.status='ACTIVE'
+       ))`,
+      [userId, userId, userId],
+    );
+    return result.map((row) => ({
+      organizationId: Number(row.organizationId),
+      organizationName: String(row.organizationName),
+      isOwner: Boolean(row.isOwner),
+      locked: Boolean(row.locked),
+      paymentLapsedAt: row.paymentLapsedAt ? new Date(row.paymentLapsedAt) : null,
+    }));
+  },
+
+  /** Última suscripción de la organización: es la que el propietario debe renovar. */
+  async latestLapsed(organizationId: number) {
+    const [subscription] = await rows(
+      `SELECT s.id,s.status,s.end_date endDate,s.billing_period billingPeriod,
+        s.stripe_subscription_id stripeSubscriptionId,LOWER(p.code) planCode,p.name planName
+       FROM subscriptions s JOIN plans p ON p.id=s.plan_id
+       WHERE s.organization_id=? AND s.status<>'PAYMENT_PENDING'
+       ORDER BY s.id DESC LIMIT 1`,
+      [organizationId],
+    );
+    return subscription
+      ? {
+          id: Number(subscription.id),
+          status: String(subscription.status) as LocalSubscriptionStatus,
+          endDate: subscription.endDate ? new Date(subscription.endDate) : null,
+          billingPeriod: String(subscription.billingPeriod),
+          stripeSubscriptionId: subscription.stripeSubscriptionId
+            ? String(subscription.stripeSubscriptionId)
+            : null,
+          planCode: String(subscription.planCode),
+          planName: String(subscription.planName),
+        }
+      : null;
+  },
+
+  /** Registra desde cuándo la organización no tiene pago (inicio del plazo de eliminación). */
+  async markLapsed(organizationId: number) {
+    await databasePool.execute(
+      'UPDATE organizations SET payment_lapsed_at=NOW() WHERE id=? AND payment_lapsed_at IS NULL',
+      [organizationId],
+    );
+    const [row] = await rows('SELECT payment_lapsed_at lapsedAt FROM organizations WHERE id=?', [
+      organizationId,
+    ]);
+    return row?.lapsedAt ? new Date(row.lapsedAt) : new Date();
+  },
+
+  async ranchOrganization(ranchId: number) {
+    const [ranch] = await rows('SELECT organization_id organizationId FROM ranches WHERE id=? LIMIT 1', [
+      ranchId,
+    ]);
+    return ranch ? Number(ranch.organizationId) : null;
   },
 };

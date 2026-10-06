@@ -7,6 +7,7 @@ import { LoginScreen } from '../screens/auth/LoginScreen';
 import { RecoveryScreen } from '../screens/auth/RecoveryScreen';
 import type { RegisterUserInput } from '../types/auth';
 import { colors } from '../theme/tokens';
+import { useAuth } from '../context/AuthContext';
 
 export type AuthStackParamList = {
   Landing: undefined;
@@ -20,8 +21,10 @@ export type AuthStackParamList = {
 const Stack = createNativeStackNavigator<AuthStackParamList>();
 
 export function AuthNavigator() {
+  const { authEntry } = useAuth();
   return (
     <Stack.Navigator
+      initialRouteName={authEntry}
       screenOptions={{
         // El título vive dentro de cada pantalla (serif de la marca); la barra solo lleva "Atrás".
         headerTitle: '',

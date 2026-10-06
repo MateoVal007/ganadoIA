@@ -31,7 +31,6 @@ export function ChangePlanPaymentPage() {
   if (!persistentSession.token()) return <Navigate to="/login" replace />;
   if (!raw) return <Navigate to="/propietario/suscripcion" replace />;
   const plan = JSON.parse(raw) as Record<string, unknown>;
-  const free = String(plan.code).toLowerCase() === 'basic';
   const limits = (
     typeof plan.limits === 'string' ? JSON.parse(plan.limits) : (plan.limits ?? {})
   ) as Record<string, number>;
@@ -88,15 +87,11 @@ export function ChangePlanPaymentPage() {
     <main className={styles.page}>
       <header className={styles.header}>
         <div className={styles.brand}>GanadoIA</div>
-        <h1>{free ? 'Activar Básico gratuito' : `Adquirir el plan ${String(plan.name)}`}</h1>
-        <p className={styles.subtitle}>
-          {free
-            ? 'Sin tarjeta ni cobros automáticos.'
-            : 'Pago seguro con tarjeta procesado por Stripe.'}
-        </p>
+        <h1>{`Adquirir el plan ${String(plan.name)}`}</h1>
+        <p className={styles.subtitle}>Pago seguro con tarjeta procesado por Stripe.</p>
       </header>
       <section className={styles.card}>
-        {testMode && !free && (
+        {testMode && (
           <div className={styles.notice}>
             Modo de prueba de Stripe: utiliza una tarjeta de prueba. No se cobra dinero real.
           </div>
@@ -125,37 +120,30 @@ export function ChangePlanPaymentPage() {
           />
         ) : (
           <form className={styles.form} onSubmit={submit}>
-            {!free && (
-              <label className={styles.field}>
-                Periodo
-                <select
-                  value={period}
-                  onChange={(e) => setPeriod(e.target.value as BillingPeriod)}
-                  disabled={Boolean(success)}
-                >
-                  <option value="MONTHLY">Mensual · {usd(plan.priceUsd)}</option>
-                  <option value="ANNUAL">Anual · {usd(plan.annualPriceUsd)}</option>
-                </select>
-              </label>
-            )}
+            <label className={styles.field}>
+              Periodo
+              <select
+                value={period}
+                onChange={(e) => setPeriod(e.target.value as BillingPeriod)}
+                disabled={Boolean(success)}
+              >
+                <option value="MONTHLY">Mensual · {usd(plan.priceUsd)}</option>
+                <option value="ANNUAL">Anual · {usd(plan.annualPriceUsd)}</option>
+              </select>
+            </label>
             <small>
-              {free ? (
-                'Básico es gratuito. Si tienes un plan pagado, se cancelará inmediatamente; no se reembolsa el período ya pagado.'
-              ) : (
-                <>
-                  El cobro se realiza en dólares (USD). Equivale aprox. a{' '}
-                  {Number(period === 'ANNUAL' ? plan.annualPrice : plan.price).toLocaleString()}{' '}
-                  {String(plan.currency)}; tu banco aplica el tipo de cambio final. Si ya tienes un
-                  plan pagado, Stripe calcula la diferencia proporcional. La suscripción se renueva
-                  automáticamente y puedes cancelarla desde Mi Suscripción.
-                </>
-              )}
+              El cobro se realiza en dólares (USD). Equivale aprox. a{' '}
+              {Number(period === 'ANNUAL' ? plan.annualPrice : plan.price).toLocaleString()}{' '}
+              {String(plan.currency)}; tu banco aplica el tipo de cambio final. Si ya tienes un plan
+              pagado, Stripe calcula la diferencia proporcional. Si estás en tu prueba gratuita, el
+              pago la termina y activa el plan de inmediato. La suscripción se renueva
+              automáticamente y puedes cancelarla desde Mi Suscripción.
             </small>
             <button
               className={`${styles.button} ${styles.primary}`}
               disabled={loading || Boolean(success)}
             >
-              {loading ? 'Procesando…' : free ? 'Activar Básico gratis' : 'Continuar al pago'}
+              {loading ? 'Procesando…' : 'Continuar al pago'}
             </button>
           </form>
         )}

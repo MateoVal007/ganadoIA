@@ -163,7 +163,11 @@ const feedingPlanSchema = z
     message: 'La fecha final debe ser igual o posterior a la inicial.',
   });
 const planChangeSchema = z.object({
-  planCode: z.enum(['BASIC', 'STANDARD', 'PREMIUM', 'PLATINUM']),
+  planCode: z
+    .string()
+    .trim()
+    .toUpperCase()
+    .regex(/^[A-Z0-9_]{2,60}$/),
   billingPeriod: z.enum(['MONTHLY', 'ANNUAL']),
   ranchId,
 });
@@ -291,6 +295,7 @@ export const ownerDashboardController = {
       await ownerDashboardRepository.data(
         userId(request),
         ranchId.optional().parse(request.query.ranchId),
+        request.lockedOrganizationIds,
       ),
     )) satisfies RequestHandler,
   markNotificationsRead: (async (request, response) => {

@@ -6,6 +6,8 @@ import {
   type BillingOrganization,
   type LocalSubscriptionStatus,
 } from './billing.repository.js';
+import { subscriptionAccess } from './subscription-access.js';
+import { PURGE_AFTER_DAYS } from './billing.repository.js';
 
 export type BillingPeriod = 'MONTHLY' | 'ANNUAL';
 
@@ -132,10 +134,7 @@ async function syncSubscription(subscription: Stripe.Subscription) {
     cancelAtPeriodEnd,
     cancelledAt: fromUnix(subscription.canceled_at),
   });
-  if (['canceled', 'incomplete_expired'].includes(subscription.status)) {
-    const current = await billingRepository.currentSubscription(organizationId);
-    if (!current) await billingRepository.activateBasic(organizationId);
-  }
+  // Sin planes gratuitos: una suscripción cancelada deja la organización bloqueada hasta pagar.
   return localId;
 }
 
@@ -239,6 +238,25 @@ function paymentResult(subscription: Stripe.Subscription): BillingIntentResult {
   };
 }
 
+/** Factura abierta de una suscripción de Stripe cuyo cobro de renovación falló. */
+async function outstandingInvoice(organizationId: number) {
+  const lapsed = await billingRepository.latestLapsed(organizationId);
+  if (!lapsed?.stripeSubscriptionId) return null;
+  const subscription = await stripe().subscriptions.retrieve(lapsed.stripeSubscriptionId, {
+    expand: ['latest_invoice.confirmation_secret'],
+  });
+  const invoice = subscription.latest_invoice;
+  if (
+    !['past_due', 'unpaid'].includes(subscription.status) ||
+    typeof invoice !== 'object' ||
+    !invoice ||
+    invoice.status !== 'open' ||
+    invoice.amount_remaining <= 0
+  )
+    return null;
+  return { subscription, invoice };
+}
+
 export const billingService = {
   config() {
     return {
@@ -278,6 +296,67 @@ export const billingService = {
     };
   },
 
+  /** Qué ve el propietario con la suscripción vencida: el plan a renovar y si hay deuda en Stripe. */
+  async access(userId: number) {
+    const state = await subscriptionAccess.state(userId);
+    const organization = state.ownedOrganization;
+    if (!state.ownerLocked || !organization) return { locked: false };
+    const lapsed = await billingRepository.latestLapsed(organization.organizationId);
+    const lapsedAt =
+      organization.paymentLapsedAt ??
+      (await billingRepository.markLapsed(organization.organizationId));
+    const deletionDate = new Date(lapsedAt.getTime() + PURGE_AFTER_DAYS * 86_400_000);
+    const paymentsEnabled = this.config().enabled;
+    const pending = paymentsEnabled
+      ? await outstandingInvoice(organization.organizationId).catch(() => null)
+      : null;
+    return {
+      locked: true,
+      organizationName: organization.organizationName,
+      planCode: lapsed?.planCode ?? null,
+      planName: lapsed?.planName ?? null,
+      status: lapsed?.status ?? null,
+      endDate: lapsed?.endDate ?? null,
+      billingPeriod: lapsed?.billingPeriod === 'ANNUAL' ? 'ANNUAL' : 'MONTHLY',
+      trialEnded: lapsed?.billingPeriod === 'TRIAL',
+      deletionDate,
+      outstandingUsd: pending ? pending.invoice.amount_remaining / 100 : null,
+      paymentsEnabled,
+    };
+  },
+
+  /** Web: paga la factura pendiente si Stripe la tiene; si no, contrata de nuevo el plan elegido. */
+  async renew(userId: number, planCode: string, period: BillingPeriod): Promise<BillingIntentResult> {
+    const organization = await ownerOrganization(userId);
+    const pending = await outstandingInvoice(organization.id);
+    if (pending)
+      return {
+        ...paymentResult(pending.subscription),
+        message: 'Paga la renovación pendiente para reactivar tu plan.',
+      };
+    return this.changePlan(userId, planCode, period);
+  },
+
+  /** Móvil: devuelve una página de pago alojada por Stripe para abrir en el navegador. */
+  async renewLink(userId: number, planCode: string, period: BillingPeriod, returnUrl: string) {
+    const organization = await ownerOrganization(userId);
+    const pending = await outstandingInvoice(organization.id);
+    if (pending?.invoice.hosted_invoice_url) return { url: pending.invoice.hosted_invoice_url };
+    const customerId = await ensureCustomer(organization);
+    const price = await ensurePrice(planCode, period);
+    const session = await stripe().checkout.sessions.create({
+      mode: 'subscription',
+      customer: customerId,
+      line_items: [{ price: price.id, quantity: 1 }],
+      subscription_data: { metadata: { organizationId: String(organization.id) } },
+      locale: 'es',
+      success_url: `${returnUrl}?estado=pagado`,
+      cancel_url: `${returnUrl}?estado=cancelado`,
+    });
+    if (!session.url) throw new AppError(502, 'Stripe no devolvió el enlace de pago.');
+    return { url: session.url };
+  },
+
   /** Compatibilidad con enlaces antiguos: los planes de pago se compran sin prueba. */
   async startTrial(userId: number, period: BillingPeriod): Promise<BillingIntentResult> {
     const organization = await ownerOrganization(userId);
@@ -291,19 +370,6 @@ export const billingService = {
     period: BillingPeriod,
   ): Promise<BillingIntentResult> {
     const organization = await ownerOrganization(userId);
-    if (planCode.toUpperCase() === 'BASIC') {
-      for (const id of await billingRepository.stripeSubscriptionIds(organization.id)) {
-        const subscription = await stripe().subscriptions.retrieve(id);
-        if (['active', 'trialing', 'past_due', 'incomplete'].includes(subscription.status)) {
-          await stripe().subscriptions.cancel(id);
-        }
-      }
-      await billingRepository.activateBasic(organization.id);
-      return {
-        status: 'updated',
-        message: 'Plan Básico gratuito activado. No se realizarán nuevos cobros.',
-      };
-    }
     const customerId = await ensureCustomer(organization);
     const price = await ensurePrice(planCode, period);
     const subscriptions = await stripe().subscriptions.list({

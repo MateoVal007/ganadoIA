@@ -133,9 +133,12 @@ export function SubscriptionScreen() {
                   code={plan.code}
                   name={plan.name}
                   description={plan.description}
-                  price={money(plan.price, plan.currency)}
+                  color={plan.cardColor}
+                  metallic={plan.cardMetallic == null ? null : Boolean(plan.cardMetallic)}
+                  price={`US$ ${Number(plan.priceUsd ?? plan.price).toFixed(2)}`}
+                  priceNote={`USD por mes · ≈ ${money(plan.price, plan.currency)} referencial`}
                   features={describeLimits(plan.limits)}
-                  badge={isCurrent ? 'Plan actual' : undefined}
+                  badge={isCurrent ? 'Plan actual' : plan.popular ? 'Más popular' : undefined}
                 >
                   <Button
                     label={

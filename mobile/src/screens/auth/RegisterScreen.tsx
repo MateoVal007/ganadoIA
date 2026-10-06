@@ -12,7 +12,7 @@ import { typography } from '../../theme/typography';
 type Props = NativeStackScreenProps<AuthStackParamList, 'Register'>;
 
 export function RegisterScreen({ route, navigation }: Props) {
-  const { planId, planName } = route.params;
+  const { planName } = route.params;
   const [countryCode, setCountryCode] = useState<CountryCode>('BO');
   const [firstName, setFirstName] = useState('');
   const [lastName, setLastName] = useState('');
@@ -37,7 +37,8 @@ export function RegisterScreen({ route, navigation }: Props) {
     <ScrollView style={styles.page} contentContainerStyle={styles.content}>
       <Text style={typography.h1}>Crear cuenta</Text>
       <Text style={[typography.body, { color: colors.muted }]}>
-        Plan {planId}. Serás el propietario administrador de tu primer rancho.
+        Plan {planName} · 20 días de prueba gratis. Serás el propietario administrador de tu
+        primer rancho.
       </Text>
       <TextField label="Nombre" value={firstName} onChangeText={setFirstName} autoCapitalize="words" />
       <TextField label="Apellido" value={lastName} onChangeText={setLastName} autoCapitalize="words" />

@@ -70,6 +70,8 @@ export class AppError extends Error {
   constructor(
     public readonly statusCode: number,
     message: string,
+    // Código estable para que los clientes reaccionen sin depender del texto del mensaje.
+    public readonly code?: string,
   ) {
     super(message);
   }
@@ -82,7 +84,9 @@ export const notFoundHandler: RequestHandler = (_request, response) => {
 export const errorHandler: ErrorRequestHandler = (error, _request, response, _next) => {
   void _next;
   if (error instanceof AppError) {
-    response.status(error.statusCode).json({ message: error.message });
+    response
+      .status(error.statusCode)
+      .json(error.code ? { message: error.message, code: error.code } : { message: error.message });
     return;
   }
 

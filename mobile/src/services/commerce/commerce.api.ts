@@ -17,7 +17,16 @@ export type PlanRow = {
   popular: boolean;
   currency: string;
   limits: Record<string, number>;
+  priceUsd?: number;
+  annualPriceUsd?: number;
+  trialDays?: number;
+  /** Apariencia de la tarjeta elegida por el administrador. */
+  cardColor?: string | null;
+  cardMetallic?: number | boolean | null;
 };
+
+/** Plan elegido antes de registrarse: el onboarding lo usa para iniciar la prueba gratuita. */
+export const SELECTED_PLAN_KEY = 'selectedPlan';
 
 export const commerceApi = {
   plans: (country = 'Bolivia') =>

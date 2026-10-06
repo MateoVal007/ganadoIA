@@ -65,7 +65,12 @@ export const onboardingSchema = z.object({
   city: z.string().trim().min(2).max(100),
   surface: z.string().trim().max(40).optional().default(''),
   productionType: z.string().trim().min(2).max(100),
-  planCode: z.enum(['BASIC', 'STANDARD', 'PREMIUM', 'PLATINUM']).default('BASIC'),
+  planCode: z
+    .string()
+    .trim()
+    .toUpperCase()
+    .regex(/^[A-Z0-9_]{2,60}$/)
+    .default('BASIC'),
   zones: z
     .array(
       z.object({

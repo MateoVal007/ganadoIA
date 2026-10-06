@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { ScrollView, Text, View, StyleSheet, Pressable } from 'react-native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import type { AuthStackParamList } from '../../navigation/AuthNavigator';
@@ -17,11 +17,16 @@ import { typography } from '../../theme/typography';
 type Props = NativeStackScreenProps<AuthStackParamList, 'Login'>;
 
 export function LoginScreen({ navigation }: Props) {
-  const { login } = useAuth();
+  const { login, loginNotice, clearLoginNotice } = useAuth();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [loading, setLoading] = useState(false);
-  const [error, setError] = useState('');
+  // Aviso de una sesión cerrada por suscripción vencida (colaboradores).
+  const [error, setError] = useState(loginNotice);
+  useEffect(() => {
+    if (loginNotice) clearLoginNotice();
+    // Solo se muestra una vez, al abrir el login.
+  }, []);
 
   const submit = async () => {
     setError('');

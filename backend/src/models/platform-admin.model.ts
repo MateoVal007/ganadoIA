@@ -2,6 +2,7 @@ import type { ResultSetHeader, RowDataPacket } from 'mysql2';
 import { databasePool } from '../config/database.js';
 import { AppError } from '../middleware/error-handler.js';
 import bcrypt from 'bcrypt';
+import { currencyForCountry, currencyService } from '../services/currency.service.js';
 
 async function requireAdmin(userId: number) {
   const [rows] = await databasePool.query<RowDataPacket[]>(
@@ -33,6 +34,7 @@ export const platformAdminRepository = {
       databasePool.query<RowDataPacket[]>(
         `SELECT p.id,p.code,p.name,p.description,p.monthly_price monthlyPrice,p.annual_price annualPrice,
          p.currency,p.trial_days trialDays,p.is_recommended recommended,p.status,
+         p.card_color cardColor,p.card_metallic cardMetallic,
          JSON_OBJECTAGG(pl.limit_code,pl.limit_value) limits
          FROM plans p LEFT JOIN plan_limits pl ON pl.plan_id=p.id GROUP BY p.id ORDER BY p.monthly_price`,
       ),
@@ -63,8 +65,32 @@ export const platformAdminRepository = {
          WHERE pa.admin_type='SUPPORT' GROUP BY pa.id,u.id ORDER BY pa.created_at DESC`,
       ),
     ]);
+    // Ganancias de cada propietario: se registran en su moneda local y aquí se expresan en USD.
+    const [totals] = await databasePool.query<RowDataPacket[]>(
+      `SELECT organization_id organizationId,currency,
+       SUM(CASE WHEN transaction_type='INCOME' THEN amount ELSE 0 END) income,
+       SUM(CASE WHEN transaction_type='EXPENSE' THEN amount ELSE 0 END) expense
+       FROM financial_transactions GROUP BY organization_id,currency`,
+    );
+    const usd = new Map<number, { incomeUsd: number; expenseUsd: number }>();
+    for (const row of totals) {
+      const current = usd.get(Number(row.organizationId)) ?? { incomeUsd: 0, expenseUsd: 0 };
+      current.incomeUsd += await currencyService.toUsd(Number(row.income), String(row.currency));
+      current.expenseUsd += await currencyService.toUsd(Number(row.expense), String(row.currency));
+      usd.set(Number(row.organizationId), current);
+    }
+    const round = (value: number) => Math.round(value * 100) / 100;
     return {
-      clients: clients[0],
+      clients: clients[0].map((client) => {
+        const money = usd.get(Number(client.organizationId)) ?? { incomeUsd: 0, expenseUsd: 0 };
+        return {
+          ...client,
+          localCurrency: currencyForCountry(String(client.country ?? '')),
+          incomeUsd: round(money.incomeUsd),
+          expenseUsd: round(money.expenseUsd),
+          profitUsd: round(money.incomeUsd - money.expenseUsd),
+        };
+      }),
       plans: plans[0],
       subscriptions: subscriptions[0],
       payments: payments[0],
@@ -113,6 +139,8 @@ export const platformAdminRepository = {
       currency: string;
       trialDays: number;
       recommended: boolean;
+      cardColor: string;
+      cardMetallic: boolean;
       limits: Record<string, number>;
     },
   ) {
@@ -123,7 +151,7 @@ export const platformAdminRepository = {
       let id = planId;
       if (id) {
         const [result] = await connection.execute<ResultSetHeader>(
-          `UPDATE plans SET code=?,name=?,description=?,monthly_price=?,annual_price=?,currency=?,trial_days=?,is_recommended=? WHERE id=?`,
+          `UPDATE plans SET code=?,name=?,description=?,monthly_price=?,annual_price=?,currency=?,trial_days=?,is_recommended=?,card_color=?,card_metallic=? WHERE id=?`,
           [
             input.code,
             input.name,
@@ -133,13 +161,15 @@ export const platformAdminRepository = {
             'USD',
             input.trialDays,
             input.recommended,
+            input.cardColor,
+            input.cardMetallic,
             id,
           ],
         );
         if (!result.affectedRows) throw new AppError(404, 'Plan no encontrado.');
       } else {
         const [result] = await connection.execute<ResultSetHeader>(
-          `INSERT INTO plans (code,name,description,monthly_price,annual_price,currency,trial_days,is_recommended,status) VALUES (?,?,?,?,?,?,?,?,'ACTIVE')`,
+          `INSERT INTO plans (code,name,description,monthly_price,annual_price,currency,trial_days,is_recommended,card_color,card_metallic,status) VALUES (?,?,?,?,?,?,?,?,?,?,'ACTIVE')`,
           [
             input.code,
             input.name,
@@ -149,6 +179,8 @@ export const platformAdminRepository = {
             'USD',
             input.trialDays,
             input.recommended,
+            input.cardColor,
+            input.cardMetallic,
           ],
         );
         id = result.insertId;
@@ -172,13 +204,40 @@ export const platformAdminRepository = {
     }
   },
 
+  /**
+   * Elimina el plan. Si alguna organización lo contrató alguna vez, se conserva archivado para no
+   * perder su historial de pagos, pero deja de ofrecerse en la web y en la app.
+   */
   async archivePlan(userId: number, planId: number) {
     await requireAdmin(userId);
+    const [used] = await databasePool.query<RowDataPacket[]>(
+      'SELECT 1 FROM subscriptions WHERE plan_id=? LIMIT 1',
+      [planId],
+    );
+    if (used[0]) {
+      const [result] = await databasePool.execute<ResultSetHeader>(
+        "UPDATE plans SET status='ARCHIVED',is_recommended=0 WHERE id=?",
+        [planId],
+      );
+      if (!result.affectedRows) throw new AppError(404, 'Plan no encontrado.');
+      return {
+        message: 'El plan tiene suscripciones registradas: se archivó y ya no se ofrece a clientes.',
+      };
+    }
+    const [result] = await databasePool.execute<ResultSetHeader>('DELETE FROM plans WHERE id=?', [
+      planId,
+    ]);
+    if (!result.affectedRows) throw new AppError(404, 'Plan no encontrado.');
+    return { message: 'Plan eliminado correctamente.' };
+  },
+
+  async restorePlan(userId: number, planId: number) {
+    await requireAdmin(userId);
     const [result] = await databasePool.execute<ResultSetHeader>(
-      "UPDATE plans SET status='ARCHIVED' WHERE id=?",
+      "UPDATE plans SET status='ACTIVE' WHERE id=?",
       [planId],
     );
     if (!result.affectedRows) throw new AppError(404, 'Plan no encontrado.');
-    return { message: 'Plan archivado correctamente.' };
+    return { message: 'Plan publicado nuevamente.' };
   },
 };

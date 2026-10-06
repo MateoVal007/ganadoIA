@@ -8,6 +8,7 @@ import { FirstAccessScreen } from '../screens/auth/FirstAccessScreen';
 import { OnboardingScreen } from '../screens/auth/OnboardingScreen';
 import { AdminNavigator } from './AdminNavigator';
 import { UnsupportedRoleScreen } from '../screens/auth/UnsupportedRoleScreen';
+import { ExpiredSubscriptionScreen } from '../screens/subscription/ExpiredSubscriptionScreen';
 
 const UNSUPPORTED_ROLES = ['SUPPORT'];
 const Stack = createNativeStackNavigator();
@@ -52,6 +53,9 @@ export function RootNavigator() {
           <Stack.Screen name="FirstAccess" component={FirstAccessScreen} />
         ) : needsOnboarding ? (
           <Stack.Screen name="Onboarding" component={OnboardingScreen} />
+        ) : user.subscriptionLocked ? (
+          // Suscripción vencida: la única pantalla disponible es la de pago.
+          <Stack.Screen name="ExpiredSubscription" component={ExpiredSubscriptionScreen} />
         ) : (
           <Stack.Screen name="Main" component={AppNavigator} />
         )}

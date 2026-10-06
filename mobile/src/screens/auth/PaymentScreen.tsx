@@ -2,12 +2,11 @@ import { useState } from 'react';
 import { ScrollView, Text, View, StyleSheet } from 'react-native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import type { AuthStackParamList } from '../../navigation/AuthNavigator';
-import { TextField } from '../../components/ui/TextField';
 import { Button } from '../../components/ui/Button';
 import { Notice } from '../../components/ui/Notice';
 import { authApi } from '../../services/auth/auth.api';
 import { getFormError } from '../../services/api/client';
-import { colors, spacing } from '../../theme/tokens';
+import { colors, radius, spacing } from '../../theme/tokens';
 import { ui } from '../../theme/ui';
 import { typography } from '../../theme/typography';
 
@@ -36,33 +35,28 @@ export function PaymentScreen({ route, navigation }: Props) {
 
   return (
     <ScrollView style={styles.page} contentContainerStyle={styles.content}>
-      <Text style={typography.h1}>Activa tu prueba gratuita</Text>
-      <Text style={[typography.body, { color: colors.muted }]}>Pago simulado · Plan {planName}</Text>
+      <Text style={typography.h1}>Prueba {planName} gratis</Text>
+      <Text style={[typography.body, { color: colors.muted }]}>
+        20 días sin cobro · sin tarjeta para comenzar
+      </Text>
       {notice ? (
         <Notice kind={notice.kind} message={notice.message} />
       ) : (
-        <Text style={[typography.body, { color: colors.muted }]}>
-          Los campos son opcionales para esta simulación.
-        </Text>
+        <View style={styles.steps}>
+          {[
+            'Crea y verifica tu cuenta con el correo que registraste.',
+            'Configura tu rancho y usa todas las funciones del plan durante la prueba.',
+            'Al terminar los 20 días, paga el plan con tarjeta para seguir usando GanadoIA. Si no pagas en los 30 días siguientes, se eliminan los datos de tu cuenta.',
+          ].map((step, index) => (
+            <View key={step} style={styles.step}>
+              <Text style={styles.stepNumber}>{index + 1}</Text>
+              <Text style={styles.stepText}>{step}</Text>
+            </View>
+          ))}
+        </View>
       )}
       {!notice || notice.kind === 'error' ? (
-        <>
-          <TextField label="Nombre en la tarjeta" defaultValue={`${buyer.firstName} ${buyer.lastName}`} />
-          <TextField label="Número de tarjeta" placeholder="0000 0000 0000 0000" keyboardType="numeric" />
-          <View style={{ flexDirection: 'row', gap: spacing.s3 }}>
-            <View style={{ flex: 1 }}>
-              <TextField label="Vencimiento" placeholder="MM/AA" />
-            </View>
-            <View style={{ flex: 1 }}>
-              <TextField label="CVV" placeholder="123" keyboardType="numeric" />
-            </View>
-          </View>
-          <Button
-            label={loading ? 'Procesando…' : 'Simular pago y activar prueba'}
-            onPress={pay}
-            disabled={loading}
-          />
-        </>
+        <Button label="Crear cuenta y empezar la prueba" loading={loading} onPress={pay} />
       ) : (
         <Button
           label="Ir a iniciar sesión"
@@ -76,4 +70,26 @@ export function PaymentScreen({ route, navigation }: Props) {
 const styles = StyleSheet.create({
   page: ui.page,
   content: { ...ui.authContent },
+  steps: { gap: spacing.s3 },
+  step: {
+    flexDirection: 'row',
+    gap: spacing.s3,
+    padding: spacing.s4,
+    borderRadius: radius.md,
+    borderWidth: 1,
+    borderColor: colors.border,
+    backgroundColor: colors.surface,
+  },
+  stepNumber: {
+    width: 26,
+    height: 26,
+    borderRadius: 13,
+    overflow: 'hidden',
+    textAlign: 'center',
+    lineHeight: 26,
+    fontWeight: '700',
+    color: colors.green800,
+    backgroundColor: colors.green50,
+  },
+  stepText: { flex: 1, fontSize: 14, lineHeight: 20, color: colors.text },
 });

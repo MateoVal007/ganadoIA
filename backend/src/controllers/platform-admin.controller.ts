@@ -13,11 +13,18 @@ const planSchema = z.object({
     .transform((value) => value.toUpperCase()),
   name: z.string().trim().min(2).max(100),
   description: z.string().trim().max(2000).optional(),
-  monthlyPrice: z.number().nonnegative(),
-  annualPrice: z.number().nonnegative(),
+  // No hay planes gratuitos; Stripe no cobra montos menores a 0,50 USD.
+  monthlyPrice: z.number().min(0.5, 'El precio mensual debe ser de al menos 0,50 USD.'),
+  annualPrice: z.number().min(0.5, 'El precio anual debe ser de al menos 0,50 USD.'),
   currency: z.literal('USD'),
   trialDays: z.number().int().nonnegative().max(365),
   recommended: z.boolean(),
+  cardColor: z
+    .string()
+    .trim()
+    .regex(/^#[0-9a-fA-F]{6}$/, 'El color de la tarjeta no es válido.')
+    .transform((value) => value.toLowerCase()),
+  cardMetallic: z.boolean(),
   limits: z.object({
     MEMBERS: z.number().int().min(-1),
     RANCHES: z.number().int().min(-1),
@@ -59,6 +66,14 @@ export const platformAdminController = {
         userId(request),
         z.coerce.number().int().positive().parse(request.params.id),
         planSchema.parse(request.body),
+      ),
+    )) satisfies RequestHandler,
+  restorePlan: (async (request, response) =>
+    jsonView(
+      response,
+      await platformAdminRepository.restorePlan(
+        userId(request),
+        z.coerce.number().int().positive().parse(request.params.id),
       ),
     )) satisfies RequestHandler,
   archivePlan: (async (request, response) =>

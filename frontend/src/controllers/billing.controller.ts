@@ -25,6 +25,22 @@ export interface BillingStatus {
   hasCustomer?: boolean;
 }
 
+export interface SubscriptionAccess {
+  locked: boolean;
+  organizationName?: string;
+  planCode?: string | null;
+  planName?: string | null;
+  status?: string | null;
+  endDate?: string | null;
+  billingPeriod?: BillingPeriod;
+  /** La suscripción que terminó era la prueba gratuita. */
+  trialEnded?: boolean;
+  /** Fecha en que se eliminarán los datos si no paga. */
+  deletionDate?: string | null;
+  outstandingUsd?: number | null;
+  paymentsEnabled?: boolean;
+}
+
 const authenticated = () => ({
   headers: { Authorization: `Bearer ${persistentSession.token() ?? ''}` },
 });
@@ -53,6 +69,18 @@ export const billingApi = {
     return (
       await apiClient.post<BillingIntentResult>(
         '/billing/change-plan',
+        { planCode, billingPeriod },
+        { ...authenticated(), timeout: 30_000 },
+      )
+    ).data;
+  },
+  async access() {
+    return (await apiClient.get<SubscriptionAccess>('/billing/access', authenticated())).data;
+  },
+  async renew(planCode: string, billingPeriod: BillingPeriod) {
+    return (
+      await apiClient.post<BillingIntentResult>(
+        '/billing/renew',
         { planCode, billingPeriod },
         { ...authenticated(), timeout: 30_000 },
       )

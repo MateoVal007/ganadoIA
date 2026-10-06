@@ -18,6 +18,7 @@ import { text, num, money, formatDate } from '../../utils/format';
 import { colors, spacing, radius } from '../../theme/tokens';
 import { ui } from '../../theme/ui';
 import { typography } from '../../theme/typography';
+import { accountCountry, localCurrencyFor } from '../../utils/account';
 
 const incomeCategories = [
   'Venta de ganado',
@@ -42,7 +43,6 @@ const expenseCategories = [
   'Equipamiento',
   'Otros gastos',
 ];
-const currencies = ['BOB', 'ARS', 'MXN', 'CLP', 'USD'];
 
 type FormState = {
   type: FinanceType;
@@ -66,13 +66,13 @@ const emptyForm: FormState = {
 export function FinancesScreen() {
   const { data, loading, error, reload } = useOwnerData();
   const { user, token } = useAuth();
+  // Las finanzas se registran siempre en la moneda local de la cuenta.
+  const localCurrency = localCurrencyFor(accountCountry(data?.context, user));
   const [modalOpen, setModalOpen] = useState(false);
   const [editingId, setEditingId] = useState<number | null>(null);
   const [form, setForm] = useState<FormState>(emptyForm);
   const [saving, setSaving] = useState(false);
-  const [notice, setNotice] = useState<{ kind: 'success' | 'error'; message: string } | null>(
-    null,
-  );
+  const [notice, setNotice] = useState<{ kind: 'success' | 'error'; message: string } | null>(null);
 
   const canWrite = user?.role === 'PARTNER';
   const ranchId = data ? num(data.context?.ranchId) : 0;
@@ -92,7 +92,7 @@ export function FinancesScreen() {
 
   const openCreate = () => {
     setEditingId(null);
-    setForm(emptyForm);
+    setForm({ ...emptyForm, currency: localCurrency });
     setNotice(null);
     setModalOpen(true);
   };
@@ -104,8 +104,10 @@ export function FinancesScreen() {
       category: text(finance.category, ''),
       customCategory: '',
       amount: text(finance.amount, ''),
-      currency: text(finance.currency, 'BOB'),
-      date: String(finance.transactionDate ?? '').slice(0, 16).replace('T', ' '),
+      currency: localCurrency,
+      date: String(finance.transactionDate ?? '')
+        .slice(0, 16)
+        .replace('T', ' '),
       description: text(finance.description, ''),
     });
     setNotice(null);
@@ -278,9 +280,9 @@ export function FinancesScreen() {
             keyboardType="numeric"
           />
           <View style={{ gap: spacing.s1 }}>
-            <Text style={styles.label}>Moneda</Text>
+            <Text style={styles.label}>Moneda (local de tu cuenta)</Text>
             <View style={styles.chipRow}>
-              {currencies.map((currency) => (
+              {[localCurrency].map((currency) => (
                 <Pressable
                   key={currency}
                   onPress={() => setForm((f) => ({ ...f, currency }))}
@@ -334,7 +336,12 @@ const styles = StyleSheet.create({
   fabWrap: { position: 'absolute', bottom: spacing.s4, left: spacing.s4, right: spacing.s4 },
   modalPage: ui.modalPage,
   modalContent: ui.modalContent,
-  modalHeader: { ...ui.modalHeader, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+  modalHeader: {
+    ...ui.modalHeader,
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+  },
   label: { fontSize: 14, fontWeight: '600', color: colors.text },
   chipRow: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.s2 },
   chip: {
