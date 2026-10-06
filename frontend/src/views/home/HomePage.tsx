@@ -1,4 +1,13 @@
-import { ArrowRight, BarChart3, Bot, CheckCircle2, HeartPulse, MapPinned } from 'lucide-react';
+import {
+  ArrowRight,
+  BarChart3,
+  Bot,
+  CheckCircle2,
+  Download,
+  HeartPulse,
+  MapPinned,
+  Smartphone,
+} from 'lucide-react';
 import { Link } from 'react-router-dom';
 import hero from '../../assets/cattle-hero.jpg';
 import logoMark from '../../assets/brand/logo-mark.png';
@@ -34,6 +43,10 @@ const benefits = [
   'Soporte integrado',
 ];
 
+const androidApkUrl =
+  import.meta.env.VITE_ANDROID_APK_URL?.trim() ||
+  'https://github.com/CB-PROYECTO-SISTEMAS-2026/PR3A-Sistema-de-Registro-de-Ganado-GSILVA/releases/latest/download/ganadoia.apk';
+
 export function HomePage() {
   return (
     <main className={styles.page}>
@@ -46,6 +59,7 @@ export function HomePage() {
           <nav aria-label="Secciones">
             <a href="#servicios">Servicios</a>
             <a href="#beneficios">Beneficios</a>
+            <a href="#aplicacion">Aplicación móvil</a>
             <Link to="/planes">Planes</Link>
           </nav>
           <div className={styles.navActions}>
@@ -73,6 +87,9 @@ export function HomePage() {
             <Link className={styles.secondary} to="/login">
               Ya tengo una cuenta
             </Link>
+            <a className={styles.download} href={androidApkUrl} download>
+              <Download aria-hidden="true" /> Descargar APK
+            </a>
           </div>
           <ul className={styles.trust}>
             <li>
@@ -138,6 +155,22 @@ export function HomePage() {
             </li>
           ))}
         </ul>
+      </section>
+
+      <section className={styles.mobileApp} id="aplicacion">
+        <span className={styles.mobileIcon} aria-hidden="true">
+          <Smartphone />
+        </span>
+        <div>
+          <h2>Lleva GanadoIA al campo</h2>
+          <p>
+            Instala la aplicación en Android, consulta la información guardada y registra trabajo
+            aun cuando estés sin conexión. Al recuperar internet, podrás sincronizar los cambios.
+          </p>
+        </div>
+        <a className={styles.apkButton} href={androidApkUrl} download>
+          <Download aria-hidden="true" /> Descargar APK para Android
+        </a>
       </section>
 
       <section className={styles.cta}>

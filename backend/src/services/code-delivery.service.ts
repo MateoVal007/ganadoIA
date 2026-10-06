@@ -20,9 +20,37 @@ const transporter = () =>
         : undefined,
   });
 
-const send = async (options: Parameters<ReturnType<typeof transporter>['sendMail']>[0]) => {
+type MailOptions = { from: string; to: string; subject: string; text: string };
+
+const sender = (value: string) => {
+  const match = value.match(/^\s*(.*?)\s*<([^>]+)>\s*$/);
+  return match
+    ? { name: match[1] || 'GanadoIA', email: match[2] }
+    : { name: 'GanadoIA', email: value };
+};
+
+const sendWithBrevo = async (options: MailOptions) => {
+  const response = await fetch('https://api.brevo.com/v3/smtp/email', {
+    method: 'POST',
+    headers: {
+      accept: 'application/json',
+      'api-key': env.BREVO_API_KEY!,
+      'content-type': 'application/json',
+    },
+    body: JSON.stringify({
+      sender: sender(options.from),
+      to: [{ email: options.to }],
+      subject: options.subject,
+      textContent: options.text,
+    }),
+  });
+  if (!response.ok) throw new Error(`Brevo respondió ${response.status}: ${await response.text()}`);
+};
+
+const send = async (options: MailOptions) => {
   try {
-    await transporter().sendMail(options);
+    if (env.BREVO_API_KEY) await sendWithBrevo(options);
+    else await transporter().sendMail(options);
   } catch (error) {
     console.error('No se pudo enviar el correo:', error instanceof Error ? error.message : error);
     throw new AppError(502, 'No se pudo enviar el correo. Intenta nuevamente más tarde.');
@@ -30,7 +58,7 @@ const send = async (options: Parameters<ReturnType<typeof transporter>['sendMail
 };
 
 export function assertMailConfigured() {
-  if (!env.SMTP_HOST || !env.SMTP_USER || !env.SMTP_PASSWORD) {
+  if (!env.BREVO_API_KEY && (!env.SMTP_HOST || !env.SMTP_USER || !env.SMTP_PASSWORD)) {
     throw new AppError(
       503,
       'El envío de correo todavía no está configurado. Contacta al administrador.',

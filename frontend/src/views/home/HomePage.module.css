@@ -70,8 +70,10 @@
 /* Botones */
 .primary,
 .secondary,
+.download,
 .login,
-.ctaButton {
+.ctaButton,
+.apkButton {
   display: inline-flex;
   min-height: 46px;
   padding: 0 20px;
@@ -98,6 +100,16 @@
   box-shadow: 0 1px 2px rgb(10 48 34 / 5%);
   color: var(--text);
 }
+.download {
+  border: 1px solid color-mix(in srgb, var(--green-600) 38%, var(--border));
+  background: color-mix(in srgb, var(--green-50) 72%, var(--surface));
+  color: var(--green-800);
+}
+.download svg,
+.apkButton svg {
+  width: 18px;
+  height: 18px;
+}
 .login {
   color: var(--text);
 }
@@ -120,6 +132,10 @@
   }
   .secondary:hover {
     border-color: color-mix(in srgb, var(--green-600) 45%, var(--border));
+  }
+  .download:hover {
+    border-color: var(--green-600);
+    background: var(--green-100);
   }
   .login:hover {
     color: var(--green-700);
@@ -369,6 +385,53 @@
   color: var(--green-600);
 }
 
+/* Descarga móvil */
+.mobileApp {
+  display: grid;
+  max-width: var(--max);
+  margin: 0 auto clamp(72px, 9vw, 120px);
+  padding: clamp(28px, 4vw, 44px);
+  align-items: center;
+  border-radius: 16px;
+  background: var(--green-900);
+  box-shadow: 0 24px 52px -30px rgb(7 54 36 / 55%);
+  color: #f4fbf7;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: 24px;
+}
+.mobileIcon {
+  display: grid;
+  width: 58px;
+  height: 58px;
+  border-radius: 14px;
+  background: rgb(255 255 255 / 10%);
+  color: #9ce6bd;
+  place-items: center;
+}
+.mobileIcon svg {
+  width: 28px;
+  height: 28px;
+}
+.mobileApp h2 {
+  margin: 0 0 8px;
+  color: #fff;
+  font-family: var(--font-display);
+  font-size: clamp(1.65rem, 2.6vw, 2.25rem);
+  font-weight: 600;
+  letter-spacing: -0.025em;
+}
+.mobileApp p {
+  max-width: 68ch;
+  margin: 0;
+  color: rgb(232 247 239 / 78%);
+  line-height: 1.65;
+}
+.apkButton {
+  min-height: 50px;
+  background: #fff;
+  color: var(--green-900);
+}
+
 /* Llamado final y pie: una sola banda oscura a todo el ancho, con el contenido
    alineado a la misma retícula que el resto de la página. */
 .cta,
@@ -530,6 +593,13 @@
   .sectionHeading {
     position: static;
   }
+  .mobileApp {
+    margin-inline: var(--gutter);
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+  .apkButton {
+    grid-column: 1 / -1;
+  }
 }
 @media (max-width: 560px) {
   .navInner {
@@ -551,6 +621,17 @@
   .heroActions {
     align-items: stretch;
     flex-direction: column;
+  }
+  .mobileApp {
+    padding: 24px;
+    grid-template-columns: 1fr;
+  }
+  .mobileIcon {
+    width: 50px;
+    height: 50px;
+  }
+  .apkButton {
+    grid-column: auto;
   }
   .heroVisual img {
     aspect-ratio: 4 / 3.4;

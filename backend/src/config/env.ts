@@ -33,6 +33,7 @@ const envSchema = z.object({
   SMTP_USER: z.string().optional(),
   SMTP_PASSWORD: z.string().optional(),
   SMTP_FROM: z.string().default('GanadoIA <no-reply@ganadoia.local>'),
+  BREVO_API_KEY: z.string().optional(),
   GEMINI_API_KEY: z.string().optional(),
   GEMINI_MODEL: z.string().default('gemini-flash-lite-latest'),
   GEMINI_FALLBACK_MODEL: z.string().default('gemini-flash-latest'),
