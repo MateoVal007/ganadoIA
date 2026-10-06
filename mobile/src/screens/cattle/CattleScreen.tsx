@@ -1,6 +1,15 @@
 import { useMemo, useState } from 'react';
-import { Alert, FlatList, Modal, Pressable, ScrollView, Text, View, StyleSheet } from 'react-native';
-import { X } from 'lucide-react-native';
+import {
+  Alert,
+  FlatList,
+  Modal,
+  Pressable,
+  ScrollView,
+  Text,
+  View,
+  StyleSheet,
+} from 'react-native';
+import { FileSpreadsheet, X } from 'lucide-react-native';
 import { useOwnerData } from '../../context/OwnerDataContext';
 import { useAuth } from '../../context/AuthContext';
 import { ownerApi, type AnimalInput } from '../../services/owner/owner.api';
@@ -15,6 +24,7 @@ import { text, num, money } from '../../utils/format';
 import { colors, spacing, radius } from '../../theme/tokens';
 import { ui } from '../../theme/ui';
 import { typography } from '../../theme/typography';
+import { pickCattleExcel } from '../../utils/cattle-excel';
 
 type FormState = {
   code: string;
@@ -47,9 +57,7 @@ export function CattleScreen() {
   const [editingId, setEditingId] = useState<number | null>(null);
   const [form, setForm] = useState<FormState>(emptyForm);
   const [saving, setSaving] = useState(false);
-  const [notice, setNotice] = useState<{ kind: 'success' | 'error'; message: string } | null>(
-    null,
-  );
+  const [notice, setNotice] = useState<{ kind: 'success' | 'error'; message: string } | null>(null);
 
   const canWrite = !!user && ['RANCH_OWNER', 'CO_OWNER', 'FIELD_COLLABORATOR'].includes(user.role);
   const canManage = !!user && ['RANCH_OWNER', 'CO_OWNER'].includes(user.role);
@@ -128,6 +136,32 @@ export function CattleScreen() {
     }
   };
 
+  // Importación masiva desde la plantilla de Excel; sin conexión queda en cola como un solo cambio.
+  const [importing, setImporting] = useState(false);
+  const importExcel = async () => {
+    if (!token || !data) return;
+    setImporting(true);
+    try {
+      const animals = await pickCattleExcel(data.zones);
+      if (!animals) return;
+      const result = await ownerApi.createAnimals(token, animals, ranchId);
+      Alert.alert(
+        'Importación lista',
+        (result as { offline?: boolean }).offline
+          ? `${animals.length} animal(es) guardados en el teléfono. Se subirán al volver al modo en línea.`
+          : `${animals.length} animal(es) registrados correctamente.`,
+      );
+      reload();
+    } catch (caught) {
+      Alert.alert(
+        'No se pudo importar',
+        caught instanceof Error && !('status' in caught) ? caught.message : getFormError(caught),
+      );
+    } finally {
+      setImporting(false);
+    }
+  };
+
   const runRemoval = async (action: () => Promise<{ message: string }>) => {
     try {
       await action();
@@ -146,8 +180,7 @@ export function CattleScreen() {
         { text: 'Cancelar', style: 'cancel' },
         {
           text: 'Marcar como vendido',
-          onPress: () =>
-            runRemoval(() => ownerApi.markAnimalSold(token, num(animal.id), ranchId)),
+          onPress: () => runRemoval(() => ownerApi.markAnimalSold(token, num(animal.id), ranchId)),
         },
         {
           text: 'Eliminar',
@@ -225,8 +258,19 @@ export function CattleScreen() {
         />
 
         {canWrite && (
-          <View style={styles.fabWrap}>
-            <Button label="Registrar animal" onPress={openCreate} />
+          <View style={[styles.fabWrap, styles.fabRow]}>
+            <View style={{ flex: 1 }}>
+              <Button
+                label={importing ? 'Importando…' : 'Importar Excel'}
+                variant="secondary"
+                icon={FileSpreadsheet}
+                loading={importing}
+                onPress={importExcel}
+              />
+            </View>
+            <View style={{ flex: 1 }}>
+              <Button label="Registrar animal" onPress={openCreate} />
+            </View>
           </View>
         )}
       </AsyncState>
@@ -277,7 +321,9 @@ export function CattleScreen() {
                   onPress={() => setForm((f) => ({ ...f, breed: text(b.name) }))}
                   style={[styles.chip, form.breed === text(b.name) && styles.chipActive]}
                 >
-                  <Text style={form.breed === text(b.name) ? styles.chipTextActive : styles.chipText}>
+                  <Text
+                    style={form.breed === text(b.name) ? styles.chipTextActive : styles.chipText}
+                  >
                     {text(b.name)}
                   </Text>
                 </Pressable>
@@ -315,7 +361,9 @@ export function CattleScreen() {
                   onPress={() => setForm((f) => ({ ...f, zoneId: text(z.id) }))}
                   style={[styles.chip, form.zoneId === text(z.id) && styles.chipActive]}
                 >
-                  <Text style={form.zoneId === text(z.id) ? styles.chipTextActive : styles.chipText}>
+                  <Text
+                    style={form.zoneId === text(z.id) ? styles.chipTextActive : styles.chipText}
+                  >
                     {text(z.name)}
                   </Text>
                 </Pressable>
@@ -328,7 +376,11 @@ export function CattleScreen() {
             onChangeText={(v) => setForm((f) => ({ ...f, estimatedValue: v }))}
             keyboardType="numeric"
           />
-          <Button label={saving ? 'Guardando…' : 'Guardar animal'} onPress={submit} disabled={saving} />
+          <Button
+            label={saving ? 'Guardando…' : 'Guardar animal'}
+            onPress={submit}
+            disabled={saving}
+          />
         </ScrollView>
       </Modal>
     </View>
@@ -358,8 +410,14 @@ const styles = StyleSheet.create({
   animalMeta: { fontSize: 13, color: colors.muted },
   animalActions: { flexDirection: 'row', gap: spacing.s2, marginTop: spacing.s2 },
   fabWrap: { position: 'absolute', bottom: spacing.s4, left: spacing.s4, right: spacing.s4 },
+  fabRow: { flexDirection: 'row', gap: spacing.s2 },
   modalPage: ui.modalPage,
   modalContent: ui.modalContent,
-  modalHeader: { ...ui.modalHeader, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+  modalHeader: {
+    ...ui.modalHeader,
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+  },
   label: { fontSize: 14, fontWeight: '600', color: colors.text },
 });

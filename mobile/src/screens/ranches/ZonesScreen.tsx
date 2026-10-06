@@ -79,9 +79,8 @@ export function ZonesScreen() {
       if (editingId) {
         await zonesApi.update(token, editingId, ranchId, input);
       } else {
-        // El backend registra la zona en el primer rancho del propietario, no necesariamente
-        // en el rancho seleccionado en pantalla (limitación conocida del backend actual).
-        await zonesApi.create(token, input);
+        // La zona se registra en el rancho seleccionado en pantalla.
+        await zonesApi.create(token, ranchId, input);
       }
       setModalOpen(false);
       reload();

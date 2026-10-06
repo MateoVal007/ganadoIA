@@ -1,6 +1,7 @@
 import type { ResultSetHeader, RowDataPacket } from 'mysql2';
 import { databasePool } from '../config/database.js';
 import { AppError } from '../middleware/error-handler.js';
+import { planLimits } from '../modules/subscriptions/plan-limits.js';
 
 export type ChatRole = 'Propietario' | 'Co-Propietario' | 'Veterinario' | 'Colaborador' | 'Socio';
 
@@ -53,15 +54,7 @@ export const chatRepository = {
 
   // Las respuestas de la IA se cuentan por organización y mes calendario contra AI_QUERIES del plan.
   async usage(organizationId: number) {
-    const [subscription] = await rows(
-      `SELECT p.name plan,
-        COALESCE(MAX(CASE WHEN pl.limit_code='AI_QUERIES' THEN pl.limit_value END),0) queryLimit
-       FROM subscriptions s JOIN plans p ON p.id=s.plan_id
-       LEFT JOIN plan_limits pl ON pl.plan_id=p.id
-       WHERE s.organization_id=? AND s.status IN ('TRIAL','ACTIVE')
-       GROUP BY s.id ORDER BY s.id DESC LIMIT 1`,
-      [organizationId],
-    );
+    const limits = await planLimits(organizationId);
     const [count] = await rows(
       `SELECT COUNT(*) used FROM chat_messages m JOIN chat_conversations c ON c.id=m.conversation_id
        WHERE c.organization_id=? AND m.sender_type='ASSISTANT'
@@ -69,8 +62,8 @@ export const chatRepository = {
       [organizationId],
     );
     return {
-      plan: subscription ? String(subscription.plan) : null,
-      limit: subscription ? Number(subscription.queryLimit) : 0,
+      plan: limits.plan,
+      limit: limits.limit('AI_QUERIES'),
       used: Number(count?.used ?? 0),
     };
   },

@@ -15,7 +15,8 @@
     },
     "plugins": [
       "expo-sharing",
-      "expo-font"
+      "expo-font",
+      "expo-sqlite"
     ],
     "icon": "./assets/icon.png",
     "ios": {

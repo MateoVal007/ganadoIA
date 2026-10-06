@@ -1,6 +1,7 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
 import { persistentSession } from '../storage/session';
 import { onSubscriptionLock } from '../services/api/client';
+import { offlineStore, userIdFromToken } from '../services/offline/store';
 import type { AuthUser } from '../types/auth';
 
 type LogoutOptions = { toLogin?: boolean; notice?: string };
@@ -39,6 +40,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setLoading(false);
     })();
   }, []);
+
+  // Los datos guardados en el teléfono (modo sin conexión) son de cada cuenta.
+  useEffect(() => {
+    void offlineStore.load(userIdFromToken(token));
+  }, [token]);
 
   const login = async (accessToken: string, nextUser: AuthUser) => {
     await persistentSession.save(accessToken, nextUser);

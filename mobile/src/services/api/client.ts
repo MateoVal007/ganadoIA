@@ -1,56 +1,84 @@
-const apiUrl = process.env.EXPO_PUBLIC_API_URL ?? 'http://localhost:3000/api';
+import { ApiError, NETWORK_ERROR, serverRequest, type RequestOptions } from './http';
+import { offlineDb } from '../offline/database';
+import { applyPendingChanges, localId } from '../offline/overlay';
+import { queueLabel, referencesLocalRecord } from '../offline/rules';
+import { offlineStore, userIdFromToken } from '../offline/store';
 
-export class ApiError extends Error {
-  status: number;
-  code?: string;
-  issues?: Array<{ path: string; message: string }>;
-  constructor(
-    status: number,
-    message: string,
-    issues?: Array<{ path: string; message: string }>,
-    code?: string,
-  ) {
-    super(message);
-    this.status = status;
-    this.issues = issues;
-    this.code = code;
-  }
+export { ApiError, NETWORK_ERROR, onSubscriptionLock, type SubscriptionLockCode } from './http';
+
+// Los datos del rancho se muestran con los cambios hechos sin conexión que aún no se subieron.
+async function withPendingChanges<T>(path: string, data: T, userId: number): Promise<T> {
+  if (!path.startsWith('/owner/data')) return data;
+  const pending = await offlineDb.outbox(userId, 'PENDING');
+  return pending.length ? applyPendingChanges(data, pending, userId) : data;
 }
 
-export type SubscriptionLockCode = 'SUBSCRIPTION_EXPIRED' | 'SUBSCRIPTION_EXPIRED_MEMBER';
-type LockListener = (code: SubscriptionLockCode, message: string) => void;
-const lockListeners = new Set<LockListener>();
-
-/** La sesión de autenticación escucha aquí cuando el backend informa una suscripción vencida. */
-export function onSubscriptionLock(listener: LockListener) {
-  lockListeners.add(listener);
-  return () => {
-    lockListeners.delete(listener);
-  };
-}
-
-type RequestOptions = { method?: string; body?: unknown; token?: string | null };
-
+/**
+ * Todas las pantallas pasan por aquí:
+ * - En línea: consulta el servidor y guarda una copia de cada lectura en el teléfono (SQLite).
+ *   Si se corta la red, muestra la última copia guardada.
+ * - Sin conexión: las lecturas salen de la copia local y los cambios de trabajo de campo se
+ *   guardan en una cola para subirlos al volver al modo en línea.
+ */
 export async function apiRequest<T>(path: string, options: RequestOptions = {}): Promise<T> {
-  const response = await fetch(`${apiUrl}${path}`, {
-    method: options.method ?? 'GET',
-    headers: {
-      'Content-Type': 'application/json',
-      ...(options.token ? { Authorization: `Bearer ${options.token}` } : {}),
-    },
-    body: options.body !== undefined ? JSON.stringify(options.body) : undefined,
-  });
-  const data = await response.json().catch(() => null);
-  if (!response.ok) {
-    const message = data?.message ?? 'No fue posible conectar con el servidor.';
-    if (
-      options.token &&
-      (data?.code === 'SUBSCRIPTION_EXPIRED' || data?.code === 'SUBSCRIPTION_EXPIRED_MEMBER')
-    )
-      lockListeners.forEach((listener) => listener(data.code, message));
-    throw new ApiError(response.status, message, data?.issues, data?.code);
+  const method = (options.method ?? 'GET').toUpperCase();
+  const userId = userIdFromToken(options.token);
+  const state = offlineStore.get();
+  const offline = userId !== null && state.userId === userId && state.mode === 'offline';
+
+  if (method === 'GET') {
+    if (!offline) {
+      try {
+        const data = await serverRequest<T>(path, options);
+        if (userId) void offlineDb.writeCache(userId, path, data).catch(() => undefined);
+        return userId ? withPendingChanges(path, data, userId) : data;
+      } catch (error) {
+        if (error instanceof ApiError && error.code === NETWORK_ERROR && userId) {
+          const cached = await offlineDb.readCache<T>(userId, path);
+          if (cached) return withPendingChanges(path, cached.data, userId);
+        }
+        throw error;
+      }
+    }
+    const cached = await offlineDb.readCache<T>(userId, path);
+    if (!cached)
+      throw new ApiError(
+        0,
+        'Esta información no se descargó antes de pasar al modo sin conexión. Vuelve al modo en línea para verla.',
+        undefined,
+        'OFFLINE_NO_DATA',
+      );
+    return withPendingChanges(path, cached.data, userId);
   }
-  return data as T;
+
+  if (!offline) return serverRequest<T>(path, options);
+
+  const label = queueLabel(method, path, options.body);
+  if (!label)
+    throw new ApiError(
+      0,
+      'Esta acción necesita conexión a internet. Vuelve al modo en línea para realizarla.',
+      undefined,
+      'OFFLINE_UNSUPPORTED',
+    );
+  if (referencesLocalRecord(path, options.body))
+    throw new ApiError(
+      409,
+      'Este registro se creó sin conexión y todavía no está en el servidor. Vuelve al modo en línea para sincronizar y poder usarlo.',
+      undefined,
+      'OFFLINE_LOCAL_RECORD',
+    );
+  const outboxId = await offlineDb.enqueue({ userId, method, path, body: options.body, label });
+  await offlineStore.refreshCounts();
+  const temporaryId = localId(outboxId);
+  const body = (options.body ?? {}) as { animals?: unknown[] };
+  return {
+    message: 'Guardado en el teléfono. Se subirá al servidor cuando vuelvas al modo en línea.',
+    id: temporaryId,
+    ids: [temporaryId],
+    created: Array.isArray(body.animals) ? body.animals.length : 1,
+    offline: true,
+  } as T;
 }
 
 export function getFormError(error: unknown) {

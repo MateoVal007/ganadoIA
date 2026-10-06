@@ -11,10 +11,10 @@ export type ZoneInput = {
 };
 
 export const zonesApi = {
-  create: (token: string, input: ZoneInput) =>
+  create: (token: string, ranchId: number, input: ZoneInput) =>
     apiRequest<{ id: number; message: string }>('/owner/zones', {
       method: 'POST',
-      body: input,
+      body: { ranchId, ...input },
       token,
     }),
   update: (token: string, id: number, ranchId: number, input: ZoneInput) =>
