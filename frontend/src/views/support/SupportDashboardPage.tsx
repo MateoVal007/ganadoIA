@@ -7,6 +7,7 @@ import { SupportCenter } from '../../components/SupportCenter';
 import { ThemeToggle } from '../../components/ThemeToggle';
 import { persistentSession } from '../../models/session.model';
 import styles from './SupportDashboardPage.module.css';
+import logoMark from '../../assets/brand/logo-mark.png';
 
 export function SupportDashboardPage() {
   const { section = 'casos' } = useParams(),
@@ -27,7 +28,8 @@ export function SupportDashboardPage() {
       {toast && <FeedbackToast notice={toast} onClose={() => setToast(null)} />}
       <aside>
         <div className={styles.brand}>
-          <b>G</b>GanadoIA
+          <img src={logoMark} alt="" width={36} height={36} />
+          GanadoIA
         </div>
         <nav>
           <button

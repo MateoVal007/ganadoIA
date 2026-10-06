@@ -1,151 +1,270 @@
-:global(*) {
-  box-sizing: border-box;
-}
+/* Panel del agente de soporte: misma estructura visual que el panel de rancho. */
 .shell {
+  --sidebar-w: 248px;
+  --topbar-h: 64px;
   display: flex;
-  min-height: 100vh;
-  background: var(--bg);
+  min-height: 100dvh;
+  background: var(--surface-muted);
   color: var(--text);
 }
 .shell aside {
   position: fixed;
-  inset: 0 auto 0 0;
+  z-index: 5;
   display: flex;
-  width: 270px;
+  width: var(--sidebar-w);
   flex-direction: column;
   border-right: 1px solid var(--border);
   background: var(--surface);
+  inset: 0 auto 0 0;
 }
 .brand {
   display: flex;
-  height: 82px;
-  padding: 18px;
+  height: var(--topbar-h);
+  padding: 0 18px;
   align-items: center;
-  gap: 11px;
+  gap: 10px;
   border-bottom: 1px solid var(--border);
-  color: #167246;
+  color: var(--text);
   font:
-    800 23px Georgia,
+    650 1.3rem/1 var(--font-display),
     serif;
+  letter-spacing: -0.02em;
 }
-.brand b,
-.profile > b {
-  display: grid;
-  width: 42px;
-  height: 42px;
-  border-radius: 14px;
-  background: #167246;
-  color: #fff;
-  place-items: center;
+.brand img {
+  display: block;
+  width: 36px;
+  height: 36px;
+  flex: 0 0 auto;
+  border-radius: 10px;
+  box-shadow:
+    0 0 0 1px rgb(255 255 255 / 6%),
+    0 4px 12px -3px rgb(6 46 34 / 45%);
+  object-fit: cover;
 }
 .shell nav {
   display: grid;
-  gap: 7px;
-  padding: 18px 10px;
+  padding: 14px 10px;
+  gap: 2px;
 }
-.shell nav button,
-.workspace > header button {
+.shell nav button {
   display: flex;
+  min-height: 40px;
+  padding: 8px 10px;
   align-items: center;
   gap: 11px;
-  padding: 12px;
-  border: 1px solid transparent;
-  border-radius: 11px;
+  border: 0;
+  border-radius: 10px;
   background: transparent;
-  color: var(--muted);
+  color: color-mix(in srgb, var(--text) 78%, var(--muted));
   font: inherit;
-  font-weight: 700;
-  cursor: pointer;
+  font-size: 0.925rem;
+  font-weight: 500;
+  text-align: left;
 }
 .shell nav button svg {
-  width: 20px;
+  width: 19px;
+  color: var(--muted);
+}
+.shell nav button:hover {
+  background: var(--surface-muted);
+  color: var(--text);
 }
 .shell nav .active {
-  border-color: #a9d4be;
-  background: var(--surface-muted);
-  color: #16804d;
+  background: var(--green-50);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--green-600) 16%, transparent);
+  color: var(--green-800);
+  font-weight: 650;
+}
+.shell nav .active svg {
+  color: var(--green-700);
 }
 .profile {
   display: flex;
-  margin-top: auto;
-  padding: 16px;
+  min-height: 64px;
+  margin: auto 10px 10px;
+  padding: 10px 12px;
   align-items: center;
   gap: 10px;
-  border-top: 1px solid var(--border);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface-muted);
 }
 .profile > b {
+  display: grid;
   width: 36px;
   height: 36px;
-  border-radius: 50%;
-}
-.profile span {
-  display: grid;
-}
-.profile small {
-  color: var(--muted);
-}
-.profile > b {
+  flex: 0 0 36px;
   overflow: hidden;
+  border-radius: 50%;
+  background: var(--green-100);
+  color: var(--green-800);
+  font-size: 0.9rem;
+  place-items: center;
 }
 .profile > b img {
   width: 100%;
   height: 100%;
   object-fit: cover;
 }
+.profile span {
+  display: grid;
+  min-width: 0;
+  line-height: 1.3;
+}
+.profile strong {
+  overflow: hidden;
+  font-size: 0.85rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.profile small {
+  color: var(--muted);
+  font-size: 0.75rem;
+}
+
+/* Espacio de trabajo */
 .workspace {
-  width: calc(100% - 270px);
-  margin-left: 270px;
+  width: calc(100% - var(--sidebar-w));
+  min-width: 0;
+  margin-left: var(--sidebar-w);
 }
 .workspace > header {
   position: sticky;
+  z-index: 4;
   top: 0;
-  z-index: 10;
   display: flex;
-  height: 70px;
-  padding: 0 26px;
+  min-height: var(--topbar-h);
+  padding: 0 clamp(16px, 2.4vw, 32px);
   align-items: center;
   justify-content: space-between;
+  gap: 12px;
   border-bottom: 1px solid var(--border);
-  background: color-mix(in srgb, var(--surface) 90%, transparent);
-  backdrop-filter: blur(12px);
+  background: color-mix(in srgb, var(--surface) 88%, transparent);
+  backdrop-filter: saturate(1.4) blur(12px);
+}
+.workspace > header > strong {
+  font-size: 0.975rem;
+  font-weight: 650;
 }
 .workspace > header > div {
   display: flex;
-  gap: 12px;
+  align-items: center;
+  gap: 10px;
 }
-.workspace > header button {
-  border-color: var(--border);
+.workspace > header button:not(:global(.theme-toggle)) {
+  display: inline-flex;
+  min-height: 40px;
+  padding: 0 14px;
+  align-items: center;
+  gap: 8px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface);
   color: var(--text);
+  font: inherit;
+  font-size: 0.9rem;
+  font-weight: 600;
+}
+.workspace > header button:not(:global(.theme-toggle)):hover {
+  border-color: color-mix(in srgb, var(--green-600) 40%, var(--border));
+  background: var(--surface-muted);
+}
+.workspace > header button svg {
+  width: 17px;
+}
+.workspace > header :global(.theme-toggle) {
+  width: 40px;
+  height: 40px;
+  border-radius: 10px;
 }
 .workspace main {
-  max-width: 1450px;
-  margin: auto;
-  padding: 34px 30px 60px;
+  width: 100%;
+  max-width: 1560px;
+  margin-inline: auto;
+  padding: clamp(24px, 3vw, 40px) clamp(16px, 3vw, 40px) 64px;
 }
 .heading {
   margin-bottom: 24px;
 }
 .heading h1 {
   margin: 0;
-  font-size: clamp(28px, 4vw, 40px);
+  font-family: var(--font-display);
+  font-size: clamp(1.85rem, 2.6vw, 2.5rem);
+  font-weight: 600;
+  line-height: 1.1;
+  letter-spacing: -0.03em;
 }
 .heading p {
-  margin: 6px 0;
+  max-width: 68ch;
+  margin: 6px 0 0;
   color: var(--muted);
 }
-@media (max-width: 720px) {
+
+/* Entrada del contenido de cada sección. */
+.workspace main > * {
+  animation: supportIn 400ms var(--ease-out) backwards;
+}
+.workspace main > :nth-child(2) {
+  animation-delay: 60ms;
+}
+@keyframes supportIn {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+
+/* Modo oscuro */
+:global(:root[data-theme='dark']) .shell {
+  background: #0f1113;
+}
+:global(:root[data-theme='dark']) .shell aside {
+  background: #141619;
+}
+:global(:root[data-theme='dark']) .workspace > header {
+  background: rgb(20 22 25 / 88%);
+}
+:global(:root[data-theme='dark']) .profile {
+  background: #1c1f23;
+}
+:global(:root[data-theme='dark']) .profile > b {
+  background: #1d3329;
+  color: #8be0b2;
+}
+:global(:root[data-theme='dark']) .shell nav button:hover {
+  background: #1c1f23;
+  color: #edf7f1;
+}
+:global(:root[data-theme='dark']) .shell nav .active {
+  background: #1c3529 !important;
+  box-shadow: inset 0 0 0 1px #2d5241;
+  color: #8be0b2 !important;
+}
+
+@media (max-width: 760px) {
   .shell {
     display: block;
   }
   .shell aside {
-    position: static;
+    position: sticky;
+    z-index: 6;
+    top: 0;
     width: 100%;
+    border-right: 0;
+    border-bottom: 1px solid var(--border);
+  }
+  .brand {
+    height: 56px;
+    border-bottom: 0;
   }
   .shell nav {
     display: flex;
-    overflow: auto;
+    padding: 6px 10px 10px;
+    overflow-x: auto;
+    border-top: 1px solid var(--border);
   }
   .shell nav button {
+    min-height: 38px;
     white-space: nowrap;
   }
   .profile {
@@ -155,81 +274,27 @@
     width: 100%;
     margin: 0;
   }
-  .workspace main {
-    padding: 22px 12px;
-  }
   .workspace > header {
-    padding: 0 12px;
-  }
-  .brand {
-    height: 64px;
-  }
-}
-
-@media (min-width: 721px) {
-  .shell aside {
-    width: 244px;
-  }
-  .workspace {
-    width: calc(100% - 244px);
-    margin-left: 244px;
-  }
-}
-
-.workspace main {
-  width: 100%;
-  max-width: none;
-  padding: clamp(22px, 2.5vw, 34px) clamp(18px, 2.8vw, 40px) 56px;
-}
-
-.heading {
-  max-width: none;
-  margin-bottom: 22px;
-}
-
-.heading h1 {
-  font-size: clamp(1.8rem, 2.5vw, 2.5rem);
-}
-
-.heading {
-  margin-bottom: 30px;
-  padding-bottom: 20px;
-  border-bottom: 1px solid var(--border);
-}
-.heading h1 {
-  font-size: clamp(2rem, 3.2vw, 3rem);
-}
-.workspace main > section,
-.workspace main > div {
-  margin-top: 24px;
-}
-
-/* Consistencia con el espacio de trabajo principal. */
-.shell aside {
-  box-shadow: 10px 0 30px color-mix(in srgb, var(--text) 5%, transparent);
-}
-.shell nav {
-  gap: 5px;
-}
-.shell nav button {
-  min-height: 46px;
-  border-radius: 12px;
-}
-.workspace > header {
-  min-height: 70px;
-  box-shadow: 0 8px 24px color-mix(in srgb, var(--text) 4%, transparent);
-}
-.workspace main {
-  padding: clamp(24px, 3vw, 42px) clamp(18px, 3vw, 40px) 64px;
-}
-.heading {
-  max-width: 760px;
-}
-@media (max-width: 720px) {
-  .shell aside {
-    box-shadow: none;
+    position: static;
+    min-height: 56px;
+    padding: 8px 12px;
   }
   .workspace main {
-    padding: 24px 14px 48px;
+    padding: 20px 12px 48px;
+  }
+}
+@media (max-width: 420px) {
+  .workspace > header > strong {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .workspace > header > div > button:last-child {
+    width: 40px;
+    padding: 0;
+    gap: 0;
+    font-size: 0;
+    justify-content: center;
   }
 }

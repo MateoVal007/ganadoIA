@@ -1,4 +1,5 @@
 import { useEffect, useState, type FormEvent } from 'react';
+import { CheckCircle2 } from 'lucide-react';
 import { Navigate } from 'react-router-dom';
 import { authApi } from '../../controllers/auth.controller';
 import type { AuthUser } from '../../models/auth.model';
@@ -201,15 +202,15 @@ export function OnboardingPage() {
   return (
     <main className={styles.page}>
       <header className={styles.header}>
-        <div className={styles.brand}>G · GanadoIA</div>
-        <p>Configuración inicial — Paso {step} de 5</p>
+        <div className={styles.brand}>GanadoIA</div>
+        <p>Configuración inicial · Paso {step} de 5</p>
       </header>
       <div className={styles.progress}>
         {[1, 2, 3, 4, 5].map((item) => (
           <span key={item} className={`${styles.bar} ${item <= step ? styles.active : ''}`} />
         ))}
       </div>
-      <section className={styles.card}>
+      <section className={styles.card} key={step}>
         {error && <div className={styles.error}>{error}</div>}
         {step === 1 && (
           <>
@@ -531,7 +532,8 @@ export function OnboardingPage() {
           <>
             <h1>Resumen</h1>
             <div className={styles.success}>
-              ✓ ¡Configuración completada! Tu rancho está listo para usarse.
+              <CheckCircle2 aria-hidden="true" />
+              ¡Configuración completada! Tu rancho está listo para usarse.
             </div>
             <div className={styles.summary}>
               <span>Organización:</span>

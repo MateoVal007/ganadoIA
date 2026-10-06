@@ -88,7 +88,11 @@ export function FirstAccessPage() {
               <input name="code" inputMode="numeric" pattern="[0-9]{6}" maxLength={6} required />
             </label>
             <button className={styles.button}>Verificar correo</button>
-            <button className={styles.button} type="button" onClick={resendCode}>
+            <button
+              className={`${styles.button} ${styles.secondary}`}
+              type="button"
+              onClick={resendCode}
+            >
               Reenviar código
             </button>
           </form>

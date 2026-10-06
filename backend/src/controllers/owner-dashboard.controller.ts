@@ -102,15 +102,15 @@ const financeSchema = z.object({
   description: z.string().trim().max(255).optional(),
 });
 const inventorySchema = z.object({
-    ranchId,
-    code: z.string().trim().min(1).max(100),
-    name: z.string().trim().min(2).max(150),
-    category: z.literal('FOOD'),
-    unit: z.string().trim().min(1).max(30),
-    quantity: z.number().nonnegative(),
-    minimumStock: z.number().nonnegative().optional(),
-    unitCost: z.number().nonnegative().optional(),
-    description: z.string().trim().max(2000).optional(),
+  ranchId,
+  code: z.string().trim().min(1).max(100),
+  name: z.string().trim().min(2).max(150),
+  category: z.literal('FOOD'),
+  unit: z.string().trim().min(1).max(30),
+  quantity: z.number().nonnegative(),
+  minimumStock: z.number().nonnegative().optional(),
+  unitCost: z.number().nonnegative().optional(),
+  description: z.string().trim().max(2000).optional(),
 });
 const ranchSchema = z.object({
   name: z.string().trim().min(2).max(150),
@@ -353,7 +353,10 @@ export const ownerDashboardController = {
     try {
       jsonView(
         response,
-        await ownerDashboardRepository.createZone(userId(request), zoneSchema.parse(request.body)),
+        await ownerDashboardRepository.createZone(
+          userId(request),
+          zoneSchema.extend({ ranchId: z.number().int().positive() }).parse(request.body),
+        ),
         201,
       );
     } catch (error) {

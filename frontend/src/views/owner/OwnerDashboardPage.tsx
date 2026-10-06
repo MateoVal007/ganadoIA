@@ -1,4 +1,11 @@
-import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
+import {
+  useEffect,
+  useRef,
+  useState,
+  type FormEvent,
+  type HTMLAttributes,
+  type ReactNode,
+} from 'react';
 import type React from 'react';
 import { Navigate, useNavigate, useParams } from 'react-router-dom';
 import {
@@ -45,6 +52,8 @@ import {
   type LucideIcon,
 } from 'lucide-react';
 import { ownerDashboardApi, type OwnerData } from '../../controllers/owner-dashboard.controller';
+import { metalCardHandlers } from '../../utils/metal-card';
+import logoMark from '../../assets/brand/logo-mark.png';
 import { ownerNavigation, type OwnerSection } from '../../models/owner-dashboard.model';
 import { persistentSession } from '../../models/session.model';
 import type { AuthUser } from '../../models/auth.model';
@@ -181,8 +190,16 @@ function ranchLocationFields(country = 'Bolivia', department = '', city = ''): A
     },
   ];
 }
-function Card({ children, className = '' }: { children: ReactNode; className?: string }) {
-  return <section className={`${styles.card} ${className}`}>{children}</section>;
+function Card({
+  children,
+  className = '',
+  ...rest
+}: { children: ReactNode; className?: string } & HTMLAttributes<HTMLElement>) {
+  return (
+    <section className={`${styles.card} ${className}`} {...rest}>
+      {children}
+    </section>
+  );
 }
 function Metric({
   label,
@@ -627,12 +644,217 @@ function Status({ children }: { children: ReactNode }) {
   );
 }
 type ChartSeries = { label: string; color: string; values: number[] };
+// Nivel de ocupación para colorear medidores: verde normal, ámbar cerca del límite, rojo al tope.
+const meterLevel = (used: number, limit: number) =>
+  limit > 0 ? (used >= limit ? 'full' : used / limit >= 0.85 ? 'high' : undefined) : undefined;
 const monthKey = (value: unknown) => {
   const parsed = new Date(String(value ?? ''));
   return Number.isNaN(parsed.getTime())
     ? ''
     : `${parsed.getFullYear()}-${String(parsed.getMonth() + 1).padStart(2, '0')}`;
 };
+const niceCeiling = (value: number) => {
+  if (value <= 0) return 1;
+  const exponent = 10 ** Math.floor(Math.log10(value));
+  const fraction = value / exponent;
+  const step =
+    fraction <= 1 ? 1 : fraction <= 2 ? 2 : fraction <= 2.5 ? 2.5 : fraction <= 5 ? 5 : 10;
+  return step * exponent;
+};
+const compactNumber = (value: number) =>
+  new Intl.NumberFormat('es-BO', { notation: 'compact', maximumFractionDigits: 1 }).format(value);
+type ChartMonth = { key: string; label: string; long: string };
+function LineChartPanel({
+  series,
+  months,
+  maximum,
+  format,
+}: {
+  series: ChartSeries & { id: string };
+  months: ChartMonth[];
+  maximum: number;
+  format: (value: number) => string;
+}) {
+  const frame = useRef<HTMLDivElement>(null);
+  const svg = useRef<SVGSVGElement>(null);
+  const [hover, setHover] = useState<{ index: number; x: number; y: number } | null>(null);
+  const width = 820,
+    height = 280,
+    left = 56,
+    right = 24,
+    top = 24,
+    bottom = 40,
+    innerWidth = width - left - right,
+    innerHeight = height - top - bottom;
+  const ceiling = niceCeiling(maximum);
+  const last = Math.max(1, series.values.length - 1);
+  const points = series.values.map((value, index) => ({
+    x: left + (innerWidth * index) / last,
+    y: top + innerHeight - (Math.max(0, value) / ceiling) * innerHeight,
+    value,
+  }));
+  const path = points.reduce((result, point, index) => {
+    if (index === 0) return `M ${point.x} ${point.y}`;
+    const previous = points[index - 1];
+    const middle = (previous.x + point.x) / 2;
+    return `${result} C ${middle} ${previous.y}, ${middle} ${point.y}, ${point.x} ${point.y}`;
+  }, '');
+  const baseline = top + innerHeight;
+  const area = `${path} L ${points.at(-1)?.x ?? left} ${baseline} L ${left} ${baseline} Z`;
+  const gradientId = `chart-fill-${series.id}`;
+  // Traduce un índice de mes a coordenadas en píxeles del marco (sirve con scroll horizontal).
+  const locate = (index: number) => {
+    const box = svg.current?.getBoundingClientRect();
+    const outer = frame.current?.getBoundingClientRect();
+    const point = points[index];
+    if (!box || !outer || !point) return null;
+    return {
+      index,
+      x: box.left - outer.left + (point.x / width) * box.width,
+      y: box.top - outer.top + (point.y / height) * box.height,
+    };
+  };
+  const onPointerMove = (event: React.PointerEvent<SVGSVGElement>) => {
+    const box = event.currentTarget.getBoundingClientRect();
+    const x = ((event.clientX - box.left) / box.width) * width;
+    const index = Math.min(last, Math.max(0, Math.round(((x - left) / innerWidth) * last)));
+    if (index !== hover?.index) setHover(locate(index));
+  };
+  const onKeyDown = (event: React.KeyboardEvent<HTMLDivElement>) => {
+    if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return;
+    event.preventDefault();
+    const current = hover?.index ?? last;
+    const next =
+      event.key === 'Home'
+        ? 0
+        : event.key === 'End'
+          ? last
+          : Math.min(last, Math.max(0, current + (event.key === 'ArrowRight' ? 1 : -1)));
+    setHover(locate(next));
+  };
+  const ticks = [0, 0.25, 0.5, 0.75, 1];
+  const active = hover ? points[hover.index] : null;
+  const previous = hover && hover.index > 0 ? points[hover.index - 1].value : null;
+  const change =
+    active && previous !== null
+      ? previous
+        ? ((active.value - previous) / Math.abs(previous)) * 100
+        : null
+      : null;
+  return (
+    <section className={styles.chartPanel}>
+      <header>
+        <span>
+          <i style={{ background: series.color }} />
+          {series.label}
+        </span>
+        <strong>{format(series.values.at(-1) ?? 0)}</strong>
+      </header>
+      <div
+        className={styles.chartFrame}
+        ref={frame}
+        tabIndex={0}
+        role="group"
+        aria-label={`${series.label}: usa las flechas para recorrer los meses`}
+        onKeyDown={onKeyDown}
+        onFocus={() => !hover && setHover(locate(last))}
+        onBlur={() => setHover(null)}
+      >
+        <div className={styles.lineChart}>
+          <svg
+            ref={svg}
+            viewBox={`0 0 ${width} ${height}`}
+            role="img"
+            aria-label={`${series.label} de los últimos ${months.length} meses`}
+            onPointerMove={onPointerMove}
+            onPointerLeave={() => setHover(null)}
+            style={{ '--series': series.color } as React.CSSProperties}
+          >
+            <defs>
+              <linearGradient id={gradientId} x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stopColor={series.color} stopOpacity="0.16" />
+                <stop offset="100%" stopColor={series.color} stopOpacity="0" />
+              </linearGradient>
+            </defs>
+            {ticks.map((ratio) => (
+              <g key={ratio} className={styles.gridRow}>
+                <line
+                  x1={left}
+                  x2={width - right}
+                  y1={top + innerHeight * ratio}
+                  y2={top + innerHeight * ratio}
+                />
+                <text x={left - 12} y={top + innerHeight * ratio + 4} textAnchor="end">
+                  {compactNumber(ceiling * (1 - ratio))}
+                </text>
+              </g>
+            ))}
+            {months.map((month, index) => (
+              <text
+                key={month.key}
+                className={hover?.index === index ? styles.activeTick : undefined}
+                x={left + (innerWidth * index) / last}
+                y={height - 12}
+                textAnchor="middle"
+              >
+                {month.label}
+              </text>
+            ))}
+            <path className={styles.chartArea} d={area} fill={`url(#${gradientId})`} />
+            {active && (
+              <line
+                className={styles.crosshair}
+                x1={active.x}
+                x2={active.x}
+                y1={top}
+                y2={baseline}
+              />
+            )}
+            <path className={styles.chartLine} d={path} pathLength={1} />
+            {points.map((point, index) => (
+              <circle
+                key={index}
+                className={hover?.index === index ? styles.activePoint : undefined}
+                cx={point.x}
+                cy={point.y}
+                r={hover?.index === index ? 6 : 4}
+                style={{ animationDelay: `${500 + index * 60}ms` }}
+              />
+            ))}
+            <rect
+              className={styles.hitArea}
+              x={left - 16}
+              y={top}
+              width={innerWidth + 32}
+              height={innerHeight + 8}
+            />
+          </svg>
+        </div>
+        {hover && active && (
+          <div
+            className={styles.chartTooltip}
+            data-edge={hover.index === 0 ? 'start' : hover.index === last ? 'end' : undefined}
+            style={{ left: hover.x, top: hover.y }}
+            role="status"
+          >
+            <strong>{format(active.value)}</strong>
+            <span>
+              <i style={{ background: series.color }} />
+              {months[hover.index]?.long}
+            </span>
+            {change !== null && (
+              <small data-trend={change > 0 ? 'up' : change < 0 ? 'down' : 'flat'}>
+                {change > 0 ? '▲' : change < 0 ? '▼' : '•'}{' '}
+                {Math.abs(change).toLocaleString('es-BO', { maximumFractionDigits: 1 })}% vs. mes
+                anterior
+              </small>
+            )}
+          </div>
+        )}
+      </div>
+    </section>
+  );
+}
 function DashboardChart({ data, role }: { data: OwnerData; role: AuthUser['role'] }) {
   const months = Array.from({ length: 6 }, (_, index) => {
     const month = new Date();
@@ -641,6 +863,7 @@ function DashboardChart({ data, role }: { data: OwnerData; role: AuthUser['role'
     return {
       key: `${month.getFullYear()}-${String(month.getMonth() + 1).padStart(2, '0')}`,
       label: new Intl.DateTimeFormat('es-BO', { month: 'short' }).format(month).replace('.', ''),
+      long: new Intl.DateTimeFormat('es-BO', { month: 'long', year: 'numeric' }).format(month),
     };
   });
   const sumByMonth = (
@@ -724,30 +947,8 @@ function DashboardChart({ data, role }: { data: OwnerData; role: AuthUser['role'
   const financeIds = new Set(['income', 'expenses']);
   const financeOnly = selectedSeries.every((series) => financeIds.has(series.id));
   const maximum = Math.max(1, ...selectedSeries.flatMap((series) => series.values));
-  const width = 820,
-    height = 270,
-    left = 54,
-    right = 22,
-    top = 20,
-    bottom = 42,
-    innerWidth = width - left - right,
-    innerHeight = height - top - bottom;
   const seriesMaximum = (series: ChartSeries & { id: string }) =>
     financeOnly ? maximum : Math.max(1, ...series.values);
-  const chartPoints = (series: ChartSeries & { id: string }) =>
-    series.values.map((value, index) => ({
-      x: left + (innerWidth * index) / 5,
-      y: top + innerHeight - (value / seriesMaximum(series)) * innerHeight,
-    }));
-  const curvePath = (series: ChartSeries & { id: string }) => {
-    const values = chartPoints(series);
-    return values.reduce((path, point, index) => {
-      if (index === 0) return `M ${point.x} ${point.y}`;
-      const previous = values[index - 1];
-      const middle = (previous.x + point.x) / 2;
-      return `${path} C ${middle} ${previous.y}, ${middle} ${point.y}, ${point.x} ${point.y}`;
-    }, '');
-  };
   const formatSeriesValue = (series: ChartSeries & { id: string }, value: number) => {
     if (financeIds.has(series.id)) return `Bs ${value.toLocaleString('es-BO')}`;
     if (series.id === 'weights')
@@ -788,6 +989,17 @@ function DashboardChart({ data, role }: { data: OwnerData; role: AuthUser['role'
           const current = series.values.at(-1) ?? 0;
           const previous = series.values.at(-2) ?? 0;
           const change = previous ? ((current - previous) / previous) * 100 : 0;
+          // En gastos y tratamientos, subir no es una buena noticia.
+          const upIsBad = series.id === 'expenses' || series.id === 'treatments';
+          const tone = change === 0 ? 'flat' : change > 0 !== upIsBad ? 'good' : 'bad';
+          const peak = Math.max(1, ...series.values);
+          const spark = series.values
+            .map((value, index) => {
+              const x = (index / Math.max(1, series.values.length - 1)) * 100;
+              const y = 26 - (Math.max(0, value) / peak) * 22;
+              return `${x.toFixed(1)},${y.toFixed(1)}`;
+            })
+            .join(' ');
           return (
             <article key={series.id}>
               <span>
@@ -795,102 +1007,32 @@ function DashboardChart({ data, role }: { data: OwnerData; role: AuthUser['role'
                 {series.label}
               </span>
               <strong>{formatSeriesValue(series, current)}</strong>
-              <small>
-                {change >= 0 ? '↑' : '↓'}{' '}
+              <small data-tone={tone}>
+                {change > 0 ? '▲' : change < 0 ? '▼' : '•'}{' '}
                 {Math.abs(change).toLocaleString('es-BO', { maximumFractionDigits: 1 })}% frente al
                 mes anterior
               </small>
+              <svg
+                className={styles.sparkline}
+                viewBox="0 0 100 30"
+                preserveAspectRatio="none"
+                aria-hidden="true"
+              >
+                <polyline points={spark} style={{ stroke: series.color }} />
+              </svg>
             </article>
           );
         })}
       </div>
       <div className={styles.chartPanels}>
         {selectedSeries.map((activeSeries) => (
-          <section className={styles.chartPanel} key={activeSeries.id}>
-            <header>
-              <span>
-                <i style={{ background: activeSeries.color }} />
-                {activeSeries.label}
-              </span>
-              <strong>{formatSeriesValue(activeSeries, activeSeries.values.at(-1) ?? 0)}</strong>
-            </header>
-            <div className={styles.lineChart}>
-              <svg viewBox={`0 0 ${width} ${height}`} role="img" aria-label={activeSeries.label}>
-                <defs>
-                  {[activeSeries].map((series) => (
-                    <linearGradient
-                      key={series.id}
-                      id={`chart-fill-${series.id}`}
-                      x1="0"
-                      y1="0"
-                      x2="0"
-                      y2="1"
-                    >
-                      <stop offset="0%" stopColor={series.color} stopOpacity="0.2" />
-                      <stop offset="100%" stopColor={series.color} stopOpacity="0" />
-                    </linearGradient>
-                  ))}
-                </defs>
-                {[0, 0.25, 0.5, 0.75, 1].map((ratio) => (
-                  <g key={ratio}>
-                    <line
-                      x1={left}
-                      x2={width - right}
-                      y1={top + innerHeight * ratio}
-                      y2={top + innerHeight * ratio}
-                    />
-                    <text x={left - 9} y={top + innerHeight * ratio + 4} textAnchor="end">
-                      {Math.round(seriesMaximum(activeSeries) * (1 - ratio)).toLocaleString(
-                        'es-BO',
-                      )}
-                    </text>
-                  </g>
-                ))}
-                {months.map((month, index) => (
-                  <text
-                    key={month.key}
-                    x={left + (innerWidth * index) / 5}
-                    y={height - 13}
-                    textAnchor="middle"
-                  >
-                    {month.label}
-                  </text>
-                ))}
-                {[activeSeries].map((series) => {
-                  const path = curvePath(series);
-                  const points = chartPoints(series);
-                  const areaPath = `${path} L ${points.at(-1)?.x ?? left} ${top + innerHeight} L ${left} ${top + innerHeight} Z`;
-                  return (
-                    <g key={series.label}>
-                      <path
-                        className={styles.chartArea}
-                        d={areaPath}
-                        fill={`url(#chart-fill-${series.id})`}
-                      />
-                      <path
-                        className={styles.chartLine}
-                        d={path}
-                        style={{ stroke: series.color }}
-                      />
-                      {series.values.map((value, index) => (
-                        <circle
-                          key={`${series.label}-${index}`}
-                          cx={left + (innerWidth * index) / 5}
-                          cy={points[index].y}
-                          r="4"
-                          style={{ fill: series.color }}
-                        >
-                          <title>
-                            {series.label}: {formatSeriesValue(series, value)}
-                          </title>
-                        </circle>
-                      ))}
-                    </g>
-                  );
-                })}
-              </svg>
-            </div>
-          </section>
+          <LineChartPanel
+            key={activeSeries.id}
+            series={activeSeries}
+            months={months}
+            maximum={seriesMaximum(activeSeries)}
+            format={(value) => formatSeriesValue(activeSeries, value)}
+          />
         ))}
       </div>
     </Card>
@@ -1683,6 +1825,7 @@ function Zonas({
         zoneType: text(form.get('zoneType')),
         capacity: Number(form.get('capacity')) || undefined,
         description: text(form.get('description'), '') || undefined,
+        ranchId: num(data.context?.ranchId),
       });
       notify({ kind: 'success', message: result.message });
       setOpen(false);
@@ -1739,7 +1882,7 @@ function Zonas({
                   {z.feedingPlan ? text(z.feedingPlan) : 'Sin plan de alimentación'}
                 </span>
                 {capacity > 0 && (
-                  <div className={styles.track}>
+                  <div className={styles.track} data-level={meterLevel(occupancy, capacity)}>
                     <i style={{ width: `${Math.min(100, (occupancy / capacity) * 100)}%` }} />
                   </div>
                 )}
@@ -1875,7 +2018,7 @@ function Movimientos({ data }: { data: OwnerData }) {
                 <b>
                   {occ}/{cap || '—'}
                 </b>
-                <div className={styles.track}>
+                <div className={styles.track} data-level={meterLevel(occ, cap)}>
                   <i style={{ width: `${cap ? Math.min(100, (occ / cap) * 100) : 0}%` }} />
                 </div>
               </div>
@@ -2566,14 +2709,20 @@ function FeedingPlanForm({
                     />
                   </div>
                   {normalizedFoodSearch && (
-                    <div className={styles.foodSuggestions} role="listbox" aria-label="Sugerencias de alimentos">
+                    <div
+                      className={styles.foodSuggestions}
+                      role="listbox"
+                      aria-label="Sugerencias de alimentos"
+                    >
                       {filteredFoods.length ? (
                         filteredFoods.map((item) => {
-                          const isAdded = rows.some(
-                            (row) => row.inventoryItemId === text(item.id),
-                          );
+                          const isAdded = rows.some((row) => row.inventoryItemId === text(item.id));
                           return (
-                            <div className={styles.foodSuggestion} role="option" key={text(item.id)}>
+                            <div
+                              className={styles.foodSuggestion}
+                              role="option"
+                              key={text(item.id)}
+                            >
                               <span>
                                 <strong>{text(item.name)}</strong>
                                 <small>
@@ -2605,7 +2754,9 @@ function FeedingPlanForm({
                   )}
                   {rows.map((row, index) => {
                     const food = foods.find((item) => text(item.id) === row.inventoryItemId);
-                    const rowFoods = filteredFoods.some((item) => text(item.id) === row.inventoryItemId)
+                    const rowFoods = filteredFoods.some(
+                      (item) => text(item.id) === row.inventoryItemId,
+                    )
                       ? filteredFoods
                       : food
                         ? [food, ...filteredFoods]
@@ -2665,9 +2816,11 @@ function FeedingPlanForm({
                   <button
                     type="button"
                     className={styles.addRowButton}
-                    disabled={!filteredFoods.some(
-                      (item) => !rows.some((row) => row.inventoryItemId === text(item.id)),
-                    )}
+                    disabled={
+                      !filteredFoods.some(
+                        (item) => !rows.some((row) => row.inventoryItemId === text(item.id)),
+                      )
+                    }
                     onClick={() =>
                       setRows((current) => [
                         ...current,
@@ -2892,9 +3045,7 @@ function Alimentacion({ data, canWrite, onChanged, notify }: ModuleActionProps) 
     </>
   );
 }
-const inventoryCategories = [
-  { value: 'FOOD', label: 'Alimento' },
-];
+const inventoryCategories = [{ value: 'FOOD', label: 'Alimento' }];
 const inventoryUnits = [
   ['kg', 'Kilogramo (kg)'],
   ['g', 'Gramo (g)'],
@@ -4041,7 +4192,7 @@ function Suscripcion({ data, plans }: { data: OwnerData; plans: Array<Record<str
                     {used} / {limit < 0 ? 'Sin límite' : limit}
                   </strong>
                 </div>
-                <div className={styles.track}>
+                <div className={styles.track} data-level={meterLevel(used, limit)}>
                   <i
                     style={{
                       width: `${limit < 0 ? Math.min(100, used ? 20 : 0) : limit ? Math.min(100, (used / limit) * 100) : 0}%`,
@@ -4062,7 +4213,11 @@ function Suscripcion({ data, plans }: { data: OwnerData; plans: Array<Record<str
           const isCurrent = text(s?.planCode) === text(p.code).toUpperCase();
           const planClass = styles[`plan${text(p.code).toUpperCase()}`] ?? '';
           return (
-            <Card key={text(p.id)} className={`${styles.subscriptionPlan} ${planClass}`}>
+            <Card
+              key={text(p.id)}
+              className={`${styles.subscriptionPlan} ${planClass}`}
+              {...metalCardHandlers}
+            >
               <CreditCard />
               <h2>{text(p.name)}</h2>
               <strong className={styles.metricValue}>
@@ -4076,7 +4231,9 @@ function Suscripcion({ data, plans }: { data: OwnerData; plans: Array<Record<str
                     : `Hasta ${limits.MEMBERS} colaboradores`}
                 </li>
                 <li>
-                  {limits.RANCHES < 0 ? 'Ranchos ilimitados' : `Hasta ${limits.RANCHES} ranchos`}
+                  {limits.RANCHES < 0
+                    ? 'Ranchos ilimitados'
+                    : `Hasta ${limits.RANCHES} ${limits.RANCHES === 1 ? 'rancho' : 'ranchos'}`}
                 </li>
                 <li>
                   {limits.ANIMALS < 0 ? 'Animales ilimitados' : `Hasta ${limits.ANIMALS} animales`}
@@ -4304,7 +4461,8 @@ export function OwnerDashboardPage() {
       {toast && <FeedbackToast notice={toast} onClose={() => setToast(null)} />}
       <aside className={styles.sidebar}>
         <div className={styles.brand}>
-          <b>G</b>GanadoIA
+          <img src={logoMark} alt="" width={36} height={36} />
+          GanadoIA
         </div>
         <div className={styles.ranchSelectors}>
           {usesOwnerSelector && (
@@ -4439,7 +4597,9 @@ export function OwnerDashboardPage() {
               Cargando datos del rancho…
             </div>
           ) : (
-            views[active]
+            <div key={active} className={styles.view}>
+              {views[active]}
+            </div>
           )}
         </main>
       </div>

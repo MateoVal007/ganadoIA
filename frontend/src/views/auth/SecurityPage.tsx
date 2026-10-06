@@ -92,7 +92,7 @@ export function SecurityPage() {
         <button className={styles.button}>Actualizar contraseña</button>
       </form>
       <h2>Verificación de identidad</h2>
-      <button className={styles.button} onClick={requestCode}>
+      <button className={`${styles.button} ${styles.secondary}`} onClick={requestCode}>
         Solicitar código
       </button>
       <form className={styles.form} onSubmit={verifyIdentity}>

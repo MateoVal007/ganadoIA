@@ -433,8 +433,10 @@ export const ownerDashboardRepository = {
       zoneType: 'WATER' | 'FEEDING' | 'CORRAL' | 'GRAZING' | 'VETERINARY' | 'ISOLATION' | 'OTHER';
       capacity?: number;
       description?: string;
+      ranchId: number;
     },
   ) {
+    // La zona se registra en el rancho activo del usuario, no en su primer rancho.
     const [context] = await databasePool.query<RowDataPacket[]>(
       `SELECT r.id ranchId FROM organizations o JOIN ranches r ON r.organization_id=o.id AND r.status='ACTIVE'
        WHERE o.status='ACTIVE' AND (o.owner_user_id=? OR EXISTS (
@@ -443,10 +445,11 @@ export const ownerDashboardRepository = {
          JOIN roles ro ON ro.id=ur.role_id AND ro.name='Co-Propietario'
          JOIN user_ranches ux ON ux.organization_user_id=ou.id AND ux.ranch_id=r.id
          WHERE ou.organization_id=o.id AND ou.user_id=? AND ou.status='ACTIVE'
-       )) ORDER BY r.id LIMIT 1`,
-      [userId, userId],
+       )) AND r.id=? LIMIT 1`,
+      [userId, userId, input.ranchId],
     );
-    if (!context[0]) throw new OwnerDataError('El usuario no tiene un rancho activo.');
+    if (!context[0])
+      throw new OwnerDataError('No tienes permiso para registrar zonas en este rancho.');
     const [duplicate] = await databasePool.query<RowDataPacket[]>(
       "SELECT id FROM zones WHERE ranch_id=? AND LOWER(name)=LOWER(?) AND status='ACTIVE' LIMIT 1",
       [context[0].ranchId, input.name],

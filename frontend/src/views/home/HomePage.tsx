@@ -1,14 +1,7 @@
-import {
-  ArrowRight,
-  BarChart3,
-  Bot,
-  CheckCircle2,
-  HeartPulse,
-  MapPinned,
-  ShieldCheck,
-} from 'lucide-react';
+import { ArrowRight, BarChart3, Bot, CheckCircle2, HeartPulse, MapPinned } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import hero from '../../assets/cattle-hero.jpg';
+import logoMark from '../../assets/brand/logo-mark.png';
 import styles from './HomePage.module.css';
 
 const services = [
@@ -34,33 +27,40 @@ const services = [
   ],
 ] as const;
 
+const benefits = [
+  'Historial completo del ganado',
+  'Reportes y estadísticas actualizadas',
+  'Roles y permisos por colaborador',
+  'Soporte integrado',
+];
+
 export function HomePage() {
   return (
     <main className={styles.page}>
       <header className={styles.nav}>
-        <Link className={styles.brand} to="/">
-          <b>G</b>
-          <span>GanadoIA</span>
-        </Link>
-        <nav>
-          <a href="#servicios">Servicios</a>
-          <a href="#beneficios">Beneficios</a>
-          <Link to="/planes">Planes</Link>
-        </nav>
-        <div className={styles.navActions}>
-          <Link className={styles.login} to="/login">
-            Ingresar
+        <div className={styles.navInner}>
+          <Link className={styles.brand} to="/" aria-label="GanadoIA, inicio">
+            <img src={logoMark} alt="" width={40} height={40} />
+            <span>GanadoIA</span>
           </Link>
-          <Link className={styles.primary} to="/planes">
-            Comenzar gratis <ArrowRight />
-          </Link>
+          <nav aria-label="Secciones">
+            <a href="#servicios">Servicios</a>
+            <a href="#beneficios">Beneficios</a>
+            <Link to="/planes">Planes</Link>
+          </nav>
+          <div className={styles.navActions}>
+            <Link className={styles.login} to="/login">
+              Ingresar
+            </Link>
+            <Link className={styles.primary} to="/planes">
+              Comenzar gratis <ArrowRight aria-hidden="true" />
+            </Link>
+          </div>
         </div>
       </header>
+
       <section className={styles.hero}>
         <div className={styles.heroCopy}>
-          <span className={styles.eyebrow}>
-            <ShieldCheck /> Gestión ganadera inteligente
-          </span>
           <h1>Tu rancho, organizado y bajo control.</h1>
           <p>
             Administra ganado, sanidad, alimentación, inventario y finanzas con información clara
@@ -68,54 +68,63 @@ export function HomePage() {
           </p>
           <div className={styles.heroActions}>
             <Link className={styles.primary} to="/planes">
-              Probar 10 días gratis <ArrowRight />
+              Probar 10 días gratis <ArrowRight aria-hidden="true" />
             </Link>
             <Link className={styles.secondary} to="/login">
               Ya tengo una cuenta
             </Link>
           </div>
-          <div className={styles.trust}>
-            <span>
-              <CheckCircle2 /> Sin tarjeta para comenzar
-            </span>
-            <span>
-              <CheckCircle2 /> Información centralizada
-            </span>
-          </div>
+          <ul className={styles.trust}>
+            <li>
+              <CheckCircle2 aria-hidden="true" /> Sin tarjeta para comenzar
+            </li>
+            <li>
+              <CheckCircle2 aria-hidden="true" /> Información centralizada
+            </li>
+          </ul>
         </div>
-        <div className={styles.heroVisual}>
-          <img src={hero} alt="Ganado administrado con GanadoIA" />
-          <div className={styles.floating}>
-            <HeartPulse />
+        <figure className={styles.heroVisual}>
+          <img
+            src={hero}
+            width={1200}
+            height={896}
+            alt="Vaca Holstein con caravana en la oreja pastando en un potrero"
+          />
+          <figcaption className={styles.floating}>
+            <span className={styles.floatingIcon}>
+              <HeartPulse aria-hidden="true" />
+            </span>
             <span>
               <b>Sanidad al día</b>
               <small>Alertas y tratamientos centralizados</small>
             </span>
-          </div>
-        </div>
+          </figcaption>
+        </figure>
       </section>
+
       <section className={styles.services} id="servicios">
         <div className={styles.sectionHeading}>
-          <span>Todo en un mismo lugar</span>
           <h2>Herramientas para cada área del rancho</h2>
           <p>
             Una plataforma diseñada para propietarios, socios, veterinarios y colaboradores de
             campo.
           </p>
         </div>
-        <div className={styles.serviceGrid}>
+        <ol className={styles.serviceList}>
           {services.map(([Icon, title, copy]) => (
-            <article key={title}>
-              <Icon />
+            <li key={title}>
+              <span className={styles.serviceIcon}>
+                <Icon aria-hidden="true" />
+              </span>
               <h3>{title}</h3>
               <p>{copy}</p>
-            </article>
+            </li>
           ))}
-        </div>
+        </ol>
       </section>
+
       <section className={styles.benefits} id="beneficios">
-        <div>
-          <span>Operación conectada</span>
+        <div className={styles.benefitsCopy}>
           <h2>Menos tareas dispersas. Más visibilidad.</h2>
           <p>
             Convierte los registros diarios del rancho en información útil, accesible según el rol
@@ -123,31 +132,25 @@ export function HomePage() {
           </p>
         </div>
         <ul>
-          <li>
-            <CheckCircle2 /> Historial completo del ganado
-          </li>
-          <li>
-            <CheckCircle2 /> Reportes y estadísticas actualizadas
-          </li>
-          <li>
-            <CheckCircle2 /> Roles y permisos por colaborador
-          </li>
-          <li>
-            <CheckCircle2 /> Soporte integrado
-          </li>
+          {benefits.map((benefit) => (
+            <li key={benefit}>
+              <CheckCircle2 aria-hidden="true" /> {benefit}
+            </li>
+          ))}
         </ul>
       </section>
+
       <section className={styles.cta}>
         <div>
-          <span>Empieza hoy</span>
           <h2>Digitaliza tu operación ganadera</h2>
           <p>Configura tu primer rancho y prueba las herramientas durante 10 días.</p>
         </div>
-        <Link className={styles.primary} to="/planes">
-          Ver planes <ArrowRight />
+        <Link className={styles.ctaButton} to="/planes">
+          Ver planes <ArrowRight aria-hidden="true" />
         </Link>
       </section>
-      <footer>
+
+      <footer className={styles.footer}>
         <strong>GanadoIA</strong>
         <span>Gestión ganadera clara, segura e inteligente.</span>
       </footer>

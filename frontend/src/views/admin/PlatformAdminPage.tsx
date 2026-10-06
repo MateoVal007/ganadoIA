@@ -1,4 +1,11 @@
-import { useEffect, useMemo, useState, type FormEvent, type ReactNode } from 'react';
+import {
+  useEffect,
+  useMemo,
+  useState,
+  type CSSProperties,
+  type FormEvent,
+  type ReactNode,
+} from 'react';
 import { Navigate, useNavigate, useParams } from 'react-router-dom';
 import {
   BarChart3,
@@ -29,6 +36,7 @@ import { FeedbackToast } from '../../components/FeedbackToast';
 import { ThemeToggle } from '../../components/ThemeToggle';
 import { ProfileSettings } from '../../components/ProfileSettings';
 import styles from './PlatformAdmin.module.css';
+import logoMark from '../../assets/brand/logo-mark.png';
 
 type Section =
   'dashboard' | 'clientes' | 'planes' | 'suscripciones' | 'pagos' | 'soporte' | 'perfil';
@@ -114,7 +122,12 @@ function Status({ children }: { children: ReactNode }) {
     RESOLVED: 'Resuelto',
     CLOSED: 'Cerrado',
   };
-  return <span className={styles.badge}>{labels[raw.trim().toUpperCase()] ?? raw}</span>;
+  const key = raw.trim().toUpperCase();
+  return (
+    <span className={styles.badge} data-status={key}>
+      {labels[key] ?? raw}
+    </span>
+  );
 }
 const translatedAdminText = (value: unknown) => {
   const raw = text(value);
@@ -185,24 +198,38 @@ function Dashboard({ data }: { data: PlatformAdminData }) {
         </Card>
         <Card>
           <h2>Distribución por plan</h2>
-          {data.plans.map((p) => {
-            const count = data.clients.filter((c) => c.planCode === p.code).length;
-            return (
-              <div className={styles.progressRow} key={text(p.id)}>
-                <div>
-                  <span>{text(p.name)}</span>
-                  <b>{count}</b>
-                </div>
-                <div className={styles.track}>
-                  <i
-                    style={{
-                      width: `${data.clients.length ? (count / data.clients.length) * 100 : 0}%`,
-                    }}
-                  />
-                </div>
-              </div>
-            );
-          })}
+          <p className={styles.chartCaption}>
+            {data.clients.length} cliente(s) en {data.plans.length} plan(es)
+          </p>
+          <ul className={styles.barChart}>
+            {data.plans.map((p, index) => {
+              const count = data.clients.filter((c) => c.planCode === p.code).length;
+              const share = data.clients.length ? (count / data.clients.length) * 100 : 0;
+              const peak = Math.max(
+                1,
+                ...data.plans.map(
+                  (plan) => data.clients.filter((c) => c.planCode === plan.code).length,
+                ),
+              );
+              return (
+                <li
+                  key={text(p.id)}
+                  tabIndex={0}
+                  aria-label={`${text(p.name)}: ${count} cliente(s), ${share.toFixed(0)}%`}
+                  style={{ '--delay': `${index * 70}ms` } as CSSProperties}
+                >
+                  <span className={styles.barLabel}>{text(p.name)}</span>
+                  <span className={styles.barTrack}>
+                    <i style={{ width: `${(count / peak) * 100}%` }} />
+                  </span>
+                  <span className={styles.barValue}>
+                    <b>{count}</b>
+                    <small>{share.toFixed(0)}%</small>
+                  </span>
+                </li>
+              );
+            })}
+          </ul>
         </Card>
       </div>
     </>
@@ -298,7 +325,18 @@ function Clients({ data }: { data: PlatformAdminData }) {
                     {used}/{limit < 0 ? '∞' : limit}
                   </b>
                 </div>
-                <div className={styles.track}>
+                <div
+                  className={styles.track}
+                  data-level={
+                    limit > 0
+                      ? used >= limit
+                        ? 'full'
+                        : pct >= 85
+                          ? 'high'
+                          : undefined
+                      : undefined
+                  }
+                >
                   <i style={{ width: `${pct}%` }} />
                 </div>
               </div>
@@ -722,7 +760,8 @@ export function PlatformAdminPage() {
       {toast && <FeedbackToast notice={toast} onClose={() => setToast(null)} />}
       <aside className={styles.sidebar}>
         <div className={styles.brand}>
-          <b>G</b>GanadoIA
+          <img src={logoMark} alt="" width={36} height={36} />
+          GanadoIA
         </div>
         <nav>
           {navigation.map(({ id, label, Icon }) => (
