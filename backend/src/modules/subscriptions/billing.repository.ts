@@ -42,6 +42,8 @@ const CURRENT_STATUSES = "('TRIAL','ACTIVE','PAYMENT_PENDING','PAYMENT_FAILED')"
  */
 const VALID_SUBSCRIPTION = `s.status IN ('TRIAL','ACTIVE')
   AND (s.stripe_subscription_id IS NOT NULL OR s.end_date>NOW())`;
+/** Condición SQL (alias s de subscriptions) de una suscripción que da acceso. */
+export const VALID_SUBSCRIPTION_SQL = `(${VALID_SUBSCRIPTION})`;
 const HAS_VALID = `EXISTS(SELECT 1 FROM subscriptions s WHERE s.organization_id=o.id AND ${VALID_SUBSCRIPTION})`;
 const HAS_ANY = 'EXISTS(SELECT 1 FROM subscriptions s WHERE s.organization_id=o.id)';
 /** Condición SQL (sobre el alias o de organizations) de una organización sin pago vigente. */

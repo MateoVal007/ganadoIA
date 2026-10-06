@@ -1,6 +1,8 @@
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react';
 import { useAuth } from './AuthContext';
 import { ownerApi, type OwnerData } from '../services/owner/owner.api';
+import { getFormError } from '../services/api/client';
+import { useOffline } from '../services/offline/useOffline';
 
 type OwnerDataContextValue = {
   data: OwnerData | null;
@@ -14,6 +16,8 @@ const OwnerDataContext = createContext<OwnerDataContextValue | null>(null);
 
 export function OwnerDataProvider({ children }: { children: ReactNode }) {
   const { token } = useAuth();
+  // Al cambiar de modo o terminar una sincronización, los datos se vuelven a leer.
+  const { version } = useOffline();
   const [data, setData] = useState<OwnerData | null>(null);
   const [ranchId, setRanchId] = useState<number | undefined>(undefined);
   const [loading, setLoading] = useState(true);
@@ -26,9 +30,10 @@ export function OwnerDataProvider({ children }: { children: ReactNode }) {
     ownerApi
       .data(token, ranchId)
       .then(setData)
-      .catch(() => setError('No se pudo cargar la información del rancho.'))
+      .catch((caught) => setError(getFormError(caught)))
       .finally(() => setLoading(false));
-  }, [token, ranchId]);
+    // version: recarga cuando cambian los datos locales.
+  }, [token, ranchId, version]);
 
   useEffect(load, [load]);
 

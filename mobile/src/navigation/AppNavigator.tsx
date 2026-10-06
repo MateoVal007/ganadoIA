@@ -6,7 +6,13 @@ import {
 } from '@react-navigation/drawer';
 import { Alert, Image, Modal, Pressable, ScrollView, Text, View, StyleSheet } from 'react-native';
 import { LogOut, ChevronDown, X } from 'lucide-react-native';
-import { ownerNavigation, sectionsByRole, roleLabels, moduleIcons, type OwnerRole } from './sections';
+import {
+  ownerNavigation,
+  sectionsByRole,
+  roleLabels,
+  moduleIcons,
+  type OwnerRole,
+} from './sections';
 import { ProfileScreen } from '../screens/auth/ProfileScreen';
 import { DashboardScreen } from '../screens/dashboard/DashboardScreen';
 import { CattleScreen } from '../screens/cattle/CattleScreen';
@@ -16,6 +22,9 @@ import { colors, spacing, radius, shadow } from '../theme/tokens';
 import { fonts } from '../theme/typography';
 import { BrandMark } from '../components/ui/BrandMark';
 import { drawerScreenOptions, drawerStyles } from './drawerTheme';
+import { ConnectionCard, ConnectionPill } from '../components/offline/ConnectionCard';
+import { SyncSheet } from '../components/offline/SyncSheet';
+import { useOffline } from '../services/offline/useOffline';
 import { text, num } from '../utils/format';
 import { ZonesScreen } from '../screens/ranches/ZonesScreen';
 import { VeterinaryScreen } from '../screens/veterinary/VeterinaryScreen';
@@ -137,13 +146,21 @@ function GroupedDrawerContent(props: DrawerContentComponentProps) {
   const { user, logout } = useAuth();
   const items = allowedItemsForRole(user?.role);
   const groups = [...new Set(items.map((item) => item.group))];
+  const ranchIds = useRanchIds();
   const activeRoute = props.state.routes[props.state.index]?.name;
 
+  const { pending } = useOffline();
   const confirmLogout = () => {
-    Alert.alert('Cerrar sesión', '¿Seguro que quieres salir de tu cuenta?', [
-      { text: 'Cancelar', style: 'cancel' },
-      { text: 'Cerrar sesión', style: 'destructive', onPress: () => logout() },
-    ]);
+    Alert.alert(
+      'Cerrar sesión',
+      pending
+        ? `Tienes ${pending} cambio${pending === 1 ? '' : 's'} sin subir. Quedarán guardados en este teléfono y podrás subirlos cuando vuelvas a ingresar con esta cuenta.`
+        : '¿Seguro que quieres salir de tu cuenta?',
+      [
+        { text: 'Cancelar', style: 'cancel' },
+        { text: 'Cerrar sesión', style: 'destructive', onPress: () => logout() },
+      ],
+    );
   };
 
   return (
@@ -153,6 +170,7 @@ function GroupedDrawerContent(props: DrawerContentComponentProps) {
       </View>
 
       <RanchSwitcher />
+      <ConnectionCard ranchIds={ranchIds} />
 
       {groups.map((group) => (
         <View key={group} style={styles.group}>
@@ -219,28 +237,43 @@ function GroupedDrawerContent(props: DrawerContentComponentProps) {
   );
 }
 
+/** Ranchos que se descargan al teléfono para trabajar sin conexión. */
+function useRanchIds() {
+  const { data } = useOwnerData();
+  return useMemo(
+    () => (data?.ranches ?? []).map((ranch) => num(ranch.ranchId)).filter((id) => id > 0),
+    [data?.ranches],
+  );
+}
+
 function InnerNavigator() {
   const { user } = useAuth();
+  const ranchIds = useRanchIds();
   const items = useMemo(() => {
     const allowed = allowedItemsForRole(user?.role);
-    return allowed.length
-      ? allowed
-      : ownerNavigation.filter((item) => item.id === 'dashboard');
+    return allowed.length ? allowed : ownerNavigation.filter((item) => item.id === 'dashboard');
   }, [user?.role]);
 
   return (
-    <Drawer.Navigator
-      drawerContent={(props) => <GroupedDrawerContent {...props} />}
-      screenOptions={drawerScreenOptions}
-    >
-      {items.map((item) => (
-        <Drawer.Screen
-          key={item.id}
-          name={item.label}
-          component={screensByItemId[item.id] ?? Placeholder}
-        />
-      ))}
-    </Drawer.Navigator>
+    <>
+      <Drawer.Navigator
+        drawerContent={(props) => <GroupedDrawerContent {...props} />}
+        screenOptions={({ navigation }) => ({
+          ...drawerScreenOptions,
+          // Indicador del modo sin conexión en todas las pantallas; abre el menú para sincronizar.
+          headerRight: () => <ConnectionPill onPress={() => navigation.openDrawer()} />,
+        })}
+      >
+        {items.map((item) => (
+          <Drawer.Screen
+            key={item.id}
+            name={item.label}
+            component={screensByItemId[item.id] ?? Placeholder}
+          />
+        ))}
+      </Drawer.Navigator>
+      <SyncSheet ranchIds={ranchIds} />
+    </>
   );
 }
 

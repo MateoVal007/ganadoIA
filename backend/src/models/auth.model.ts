@@ -1,6 +1,8 @@
 import type { ResultSetHeader, RowDataPacket } from 'mysql2';
 import type { PoolConnection } from 'mysql2/promise';
 import { databasePool } from '../config/database.js';
+import { AppError } from '../middleware/error-handler.js';
+import { assertWithinLimit, planLimitsById } from '../modules/subscriptions/plan-limits.js';
 import type { AuthCodePurpose, AuthCodeRecord, UserRecord } from './auth.types.js';
 
 type UserRow = RowDataPacket & UserRecord;
@@ -235,6 +237,18 @@ export const authRepository = {
     const connection = await databasePool.getConnection();
     try {
       await connection.beginTransaction();
+      // El plan elegido se valida antes de crear nada: la configuración inicial tampoco puede
+      // superar sus límites de ranchos, animales ni colaboradores.
+      const [plan] = await connection.query<RowDataPacket[]>(
+        "SELECT id,name,currency,trial_days FROM plans WHERE code=? AND status='ACTIVE' LIMIT 1",
+        [input.planCode],
+      );
+      if (!plan[0]) throw new AppError(400, 'El plan seleccionado no está disponible.');
+      const limits = await planLimitsById(Number(plan[0].id), String(plan[0].name), connection);
+      assertWithinLimit(limits, 'RANCHES', 0, 1);
+      if (input.animals.length) assertWithinLimit(limits, 'ANIMALS', 0, input.animals.length);
+      if (input.collaborators.length)
+        assertWithinLimit(limits, 'MEMBERS', 0, input.collaborators.length);
       const [existing] = await connection.query<RowDataPacket[]>(
         'SELECT id FROM organizations WHERE owner_user_id=? LIMIT 1',
         [userId],
@@ -332,11 +346,6 @@ export const authRepository = {
         );
       }
       // El plan elegido se prueba gratis durante sus días de prueba; al terminar debe pagarse.
-      const [plan] = await connection.query<RowDataPacket[]>(
-        "SELECT id,currency,trial_days FROM plans WHERE code=? AND status='ACTIVE' LIMIT 1",
-        [input.planCode],
-      );
-      if (!plan[0]) throw new Error('El plan seleccionado no está disponible.');
       await connection.execute(
         `INSERT INTO subscriptions (organization_id,plan_id,billing_period,start_date,end_date,agreed_price,currency,status)
         VALUES (?,?,'TRIAL',NOW(),DATE_ADD(NOW(),INTERVAL ? DAY),0,?,'TRIAL')`,

@@ -3,6 +3,11 @@ import { databasePool } from '../config/database.js';
 import { env } from '../config/env.js';
 import { currencyService } from '../services/currency.service.js';
 import { feedingConsumptionService } from '../services/feeding-consumption.service.js';
+import {
+  activeAnimals,
+  assertWithinLimit,
+  planLimits,
+} from '../modules/subscriptions/plan-limits.js';
 
 const rows = async (sql: string, values: unknown[] = []) => {
   const [result] = await databasePool.query<RowDataPacket[]>(sql, values);
@@ -381,6 +386,16 @@ export const ownerDashboardRepository = {
         [userId, userId, selectedRanchId],
       );
       if (!context[0]) throw new OwnerDataError('El usuario no tiene un rancho activo.');
+      // Límite de animales del plan: se bloquea la organización para que dos cargas a la vez
+      // no puedan pasarse del límite.
+      const organizationId = Number(context[0].organizationId);
+      await connection.query('SELECT id FROM organizations WHERE id=? FOR UPDATE', [organizationId]);
+      assertWithinLimit(
+        await planLimits(organizationId, connection),
+        'ANIMALS',
+        await activeAnimals(organizationId, connection),
+        animals.length,
+      );
       let created = 0;
       for (const animal of animals) {
         const [duplicate] = await connection.query<RowDataPacket[]>(

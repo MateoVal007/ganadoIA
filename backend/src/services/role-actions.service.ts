@@ -4,6 +4,7 @@ import { databasePool } from '../config/database.js';
 import { AppError } from '../middleware/error-handler.js';
 import { feedingConsumptionService } from './feeding-consumption.service.js';
 import { currencyForCountry, normalizeCountry } from './currency.service.js';
+import { assertWithinLimit, planLimits } from '../modules/subscriptions/plan-limits.js';
 
 type RoleName = 'Propietario' | 'Co-Propietario' | 'Veterinario' | 'Colaborador' | 'Socio';
 
@@ -396,10 +397,6 @@ export const roleActionsService = {
       await connection.beginTransaction();
       const [organizations] = await connection.query<RowDataPacket[]>(
         `SELECT o.id,o.country,
-          COALESCE((SELECT pl.limit_value FROM subscriptions s
-            JOIN plan_limits pl ON pl.plan_id=s.plan_id AND pl.limit_code='RANCHES'
-            WHERE s.organization_id=o.id AND s.status IN ('ACTIVE','TRIAL')
-            ORDER BY s.id DESC LIMIT 1),0) ranchLimit,
           (SELECT COUNT(*) FROM ranches r WHERE r.organization_id=o.id AND r.status='ACTIVE' AND r.deleted_at IS NULL) ranchCount
          FROM organizations o WHERE o.owner_user_id=? AND o.status='ACTIVE' LIMIT 1 FOR UPDATE`,
         [userId],
@@ -408,12 +405,11 @@ export const roleActionsService = {
       if (!organization) throw new AppError(403, 'Solo el propietario puede crear ranchos.');
       const accountCountry = normalizeCountry(String(organization.country ?? ''));
       assertAccountCountry(input.country, accountCountry);
-      const limit = Number(organization.ranchLimit);
-      const count = Number(organization.ranchCount);
-      if (limit === 0)
-        throw new AppError(409, 'Tu organización no tiene un plan activo con ranchos disponibles.');
-      if (limit > 0 && count >= limit)
-        throw new AppError(409, `Tu plan permite un máximo de ${limit} rancho(s).`);
+      assertWithinLimit(
+        await planLimits(Number(organization.id), connection),
+        'RANCHES',
+        Number(organization.ranchCount),
+      );
       const [duplicate] = await connection.query<RowDataPacket[]>(
         'SELECT id FROM ranches WHERE organization_id=? AND LOWER(name)=LOWER(?) AND deleted_at IS NULL LIMIT 1',
         [organization.id, input.name],
