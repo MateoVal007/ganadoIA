@@ -12,6 +12,7 @@ import { TextField } from '../../components/ui/TextField';
 import { PasswordField } from '../../components/ui/PasswordField';
 import { Notice } from '../../components/ui/Notice';
 import { colors, spacing } from '../../theme/tokens';
+import { ui } from '../../theme/ui';
 import { typography } from '../../theme/typography';
 
 const countries = ['Bolivia', 'Argentina', 'México', 'Chile'];
@@ -176,8 +177,8 @@ export function ProfileScreen() {
 }
 
 const styles = StyleSheet.create({
-  page: { flex: 1, backgroundColor: colors.background },
-  content: { padding: spacing.s5, gap: spacing.s4, paddingBottom: 40 },
+  page: ui.page,
+  content: { ...ui.content },
   avatarPicker: { flexDirection: 'row', alignItems: 'center', gap: spacing.s3 },
   avatarImage: { width: 56, height: 56, borderRadius: 28 },
   avatarFallback: {

@@ -12,6 +12,7 @@ import { Notice } from '../../components/ui/Notice';
 import { AsyncState } from '../../components/ui/AsyncState';
 import { text, num, formatDate } from '../../utils/format';
 import { colors, spacing } from '../../theme/tokens';
+import { ui } from '../../theme/ui';
 import { typography } from '../../theme/typography';
 
 type FormState = { weight: string; date: string; method: string };
@@ -161,19 +162,19 @@ export function WeightsScreen() {
 }
 
 const styles = StyleSheet.create({
-  page: { flex: 1, backgroundColor: colors.background },
-  content: { padding: spacing.s4, gap: spacing.s3, paddingBottom: 40 },
-  metrics: { flexDirection: 'row', gap: spacing.s3 },
-  metricCard: { flex: 1 },
-  metricLabel: { fontSize: 11, fontWeight: '700', color: colors.muted, letterSpacing: 0.5 },
-  metricValue: { fontSize: 22, fontWeight: '700', color: colors.green700, marginTop: spacing.s1 },
+  page: ui.page,
+  content: { ...ui.content },
+  metrics: { ...ui.metrics, flexDirection: 'row', gap: spacing.s3 },
+  metricCard: { ...ui.metricCard, flex: 1 },
+  metricLabel: ui.metricLabel,
+  metricValue: ui.metricValue,
   weightCard: { gap: spacing.s1 },
   weightHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   weightCode: { fontSize: 15, fontWeight: '700', color: colors.text },
   weightValue: { fontSize: 15, fontWeight: '700', color: colors.green700 },
   weightMeta: { fontSize: 13, color: colors.muted },
   emptyText: { color: colors.muted, textAlign: 'center', marginTop: spacing.s5, fontSize: 14 },
-  modalPage: { flex: 1, backgroundColor: colors.background },
-  modalContent: { padding: spacing.s5, gap: spacing.s4 },
-  modalHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+  modalPage: ui.modalPage,
+  modalContent: ui.modalContent,
+  modalHeader: { ...ui.modalHeader, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
 });

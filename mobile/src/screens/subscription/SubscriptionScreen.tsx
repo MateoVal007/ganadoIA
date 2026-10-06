@@ -8,8 +8,10 @@ import { getFormError } from '../../services/api/client';
 import { Card } from '../../components/ui/Card';
 import { Button } from '../../components/ui/Button';
 import { AsyncState } from '../../components/ui/AsyncState';
+import { PlanCard, describeLimits } from '../../components/ui/PlanCard';
 import { text, num, money, formatDate } from '../../utils/format';
 import { colors, spacing } from '../../theme/tokens';
+import { ui } from '../../theme/ui';
 import { typography } from '../../theme/typography';
 
 export function SubscriptionScreen() {
@@ -122,18 +124,19 @@ export function SubscriptionScreen() {
             )}
 
             <Text style={typography.h2}>Planes disponibles</Text>
-            {plans.map((plan) => {
+            {plans.map((plan, index) => {
               const isCurrent = text(subscription?.planCode) === plan.code.toUpperCase();
               return (
-                <Card key={plan.code} style={styles.planCard}>
-                  <Text style={styles.planName}>{plan.name}</Text>
-                  <Text style={styles.planPrice}>{money(plan.price, plan.currency)} / mes</Text>
-                  <Text style={styles.planMeta}>{plan.description}</Text>
-                  {Object.entries(plan.limits ?? {}).map(([key, value]) => (
-                    <Text key={key} style={styles.planMeta}>
-                      {key}: {Number(value) < 0 ? 'Sin límite' : value}
-                    </Text>
-                  ))}
+                <PlanCard
+                  key={plan.code}
+                  index={index}
+                  code={plan.code}
+                  name={plan.name}
+                  description={plan.description}
+                  price={money(plan.price, plan.currency)}
+                  features={describeLimits(plan.limits)}
+                  badge={isCurrent ? 'Plan actual' : undefined}
+                >
                   <Button
                     label={
                       isCurrent
@@ -142,11 +145,12 @@ export function SubscriptionScreen() {
                           ? 'Cambiando…'
                           : 'Elegir este plan'
                     }
-                    variant={isCurrent ? 'secondary' : 'primary'}
+                    variant="secondary"
                     disabled={isCurrent || changingCode === plan.code}
+                    loading={changingCode === plan.code}
                     onPress={() => choosePlan(plan)}
                   />
-                </Card>
+                </PlanCard>
               );
             })}
           </ScrollView>
@@ -157,12 +161,12 @@ export function SubscriptionScreen() {
 }
 
 const styles = StyleSheet.create({
-  page: { flex: 1, backgroundColor: colors.background },
-  content: { padding: spacing.s4, gap: spacing.s3, paddingBottom: 40 },
-  metrics: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.s3 },
-  metricCard: { flexBasis: '31%', flexGrow: 1 },
-  metricLabel: { fontSize: 11, fontWeight: '700', color: colors.muted, letterSpacing: 0.5 },
-  metricValue: { fontSize: 16, fontWeight: '700', color: colors.green700, marginTop: spacing.s1 },
+  page: ui.page,
+  content: { ...ui.content },
+  metrics: { ...ui.metrics, flexDirection: 'row', flexWrap: 'wrap', gap: spacing.s3 },
+  metricCard: { ...ui.metricCard, flexBasis: '31%', flexGrow: 1 },
+  metricLabel: ui.metricLabel,
+  metricValue: ui.metricValue,
   usageRow: { marginTop: spacing.s3, gap: spacing.s1 },
   usageHeader: { flexDirection: 'row', justifyContent: 'space-between' },
   usageLabel: { fontSize: 14, color: colors.text, fontWeight: '600' },
@@ -170,8 +174,4 @@ const styles = StyleSheet.create({
   track: { height: 8, borderRadius: 99, backgroundColor: colors.surfaceMuted, overflow: 'hidden' },
   trackFill: { height: '100%', backgroundColor: colors.green600 },
   emptyText: { color: colors.muted, textAlign: 'center', marginTop: spacing.s5, fontSize: 14 },
-  planCard: { gap: spacing.s1 },
-  planName: { fontSize: 16, fontWeight: '700', color: colors.text },
-  planPrice: { fontSize: 18, fontWeight: '700', color: colors.green700 },
-  planMeta: { fontSize: 13, color: colors.muted },
 });

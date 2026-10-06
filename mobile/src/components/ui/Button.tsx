@@ -1,35 +1,94 @@
-import { Pressable, Text, StyleSheet, type PressableProps } from 'react-native';
-import { colors, radius } from '../../theme/tokens';
+import { ActivityIndicator, Pressable, Text, StyleSheet, View, type PressableProps } from 'react-native';
+import type { LucideIcon } from 'lucide-react-native';
+import { colors, radius, shadow } from '../../theme/tokens';
 
-type Props = PressableProps & { label: string; variant?: 'primary' | 'secondary' };
+type Variant = 'primary' | 'secondary' | 'ghost' | 'danger';
+type Props = PressableProps & {
+  label: string;
+  variant?: Variant;
+  icon?: LucideIcon;
+  loading?: boolean;
+  size?: 'md' | 'sm';
+};
 
-export function Button({ label, variant = 'primary', style, ...props }: Props) {
-  const isPrimary = variant === 'primary';
+const textColor: Record<Variant, string> = {
+  primary: '#ffffff',
+  secondary: colors.text,
+  ghost: colors.green700,
+  danger: '#ffffff',
+};
+
+// Jerarquía igual que en la web: primario sólido, secundario con borde, fantasma y peligro.
+// Al presionar se reduce apenas (escala 0.98) para confirmar el toque.
+export function Button({
+  label,
+  variant = 'primary',
+  icon: Icon,
+  loading = false,
+  size = 'md',
+  disabled,
+  style,
+  ...props
+}: Props) {
+  const inactive = Boolean(disabled) || loading;
   return (
     <Pressable
+      accessibilityRole="button"
+      accessibilityState={{ disabled: inactive, busy: loading }}
+      disabled={inactive}
       style={({ pressed }) => [
         styles.base,
-        isPrimary ? styles.primary : styles.secondary,
-        pressed && { opacity: 0.85 },
+        size === 'sm' && styles.small,
+        styles[variant],
+        pressed && !inactive && styles.pressed,
+        pressed && !inactive && pressedTone[variant],
+        inactive && styles.disabled,
         style as object,
       ]}
       {...props}
     >
-      <Text style={isPrimary ? styles.primaryText : styles.secondaryText}>{label}</Text>
+      <View style={styles.row}>
+        {loading ? (
+          <ActivityIndicator size="small" color={textColor[variant]} />
+        ) : (
+          Icon && <Icon size={size === 'sm' ? 16 : 18} color={textColor[variant]} />
+        )}
+        <Text
+          style={[styles.label, size === 'sm' && styles.smallLabel, { color: textColor[variant] }]}
+          numberOfLines={2}
+        >
+          {label}
+        </Text>
+      </View>
     </Pressable>
   );
 }
 
+const pressedTone = StyleSheet.create({
+  primary: { backgroundColor: colors.green800 },
+  secondary: { backgroundColor: colors.green50 },
+  ghost: { backgroundColor: colors.green50 },
+  danger: { backgroundColor: colors.dangerHover },
+});
+
 const styles = StyleSheet.create({
   base: {
     minHeight: 48,
-    borderRadius: radius.sm,
+    paddingHorizontal: 18,
+    borderRadius: radius.md,
+    borderWidth: 1,
+    borderColor: 'transparent',
     alignItems: 'center',
     justifyContent: 'center',
-    paddingHorizontal: 20,
   },
-  primary: { backgroundColor: colors.green600 },
-  secondary: { backgroundColor: colors.surfaceMuted, borderWidth: 1, borderColor: colors.border },
-  primaryText: { color: '#ffffff', fontSize: 16, fontWeight: '700' },
-  secondaryText: { color: colors.text, fontSize: 16, fontWeight: '700' },
+  small: { minHeight: 40, paddingHorizontal: 14, borderRadius: radius.sm },
+  row: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 },
+  primary: { backgroundColor: colors.green700, ...shadow.sm },
+  secondary: { backgroundColor: colors.surface, borderColor: colors.border },
+  ghost: { backgroundColor: 'transparent' },
+  danger: { backgroundColor: colors.danger, ...shadow.sm },
+  pressed: { transform: [{ scale: 0.98 }] },
+  disabled: { opacity: 0.55 },
+  label: { fontSize: 16, fontWeight: '600', letterSpacing: -0.1, flexShrink: 1, textAlign: 'center' },
+  smallLabel: { fontSize: 14 },
 });

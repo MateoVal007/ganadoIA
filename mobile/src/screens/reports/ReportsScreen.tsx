@@ -7,6 +7,7 @@ import { AsyncState } from '../../components/ui/AsyncState';
 import { previewReport, downloadReport, type ReportSection } from '../../utils/report-pdf';
 import { text, formatDate, money } from '../../utils/format';
 import { colors, spacing } from '../../theme/tokens';
+import { ui } from '../../theme/ui';
 import { typography } from '../../theme/typography';
 
 export function ReportsScreen() {
@@ -165,8 +166,8 @@ export function ReportsScreen() {
 }
 
 const styles = StyleSheet.create({
-  page: { flex: 1, backgroundColor: colors.background },
-  content: { padding: spacing.s4, gap: spacing.s3 },
+  page: ui.page,
+  content: { ...ui.content },
   actionsRow: { flexDirection: 'row', gap: spacing.s2, flexWrap: 'wrap' },
   sectionCard: { gap: spacing.s2 },
   sectionTitle: { fontSize: 16, fontWeight: '700', color: colors.text },

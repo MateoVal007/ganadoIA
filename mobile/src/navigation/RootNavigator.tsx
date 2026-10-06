@@ -1,4 +1,5 @@
-import { NavigationContainer } from '@react-navigation/native';
+import { DefaultTheme, NavigationContainer, type Theme } from '@react-navigation/native';
+import { colors } from '../theme/tokens';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { useAuth } from '../context/AuthContext';
 import { AuthNavigator } from './AuthNavigator';
@@ -10,6 +11,20 @@ import { UnsupportedRoleScreen } from '../screens/auth/UnsupportedRoleScreen';
 
 const UNSUPPORTED_ROLES = ['SUPPORT'];
 const Stack = createNativeStackNavigator();
+
+// Colores base de la navegación alineados con la paleta de la app.
+const navigationTheme: Theme = {
+  ...DefaultTheme,
+  colors: {
+    ...DefaultTheme.colors,
+    primary: colors.green700,
+    background: colors.background,
+    card: colors.surface,
+    text: colors.text,
+    border: colors.border,
+    notification: colors.danger,
+  },
+};
 
 export function RootNavigator() {
   const { user, token, loading } = useAuth();
@@ -24,8 +39,8 @@ export function RootNavigator() {
     !needsFirstAccess &&
     !user.onboardingCompleted;
 
-    return (
-    <NavigationContainer>
+  return (
+    <NavigationContainer theme={navigationTheme}>
       <Stack.Navigator screenOptions={{ headerShown: false }}>
         {!token || !user ? (
           <Stack.Screen name="Auth" component={AuthNavigator} />

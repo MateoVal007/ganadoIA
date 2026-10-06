@@ -1,23 +1,53 @@
 import { useState } from 'react';
 import { Pressable, Text, TextInput, View, StyleSheet, type TextInputProps } from 'react-native';
+import { Eye, EyeOff } from 'lucide-react-native';
 import { colors, radius, spacing } from '../../theme/tokens';
+import { fieldStyles } from './TextField';
 
 type Props = Omit<TextInputProps, 'secureTextEntry'> & { label: string; error?: string };
 
-export function PasswordField({ label, error, style, ...props }: Props) {
+export function PasswordField({ label, error, style, onFocus, onBlur, ...props }: Props) {
   const [visible, setVisible] = useState(false);
+  const [focused, setFocused] = useState(false);
   return (
     <View style={styles.wrap}>
       <Text style={styles.label}>{label}</Text>
       <View style={styles.row}>
         <TextInput
-          style={[styles.input, error ? styles.inputError : null, style]}
+          style={[
+            fieldStyles.input,
+            styles.input,
+            focused && fieldStyles.focused,
+            error ? styles.inputError : null,
+            style,
+          ]}
           secureTextEntry={!visible}
-          placeholderTextColor={colors.muted}
+          placeholderTextColor={colors.placeholder}
+          selectionColor={colors.green600}
+          cursorColor={colors.green700}
+          accessibilityLabel={label}
+          onFocus={(event) => {
+            setFocused(true);
+            onFocus?.(event);
+          }}
+          onBlur={(event) => {
+            setFocused(false);
+            onBlur?.(event);
+          }}
           {...props}
         />
-        <Pressable onPress={() => setVisible((v) => !v)} style={styles.toggle} hitSlop={8}>
-          <Text style={styles.toggleText}>{visible ? 'Ocultar' : 'Mostrar'}</Text>
+        <Pressable
+          onPress={() => setVisible((v) => !v)}
+          style={({ pressed }) => [styles.toggle, pressed && styles.togglePressed]}
+          hitSlop={6}
+          accessibilityRole="button"
+          accessibilityLabel={visible ? 'Ocultar contraseña' : 'Mostrar contraseña'}
+        >
+          {visible ? (
+            <EyeOff size={20} color={colors.muted} />
+          ) : (
+            <Eye size={20} color={colors.muted} />
+          )}
         </Pressable>
       </View>
       {error ? <Text style={styles.error}>{error}</Text> : null}
@@ -26,22 +56,20 @@ export function PasswordField({ label, error, style, ...props }: Props) {
 }
 
 const styles = StyleSheet.create({
-  wrap: { gap: spacing.s1 },
+  wrap: { gap: 6 },
   label: { fontSize: 14, fontWeight: '600', color: colors.text },
   row: { justifyContent: 'center' },
-  input: {
-    minHeight: 48,
-    borderWidth: 1,
-    borderColor: colors.border,
+  input: { paddingRight: 52 },
+  inputError: { borderColor: colors.danger },
+  toggle: {
+    position: 'absolute',
+    right: 4,
+    width: 44,
+    height: 44,
+    alignItems: 'center',
+    justifyContent: 'center',
     borderRadius: radius.sm,
-    paddingHorizontal: spacing.s3,
-    paddingRight: 72,
-    fontSize: 16,
-    color: colors.text,
-    backgroundColor: colors.surface,
   },
-  inputError: { borderColor: '#b4232c' },
-  toggle: { position: 'absolute', right: spacing.s3, minHeight: 48, justifyContent: 'center' },
-  toggleText: { color: colors.green700, fontWeight: '700', fontSize: 13 },
-  error: { fontSize: 13, color: '#b4232c' },
+  togglePressed: { backgroundColor: colors.green50 },
+  error: { fontSize: 13, color: colors.danger, marginTop: spacing.s1 / 2 },
 });

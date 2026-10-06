@@ -7,6 +7,7 @@ import { TextField } from '../../components/ui/TextField';
 import { AsyncState } from '../../components/ui/AsyncState';
 import { text, num } from '../../utils/format';
 import { colors, spacing } from '../../theme/tokens';
+import { ui } from '../../theme/ui';
 
 export function AdminClientsScreen() {
   const { data, loading, error, reload } = useAdminData();
@@ -73,7 +74,7 @@ export function AdminClientsScreen() {
 }
 
 const styles = StyleSheet.create({
-  page: { flex: 1, backgroundColor: colors.background },
+  page: ui.page,
   toolbar: { padding: spacing.s4 },
   list: { paddingHorizontal: spacing.s4, paddingBottom: 40, gap: spacing.s3 },
   emptyText: { color: colors.muted, textAlign: 'center', marginTop: spacing.s5, fontSize: 14 },

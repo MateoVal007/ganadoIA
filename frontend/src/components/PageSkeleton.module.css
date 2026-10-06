@@ -1,0 +1,85 @@
+/* Esqueleto de carga: misma retícula que métricas, gráfico y tabla. */
+.skeleton {
+  display: grid;
+  gap: 20px;
+  animation: appear 240ms ease-out 120ms backwards;
+}
+@keyframes appear {
+  from {
+    opacity: 0;
+  }
+}
+.srOnly {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+.metrics {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+  gap: 16px;
+}
+.block {
+  display: grid;
+  min-height: 128px;
+  padding: 20px;
+  align-content: space-between;
+  gap: 12px;
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  background: var(--surface);
+}
+.panel {
+  align-content: start;
+}
+.block i {
+  display: block;
+  border-radius: 8px;
+  background:
+    linear-gradient(
+        100deg,
+        transparent 30%,
+        color-mix(in srgb, var(--surface) 70%, transparent) 50%,
+        transparent 70%
+      )
+      0 0 / 200% 100%,
+    color-mix(in srgb, var(--text) 7%, var(--surface));
+  animation: shimmer 1.4s linear infinite;
+}
+.lineShort {
+  width: 38%;
+  height: 12px;
+}
+.lineMedium {
+  width: 55%;
+  height: 16px;
+}
+.value {
+  width: 45%;
+  height: 28px;
+}
+.chart {
+  height: clamp(160px, 24vw, 260px);
+  margin-top: 8px;
+}
+.row {
+  height: 40px;
+}
+@keyframes shimmer {
+  to {
+    background-position: -200% 0;
+  }
+}
+@media (max-width: 760px) {
+  .metrics {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+  }
+  .block {
+    min-height: 110px;
+    padding: 14px;
+  }
+}

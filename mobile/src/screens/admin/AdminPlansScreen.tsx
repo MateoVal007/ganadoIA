@@ -13,6 +13,7 @@ import { Notice } from '../../components/ui/Notice';
 import { AsyncState } from '../../components/ui/AsyncState';
 import { text, num, money } from '../../utils/format';
 import { colors, spacing } from '../../theme/tokens';
+import { ui } from '../../theme/ui';
 import { typography } from '../../theme/typography';
 
 const blankPlan: PlanInput = {
@@ -228,13 +229,13 @@ export function AdminPlansScreen() {
 }
 
 const styles = StyleSheet.create({
-  page: { flex: 1, backgroundColor: colors.background },
-  content: { padding: spacing.s4, gap: spacing.s3, paddingBottom: 100 },
+  page: ui.page,
+  content: { ...ui.content },
   header: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   planName: { fontSize: 16, fontWeight: '700', color: colors.text },
   meta: { fontSize: 13, color: colors.muted },
   actionsRow: { flexDirection: 'row', gap: spacing.s2, flexWrap: 'wrap' },
   fabWrap: { position: 'absolute', bottom: spacing.s4, left: spacing.s4, right: spacing.s4 },
-  modalPage: { flex: 1, backgroundColor: colors.background },
-  modalContent: { padding: spacing.s5, gap: spacing.s4 },
+  modalPage: ui.modalPage,
+  modalContent: ui.modalContent,
 });

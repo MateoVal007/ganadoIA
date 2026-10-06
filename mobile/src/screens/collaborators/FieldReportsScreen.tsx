@@ -13,6 +13,7 @@ import { Notice } from '../../components/ui/Notice';
 import { AsyncState } from '../../components/ui/AsyncState';
 import { text, num, formatDate } from '../../utils/format';
 import { colors, spacing, radius } from '../../theme/tokens';
+import { ui } from '../../theme/ui';
 import { typography } from '../../theme/typography';
 
 export function FieldReportsScreen() {
@@ -135,8 +136,8 @@ export function FieldReportsScreen() {
 }
 
 const styles = StyleSheet.create({
-  page: { flex: 1, backgroundColor: colors.background },
-  content: { padding: spacing.s4, gap: spacing.s3, paddingBottom: 40 },
+  page: ui.page,
+  content: { ...ui.content },
   photoButton: {
     flexDirection: 'row',
     alignItems: 'center',

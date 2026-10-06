@@ -3,8 +3,11 @@ import { useAdminData } from '../../context/AdminDataContext';
 import { Card } from '../../components/ui/Card';
 import { Badge } from '../../components/ui/Badge';
 import { AsyncState } from '../../components/ui/AsyncState';
+import { MetricTile } from '../../components/ui/MetricTile';
+import { CreditCard, Sparkles, Users, WalletCards } from 'lucide-react-native';
 import { text, num, money } from '../../utils/format';
 import { colors, spacing } from '../../theme/tokens';
+import { ui } from '../../theme/ui';
 import { typography } from '../../theme/typography';
 
 export function AdminDashboardScreen() {
@@ -22,22 +25,10 @@ export function AdminDashboardScreen() {
         {data && (
           <ScrollView contentContainerStyle={styles.content}>
             <View style={styles.metrics}>
-              <Card style={styles.metricCard}>
-                <Text style={styles.metricLabel}>TOTAL CLIENTES</Text>
-                <Text style={styles.metricValue}>{data.clients.length}</Text>
-              </Card>
-              <Card style={styles.metricCard}>
-                <Text style={styles.metricLabel}>SUSCRIPCIONES ACTIVAS</Text>
-                <Text style={styles.metricValue}>{active}</Text>
-              </Card>
-              <Card style={styles.metricCard}>
-                <Text style={styles.metricLabel}>PRUEBAS GRATUITAS</Text>
-                <Text style={styles.metricValue}>{trials}</Text>
-              </Card>
-              <Card style={styles.metricCard}>
-                <Text style={styles.metricLabel}>INGRESOS APROBADOS</Text>
-                <Text style={styles.metricValue}>{money(income, 'USD')}</Text>
-              </Card>
+              <MetricTile label="Total clientes" icon={Users} value={data.clients.length} />
+              <MetricTile label="Suscripciones activas" icon={CreditCard} value={active} />
+              <MetricTile label="Pruebas gratuitas" icon={Sparkles} value={trials} />
+              <MetricTile label="Ingresos aprobados" icon={WalletCards} value={money(income, 'USD')} />
             </View>
 
             <Card style={{ gap: spacing.s2 }}>
@@ -82,12 +73,9 @@ export function AdminDashboardScreen() {
 }
 
 const styles = StyleSheet.create({
-  page: { flex: 1, backgroundColor: colors.background },
-  content: { padding: spacing.s4, gap: spacing.s3, paddingBottom: 40 },
-  metrics: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.s3 },
-  metricCard: { flexBasis: '47%', flexGrow: 1 },
-  metricLabel: { fontSize: 11, fontWeight: '700', color: colors.muted, letterSpacing: 0.5 },
-  metricValue: { fontSize: 22, fontWeight: '700', color: colors.green700, marginTop: spacing.s1 },
+  page: ui.page,
+  content: { ...ui.content },
+  metrics: { ...ui.metrics, flexDirection: 'row', flexWrap: 'wrap', gap: spacing.s3 },
   row: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   rowPrimary: { fontSize: 14, fontWeight: '700', color: colors.text },
   rowMeta: { fontSize: 12, color: colors.muted },

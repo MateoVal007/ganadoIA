@@ -5,8 +5,11 @@ import { ownerApi } from '../../services/owner/owner.api';
 import { Card } from '../../components/ui/Card';
 import { Button } from '../../components/ui/Button';
 import { AsyncState } from '../../components/ui/AsyncState';
+import { MetricTile } from '../../components/ui/MetricTile';
+import { Bell, Map, Stethoscope, Tag } from 'lucide-react-native';
 import { text, num } from '../../utils/format';
 import { colors, spacing, radius } from '../../theme/tokens';
+import { ui } from '../../theme/ui';
 import { typography } from '../../theme/typography';
 
 export function DashboardScreen() {
@@ -85,15 +88,17 @@ export function DashboardScreen() {
             )}
 
             <View style={styles.metrics}>
-              <MetricTile label="TOTAL ANIMALES" value={String(data.animals.length)} />
+              <MetricTile label="Total animales" icon={Tag} value={data.animals.length} />
               <MetricTile
-                label="EN TRATAMIENTO"
-                value={String(data.treatments.filter((t) => t.status === 'ACTIVE').length)}
+                label="En tratamiento"
+                icon={Stethoscope}
+                value={data.treatments.filter((t) => t.status === 'ACTIVE').length}
               />
-              <MetricTile label="ZONAS ACTIVAS" value={String(data.zones.length)} />
+              <MetricTile label="Zonas activas" icon={Map} value={data.zones.length} />
               <MetricTile
-                label="ALERTAS SIN LEER"
-                value={String(data.notifications.filter((n) => !n.isRead).length)}
+                label="Alertas sin leer"
+                icon={Bell}
+                value={data.notifications.filter((n) => !n.isRead).length}
               />
             </View>
 
@@ -139,18 +144,9 @@ export function DashboardScreen() {
   );
 }
 
-function MetricTile({ label, value }: { label: string; value: string }) {
-  return (
-    <Card style={styles.metricCard}>
-      <Text style={styles.metricLabel}>{label}</Text>
-      <Text style={styles.metricValue}>{value}</Text>
-    </Card>
-  );
-}
-
 const styles = StyleSheet.create({
-  page: { flex: 1, backgroundColor: colors.background },
-  content: { padding: spacing.s5, gap: spacing.s4 },
+  page: ui.page,
+  content: { ...ui.content },
   invitationRow: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -171,11 +167,8 @@ const styles = StyleSheet.create({
   },
   ranchName: { fontSize: 16, fontWeight: '700', color: colors.text },
   ranchMeta: { fontSize: 13, color: colors.muted },
-  metrics: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.s3 },
-  metricCard: { flexBasis: '47%', flexGrow: 1 },
-  metricLabel: { fontSize: 12, fontWeight: '700', color: colors.muted, letterSpacing: 0.6 },
-  metricValue: { fontSize: 26, fontWeight: '700', color: colors.green700, marginTop: spacing.s1 },
-  listRow: { paddingVertical: spacing.s2, borderTopWidth: 1, borderTopColor: colors.border },
-  listPrimary: { fontSize: 15, fontWeight: '700', color: colors.text },
-  listSecondary: { fontSize: 13, color: colors.muted },
+  metrics: { ...ui.metrics, flexDirection: 'row', flexWrap: 'wrap', gap: spacing.s3 },
+  listRow: { ...ui.listRow, paddingVertical: spacing.s2, borderTopWidth: 1, borderTopColor: colors.border },
+  listPrimary: ui.listPrimary,
+  listSecondary: ui.listSecondary,
 });

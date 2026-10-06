@@ -1464,6 +1464,7 @@ button.zone small {
 
 /* ───────────── Gráfico del panel ───────────── */
 .dashboardChart {
+  min-width: 0;
   margin-bottom: 20px;
   padding: clamp(18px, 2.2vw, 28px);
 }
@@ -1664,9 +1665,11 @@ button.zone small {
 }
 .chartPanels {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 16px;
 }
 .chartPanel {
+  min-width: 0;
   padding: 16px 16px 8px;
   border: 1px solid var(--border);
   border-radius: 14px;
@@ -2617,84 +2620,35 @@ button.zone small {
     display: block;
   }
   .sidebar {
-    position: sticky;
-    z-index: 6;
-    top: 0;
-    width: 100%;
-    height: auto;
-    flex-direction: row;
-    flex-wrap: wrap;
-    border-right: 0;
-    border-bottom: 1px solid var(--border);
+    position: fixed;
+    z-index: 60;
+    width: min(86vw, 300px);
+    height: 100dvh;
+    border-right: 1px solid var(--border);
+    box-shadow: 0 24px 60px -12px rgb(5 31 21 / 45%);
+    transform: translateX(-100%);
+    visibility: hidden;
+    inset: 0 auto 0 0;
+    transition:
+      transform 300ms cubic-bezier(0.32, 0.72, 0, 1),
+      visibility 0s linear 300ms;
   }
-  .brand {
-    height: 56px;
-    padding: 0 14px;
-    flex: 1 1 auto;
-    border-bottom: 0;
-    font-size: 1.15rem;
-  }
-  .brand img {
-    width: 32px;
-    height: 32px;
-    border-radius: 9px;
-  }
-  .ranchSelectors {
-    display: flex;
-    width: 100%;
-    padding: 0 12px 10px;
-    order: 3;
-    gap: 8px;
-    border-bottom: 0;
-  }
-  .ranchSelectors label {
-    flex: 1 1 0;
-    font-size: 0;
-  }
-  .ranchSelectors select {
-    min-height: 38px;
-    font-size: 0.875rem;
-  }
-  .sidebar nav {
-    display: flex;
-    width: 100%;
-    padding: 6px 10px 10px;
-    order: 4;
-    gap: 4px;
-    overflow-x: auto;
-    border-top: 1px solid var(--border);
-    scrollbar-width: none;
-  }
-  .sidebar nav::-webkit-scrollbar {
-    display: none;
-  }
-  .sidebar nav > div {
-    display: contents;
-  }
-  .sidebar nav small {
-    display: none;
-  }
-  .sidebar nav button {
-    width: auto;
-    min-width: max-content;
-    min-height: 38px;
-    margin: 0;
-    padding: 0 12px;
-  }
-  .profile {
-    display: none;
+  .sidebar[data-open] {
+    transform: none;
+    visibility: visible;
+    transition: transform 300ms cubic-bezier(0.32, 0.72, 0, 1);
   }
   .workspace {
     width: 100%;
     margin-left: 0;
   }
   .topbar {
-    position: static;
     min-height: 56px;
     padding: 8px 12px;
+    justify-content: flex-start;
   }
   .topbar > strong {
-    max-width: 40vw;
+    flex: 1 1 auto;
   }
   .topbar > div {
     gap: 6px;
@@ -2848,4 +2802,62 @@ button.zone small {
     gap: 0;
     font-size: 0;
   }
+}
+
+/* ───────────── Menú lateral en móvil ─────────────
+ * Por debajo de 761px la barra lateral se convierte en un panel deslizable que se abre
+ * con el botón de menú; el fondo oscurecido y Escape lo cierran.
+ */
+.menuButton {
+  display: none !important;
+}
+.navBackdrop {
+  display: none;
+}
+@media (max-width: 760px) {
+  .menuButton {
+    display: inline-grid !important;
+    width: 40px;
+    min-width: 40px;
+    height: 40px;
+    flex: 0 0 auto;
+    padding: 0 !important;
+    place-items: center;
+  }
+  .navBackdrop {
+    position: fixed;
+    z-index: 59;
+    display: block;
+    background: rgb(9 24 18 / 45%);
+    backdrop-filter: blur(2px);
+    inset: 0;
+    animation: backdropIn 200ms ease-out;
+  }
+  @keyframes backdropIn {
+    from {
+      opacity: 0;
+    }
+  }
+}
+
+/* Sombras en los bordes cuando la tabla tiene más contenido a los lados (scroll horizontal). */
+.tableWrap {
+  background:
+    linear-gradient(to right, var(--surface) 30%, transparent) left center / 40px 100% no-repeat
+      local,
+    linear-gradient(to left, var(--surface) 30%, transparent) right center / 40px 100% no-repeat
+      local,
+    radial-gradient(farthest-side at 0 50%, rgb(10 48 34 / 14%), transparent) left center / 12px
+      100% no-repeat scroll,
+    radial-gradient(farthest-side at 100% 50%, rgb(10 48 34 / 14%), transparent) right center / 12px
+      100% no-repeat scroll;
+}
+:global(:root[data-theme='dark']) .tableWrap {
+  background:
+    linear-gradient(to right, #181b1e 30%, transparent) left center / 40px 100% no-repeat local,
+    linear-gradient(to left, #181b1e 30%, transparent) right center / 40px 100% no-repeat local,
+    radial-gradient(farthest-side at 0 50%, rgb(0 0 0 / 45%), transparent) left center / 12px 100%
+      no-repeat scroll,
+    radial-gradient(farthest-side at 100% 50%, rgb(0 0 0 / 45%), transparent) right center / 12px
+      100% no-repeat scroll;
 }
