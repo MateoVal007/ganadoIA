@@ -463,3 +463,116 @@
     max-width: 92%;
   }
 }
+
+/* Reportes de campo adjuntos a una respuesta del asistente. */
+.reports {
+  display: grid;
+  margin-top: 10px;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 220px), 1fr));
+  gap: 10px;
+}
+.report {
+  display: grid;
+  min-width: 0;
+  margin: 0;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface-muted);
+}
+.reportImage {
+  display: block;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: zoom-in;
+}
+.reportImage img {
+  display: block;
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  object-fit: cover;
+  transition: transform 220ms var(--ease-out);
+}
+@media (hover: hover) and (pointer: fine) {
+  .reportImage:hover img {
+    transform: scale(1.03);
+  }
+}
+.reportImage:focus-visible {
+  outline: 2px solid var(--green-600);
+  outline-offset: -2px;
+}
+.report figcaption {
+  display: grid;
+  padding: 10px 12px 12px;
+  gap: 2px;
+  font-size: 0.85rem;
+}
+.report figcaption span {
+  color: var(--muted);
+  font-size: 0.78rem;
+}
+.report figcaption p {
+  margin: 6px 0 0;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+.lightbox {
+  position: fixed;
+  z-index: 90;
+  display: grid;
+  padding: 16px;
+  background: rgb(6 20 14 / 78%);
+  inset: 0;
+  place-items: center;
+  animation: lightboxIn 180ms ease-out;
+}
+.lightbox figure {
+  display: grid;
+  width: min(100%, 880px);
+  max-height: calc(100dvh - 32px);
+  margin: 0;
+  overflow: auto;
+  border-radius: 16px;
+  background: var(--surface);
+  color: var(--text);
+}
+.lightbox img {
+  width: 100%;
+  max-height: 70dvh;
+  object-fit: contain;
+  background: #000;
+}
+.lightbox figcaption {
+  padding: 14px 18px 4px;
+  font-size: 0.92rem;
+}
+.lightbox figcaption p {
+  margin: 6px 0 0;
+  white-space: pre-wrap;
+}
+.lightbox button {
+  justify-self: end;
+  margin: 8px 14px 14px;
+  padding: 9px 16px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+@keyframes lightboxIn {
+  from {
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .lightbox,
+  .reportImage img {
+    animation: none;
+    transition: none;
+  }
+}

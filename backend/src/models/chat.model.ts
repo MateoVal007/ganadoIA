@@ -75,6 +75,7 @@ export const chatRepository = {
       rows(
         `SELECT m.id,m.sender_type senderType,m.sender_user_id senderUserId,c.user_id ownerId,
           m.message_text content,ai.topic,ai.can_answer canAnswer,m.created_at createdAt,
+          ai.field_report_ids fieldReportIds,
           CONCAT(su.first_name,' ',su.last_name) senderName
          FROM chat_messages m JOIN chat_conversations c ON c.id=m.conversation_id
          LEFT JOIN chat_message_ai ai ON ai.message_id=m.id
@@ -90,6 +91,21 @@ export const chatRepository = {
         [conversationId],
       ),
     ]);
+    // Reportes de campo que acompañan las respuestas del asistente (solo de este rancho).
+    const reportIdsOf = (value: unknown) =>
+      (typeof value === 'string' ? (JSON.parse(value) as unknown) : value) as number[] | null;
+    const allReportIds = [
+      ...new Set(messages.flatMap((message) => reportIdsOf(message.fieldReportIds) ?? [])),
+    ].map(Number);
+    const reports = allReportIds.length
+      ? await rows(
+          `SELECT fr.id,fr.description,fr.image_data imageData,fr.created_at createdAt,
+            CONCAT(u.first_name,' ',u.last_name) author
+           FROM field_reports fr JOIN users u ON u.id=fr.submitted_by
+           WHERE fr.ranch_id=? AND fr.id IN (?)`,
+          [ranchId, allReportIds],
+        )
+      : [];
     // La respuesta de la IA hereda la derivación de la pregunta que la precede.
     let lastQuestionId: number | null = null;
     return messages.reverse().map((message) => {
@@ -117,6 +133,16 @@ export const chatRepository = {
         derivationStatus: escalation?.status ?? null,
         derivationTo: escalation?.assignedName ?? null,
         responderName: sender === 'RESPONSIBLE' ? message.senderName : null,
+        reports: (reportIdsOf(message.fieldReportIds) ?? [])
+          .map((reportId) => reports.find((report) => Number(report.id) === Number(reportId)))
+          .filter(Boolean)
+          .map((report) => ({
+            id: Number(report!.id),
+            description: String(report!.description ?? ''),
+            imageData: report!.imageData ? String(report!.imageData) : null,
+            author: report!.author ? String(report!.author) : null,
+            createdAt: report!.createdAt,
+          })),
       };
     });
   },
@@ -125,7 +151,13 @@ export const chatRepository = {
     access: ChatAccess,
     userId: number,
     question: string,
-    reply: { answer: string; canAnswer: boolean; topic: string; model: string },
+    reply: {
+      answer: string;
+      canAnswer: boolean;
+      topic: string;
+      model: string;
+      fieldReportIds: number[];
+    },
   ) {
     const connection = await databasePool.getConnection();
     try {
@@ -152,8 +184,14 @@ export const chatRepository = {
         [conversationId, reply.answer],
       );
       await connection.execute(
-        'INSERT INTO chat_message_ai (message_id,topic,can_answer,model) VALUES (?,?,?,?)',
-        [assistant.insertId, reply.topic, reply.canAnswer ? 1 : 0, reply.model],
+        'INSERT INTO chat_message_ai (message_id,topic,can_answer,model,field_report_ids) VALUES (?,?,?,?,?)',
+        [
+          assistant.insertId,
+          reply.topic,
+          reply.canAnswer ? 1 : 0,
+          reply.model,
+          reply.fieldReportIds.length ? JSON.stringify(reply.fieldReportIds) : null,
+        ],
       );
       await connection.commit();
     } catch (error) {

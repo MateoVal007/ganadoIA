@@ -11,6 +11,16 @@ export type ChatMessage = {
   derivationStatus: 'PENDING' | 'ANSWERED' | null;
   derivationTo: string | null;
   responderName: string | null;
+  /** Reportes de campo (con foto) que acompañan la respuesta del asistente. */
+  reports?: ChatReport[];
+};
+
+export type ChatReport = {
+  id: number;
+  description: string;
+  imageData: string | null;
+  author: string | null;
+  createdAt: string;
 };
 
 export type ChatConversation = {

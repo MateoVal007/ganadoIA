@@ -14,6 +14,7 @@ import {
   type ChatConversation,
   type ChatDerivation,
   type ChatMessage,
+  type ChatReport,
 } from '../controllers/chat.controller';
 import { getFormError } from '../views/auth/form-error';
 import type { FeedbackNotice } from './FeedbackToast';
@@ -27,6 +28,8 @@ const suggestions = [
 ];
 // El socio solo consulta: nunca recibe preguntas derivadas.
 const responderRoles = ['Propietario', 'Co-Propietario', 'Veterinario', 'Colaborador'];
+const reportDate = (value: string) =>
+  new Date(value).toLocaleDateString('es', { day: 'numeric', month: 'short', year: 'numeric' });
 const time = (value: string) =>
   new Intl.DateTimeFormat('es-BO', { dateStyle: 'short', timeStyle: 'short' }).format(
     new Date(value),
@@ -53,6 +56,14 @@ export function ChatAssistant({
   ranchId?: number;
   notify: (n: FeedbackNotice) => void;
 }) {
+  // Foto de un reporte abierta en grande.
+  const [preview, setPreview] = useState<ChatReport | null>(null);
+  useEffect(() => {
+    if (!preview) return;
+    const close = (event: KeyboardEvent) => event.key === 'Escape' && setPreview(null);
+    window.addEventListener('keydown', close);
+    return () => window.removeEventListener('keydown', close);
+  }, [preview]);
   const online = useOnline();
   const [conversation, setConversation] = useState<ChatConversation | null>(null),
     [inbox, setInbox] = useState<ChatDerivation[]>([]),
@@ -174,8 +185,8 @@ export function ChatAssistant({
             <div>
               <h2>Asistente GanadoIA</h2>
               <p>
-                Responde con los datos de {conversation?.ranchName ?? 'tu rancho'}. No reemplaza
-                el criterio del veterinario.
+                Responde con los datos de {conversation?.ranchName ?? 'tu rancho'}. No reemplaza el
+                criterio del veterinario.
               </p>
             </div>
           </div>
@@ -219,11 +230,7 @@ export function ChatAssistant({
               <span>Pregunta por ganado, pesajes, vacunas, alimentación o inventario.</span>
               <div className={styles.suggestions}>
                 {suggestions.map((suggestion) => (
-                  <button
-                    key={suggestion}
-                    disabled={blocked}
-                    onClick={() => void ask(suggestion)}
-                  >
+                  <button key={suggestion} disabled={blocked} onClick={() => void ask(suggestion)}>
                     {suggestion}
                   </button>
                 ))}
@@ -239,6 +246,29 @@ export function ChatAssistant({
                   </b>
                 )}
                 <p>{message.content}</p>
+                {message.reports?.length ? (
+                  <div className={styles.reports}>
+                    {message.reports.map((report) => (
+                      <figure key={report.id} className={styles.report}>
+                        {report.imageData && (
+                          <button
+                            type="button"
+                            className={styles.reportImage}
+                            onClick={() => setPreview(report)}
+                            aria-label="Ver foto del reporte en grande"
+                          >
+                            <img src={report.imageData} alt={report.description.slice(0, 120)} />
+                          </button>
+                        )}
+                        <figcaption>
+                          <strong>{report.author ?? 'Reporte de campo'}</strong>
+                          <span>{reportDate(report.createdAt)}</span>
+                          <p>{report.description}</p>
+                        </figcaption>
+                      </figure>
+                    ))}
+                  </div>
+                ) : null}
                 {message.sender === 'ASSISTANT' && message.canAnswer === false && (
                   <div className={styles.derivation}>
                     {message.derivationId ? (
@@ -348,6 +378,27 @@ export function ChatAssistant({
             )}
           </div>
         </section>
+      )}
+      {preview?.imageData && (
+        <div
+          className={styles.lightbox}
+          role="dialog"
+          aria-modal="true"
+          aria-label="Foto del reporte de campo"
+          onClick={() => setPreview(null)}
+        >
+          <figure onClick={(event) => event.stopPropagation()}>
+            <img src={preview.imageData} alt={preview.description.slice(0, 120)} />
+            <figcaption>
+              <strong>{preview.author ?? 'Reporte de campo'}</strong> ·{' '}
+              {reportDate(preview.createdAt)}
+              <p>{preview.description}</p>
+            </figcaption>
+            <button type="button" onClick={() => setPreview(null)}>
+              Cerrar
+            </button>
+          </figure>
+        </div>
       )}
     </div>
   );

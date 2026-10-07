@@ -18,6 +18,7 @@ interface AiReply {
   answer: string;
   canAnswer: boolean;
   topic: Topic;
+  reportIds?: number[];
 }
 
 const replySchema = {
@@ -26,9 +27,10 @@ const replySchema = {
     answer: { type: 'STRING' },
     canAnswer: { type: 'BOOLEAN' },
     topic: { type: 'STRING', enum: [...topics] },
+    reportIds: { type: 'ARRAY', items: { type: 'INTEGER' } },
   },
   required: ['answer', 'canAnswer', 'topic'],
-  propertyOrdering: ['answer', 'canAnswer', 'topic'],
+  propertyOrdering: ['answer', 'canAnswer', 'topic', 'reportIds'],
 };
 
 // Quién responde cuando la IA no encuentra el dato. Si no hay nadie con ese rol, responde el propietario.
@@ -49,6 +51,8 @@ const roleLabels: Record<string, string> = {
 const financeRoles: ChatRole[] = ['Propietario', 'Co-Propietario', 'Socio'];
 
 type Row = Record<string, unknown>;
+const MAX_CONTEXT_REPORTS = 30;
+const MAX_ATTACHED_REPORTS = 6;
 const day = (value: unknown) =>
   value instanceof Date
     ? value.toISOString().slice(0, 10)
@@ -102,7 +106,9 @@ async function ranchContext(userId: number, access: ChatAccess) {
       porZona: countBy(animals, 'zona'),
       porRaza: countBy(animals, 'raza'),
       pesoPromedioKg: weighed.length
-        ? Number((weighed.reduce((sum, a) => sum + Number(a.pesoKg), 0) / weighed.length).toFixed(1))
+        ? Number(
+            (weighed.reduce((sum, a) => sum + Number(a.pesoKg), 0) / weighed.length).toFixed(1),
+          )
         : null,
     },
     animales: animals.slice(0, 400),
@@ -173,10 +179,12 @@ async function ranchContext(userId: number, access: ChatAccess) {
       unidad: record.unit,
       ...(financeRoles.includes(access.role) ? { costo: amount(record.cost) } : {}),
     })),
-    reportesCampo: (data.fieldReports as Row[]).slice(0, 20).map((report) => ({
+    reportesCampo: (data.fieldReports as Row[]).slice(0, MAX_CONTEXT_REPORTS).map((report) => ({
+      id: Number(report.id),
       fecha: day(report.createdAt),
       autor: report.author,
-      descripcion: String(report.description ?? '').slice(0, 400),
+      descripcion: String(report.description ?? '').slice(0, 1500),
+      tieneFoto: Boolean(report.imageData),
     })),
     equipo: (data.collaborators as Row[]).map((member) => ({
       nombre: member.name,
@@ -184,7 +192,11 @@ async function ranchContext(userId: number, access: ChatAccess) {
       estado: member.status,
     })),
     suscripcion: data.subscription
-      ? { plan: data.subscription.plan, estado: data.subscription.status, vence: day(data.subscription.endDate) }
+      ? {
+          plan: data.subscription.plan,
+          estado: data.subscription.status,
+          vence: day(data.subscription.endDate),
+        }
       : null,
     ...(financeRoles.includes(access.role)
       ? {
@@ -225,6 +237,7 @@ function systemInstruction(access: ChatAccess, userName: string, context: unknow
     'Saludos y preguntas sobre cómo usar el asistente se responden normalmente con canAnswer=true y topic GENERAL.',
     'topic clasifica la pregunta: SALUD (vacunas, tratamientos, enfermedades), ALIMENTACION, INVENTARIO, UBICACION (zonas, corrales, movimientos), PESAJES, FINANZAS o GENERAL.',
     'Escribe en texto plano; para listas usa guiones. No uses tablas ni asteriscos.',
+    'Reportes de campo: si tu respuesta habla de uno o más reportes, pon sus id en reportIds. La app mostrará automáticamente cada reporte completo con su foto debajo de tu respuesta, así que puedes decir que se adjuntan. Si tieneFoto es true el reporte sí tiene imagen: nunca digas que no hay fotos en ese caso. Tú no ves las fotos, solo sabes si existen.',
     'DATOS DEL RANCHO (JSON):',
     JSON.stringify(context),
   ]
@@ -298,11 +311,21 @@ export const chatService = {
     });
     const answer = String(reply.answer ?? '').trim();
     if (!answer) throw new AppError(502, 'El asistente IA no pudo responder esta consulta.');
+    // Solo se adjuntan reportes que existen en este rancho. Si piden fotos o reportes y la IA no
+    // indicó cuáles, se adjuntan los más recientes con foto.
+    const known = context.reportesCampo;
+    let fieldReportIds = (reply.reportIds ?? [])
+      .map(Number)
+      .filter((id) => known.some((report) => report.id === id));
+    if (!fieldReportIds.length && /report|foto|imagen|imágen/i.test(question))
+      fieldReportIds = known.filter((report) => report.tieneFoto).map((report) => report.id);
+    fieldReportIds = [...new Set(fieldReportIds)].slice(0, MAX_ATTACHED_REPORTS);
     await chatRepository.saveExchange(access, userId, question, {
       answer,
       canAnswer: reply.canAnswer !== false,
       topic: topics.includes(reply.topic) ? reply.topic : 'GENERAL',
       model: geminiService.model(),
+      fieldReportIds,
     });
     return this.conversation(userId, ranchId);
   },
@@ -321,7 +344,10 @@ export const chatService = {
     }
     const assignee = candidates[0];
     if (!assignee)
-      throw new AppError(409, 'No hay otra persona en este rancho que pueda responder la consulta.');
+      throw new AppError(
+        409,
+        'No hay otra persona en este rancho que pueda responder la consulta.',
+      );
     await chatRepository.escalate(access, {
       conversationId: question.conversationId,
       questionId: question.questionId,

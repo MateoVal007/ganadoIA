@@ -2,6 +2,8 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
+  Image,
+  Modal,
   FlatList,
   KeyboardAvoidingView,
   Platform,
@@ -20,6 +22,7 @@ import {
   type ChatConversation,
   type ChatDerivation,
   type ChatMessage,
+  type ChatReport,
 } from '../../services/chat/chat.api';
 import { ApiError, getFormError } from '../../services/api/client';
 import { Card } from '../../components/ui/Card';
@@ -268,6 +271,7 @@ function MessageBubble({
   onDerive: (message: ChatMessage) => void;
 }) {
   const isUser = message.sender === 'USER';
+  const [preview, setPreview] = useState<ChatReport | null>(null);
   return (
     <View
       style={[
@@ -285,6 +289,42 @@ function MessageBubble({
         </View>
       )}
       <Text style={[styles.messageBody, isUser && styles.lightText]}>{message.content}</Text>
+      {message.reports?.map((report) => (
+        <View key={report.id} style={styles.report}>
+          {report.imageData ? (
+            <Pressable
+              onPress={() => setPreview(report)}
+              accessibilityRole="imagebutton"
+              accessibilityLabel="Ver foto del reporte en grande"
+            >
+              <Image source={{ uri: report.imageData }} style={styles.reportImage} />
+            </Pressable>
+          ) : null}
+          <View style={styles.reportBody}>
+            <Text style={styles.reportAuthor}>{report.author ?? 'Reporte de campo'}</Text>
+            <Text style={styles.reportDate}>{reportDate(report.createdAt)}</Text>
+            <Text style={styles.reportText}>{report.description}</Text>
+          </View>
+        </View>
+      ))}
+      <Modal
+        visible={Boolean(preview)}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setPreview(null)}
+      >
+        <Pressable style={styles.lightbox} onPress={() => setPreview(null)}>
+          {preview?.imageData ? (
+            <Image
+              source={{ uri: preview.imageData }}
+              style={styles.lightboxImage}
+              resizeMode="contain"
+            />
+          ) : null}
+          <Text style={styles.lightboxText}>{preview?.description}</Text>
+          <Text style={styles.lightboxHint}>Toca para cerrar</Text>
+        </Pressable>
+      </Modal>
       {message.sender === 'ASSISTANT' &&
         message.canAnswer === false &&
         (message.derivationId ? (
@@ -400,7 +440,33 @@ function InboxList({
   );
 }
 
+const reportDate = (value: string) =>
+  new Date(value).toLocaleDateString('es', { day: 'numeric', month: 'short', year: 'numeric' });
+
 const styles = StyleSheet.create({
+  report: {
+    marginTop: spacing.s2,
+    overflow: 'hidden',
+    borderRadius: radius.md,
+    borderWidth: 1,
+    borderColor: colors.border,
+    backgroundColor: colors.surfaceMuted,
+  },
+  reportImage: { width: '100%', aspectRatio: 4 / 3 },
+  reportBody: { gap: 2, padding: spacing.s3 },
+  reportAuthor: { fontSize: 13, fontWeight: '700', color: colors.text },
+  reportDate: { fontSize: 12, color: colors.muted },
+  reportText: { marginTop: 4, fontSize: 14, lineHeight: 20, color: colors.text },
+  lightbox: {
+    flex: 1,
+    justifyContent: 'center',
+    gap: spacing.s3,
+    padding: spacing.s4,
+    backgroundColor: 'rgba(6,20,14,0.92)',
+  },
+  lightboxImage: { width: '100%', height: '70%' },
+  lightboxText: { fontSize: 14, lineHeight: 20, color: '#ffffff' },
+  lightboxHint: { textAlign: 'center', fontSize: 12, color: 'rgba(255,255,255,0.7)' },
   page: ui.page,
   center: { alignItems: 'center', justifyContent: 'center', padding: spacing.s5, gap: spacing.s2 },
   toolbar: {
