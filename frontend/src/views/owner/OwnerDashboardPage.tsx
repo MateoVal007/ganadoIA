@@ -4394,7 +4394,8 @@ function Suscripcion({ data, plans }: { data: OwnerData; plans: Array<Record<str
       {s ? (
         <div
           className={styles.currentPlanSummary}
-          data-themed={currentTheme.metallic || undefined}
+          data-themed
+          data-metal={currentTheme.metallic || undefined}
           style={planThemeStyle(currentTheme)}
         >
           <Metrics>
