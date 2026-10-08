@@ -45,7 +45,7 @@ const benefits = [
 
 const androidApkUrl =
   import.meta.env.VITE_ANDROID_APK_URL?.trim() ||
-  'https://github.com/CB-PROYECTO-SISTEMAS-2026/PR3A-Sistema-de-Registro-de-Ganado-GSILVA/releases/download/apk-latest/ganadoia.apk';
+  'https://expo.dev/artifacts/eas/BOTYWqMfDVkUaE3kro6DJlX173UMH24RY5Vda-n0v28.apk';
 
 export function HomePage() {
   return (
