@@ -9,6 +9,12 @@ on:
       - "mobile/**"
       - "package.json"
       - "package-lock.json"
+      - "pnpm-lock.yaml"
+      - ".github/workflows/android-apk.yml"
+
+concurrency:
+  group: android-apk-${{ github.ref }}
+  cancel-in-progress: true
 
 permissions:
   contents: write
@@ -34,6 +40,9 @@ jobs:
           distribution: temurin
           java-version: 17
 
+      - name: Configurar caché de Gradle
+        uses: gradle/actions/setup-gradle@v4
+
       - name: Instalar dependencias
         run: npm ci
 
@@ -43,7 +52,7 @@ jobs:
 
       - name: Compilar APK instalable
         working-directory: mobile/android
-        run: ./gradlew assembleRelease
+        run: ./gradlew assembleRelease --build-cache --parallel
 
       - name: Preparar archivo público
         run: cp mobile/android/app/build/outputs/apk/release/app-release.apk ganadoia.apk
@@ -51,8 +60,9 @@ jobs:
       - name: Publicar versión descargable
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: android-${{ github.run_number }}
-          name: GanadoIA Android ${{ github.run_number }}
-          body: APK instalable de GanadoIA conectado al entorno público.
+          tag_name: apk-latest
+          name: GanadoIA Android - última versión
+          body: La landing descarga siempre este APK. El archivo se reemplaza automáticamente con cada actualización móvil.
           make_latest: true
+          overwrite_files: true
           files: ganadoia.apk

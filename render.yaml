@@ -63,7 +63,7 @@ services:
       - key: VITE_API_URL
         value: https://ganadoia-api.onrender.com/api
       - key: VITE_ANDROID_APK_URL
-        value: https://github.com/CB-PROYECTO-SISTEMAS-2026/PR3A-Sistema-de-Registro-de-Ganado-GSILVA/releases/latest/download/ganadoia.apk
+        value: https://github.com/CB-PROYECTO-SISTEMAS-2026/PR3A-Sistema-de-Registro-de-Ganado-GSILVA/releases/download/apk-latest/ganadoia.apk
     routes:
       - type: rewrite
         source: /*
