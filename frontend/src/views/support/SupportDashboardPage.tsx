@@ -86,7 +86,7 @@ export function SupportDashboardPage() {
             <button
               onClick={() => {
                 persistentSession.clear();
-                navigate('/login');
+                navigate('/');
               }}
             >
               <LogOut />

@@ -22,7 +22,7 @@ export function AdminDashboardScreen() {
   const income =
     data?.payments
       .filter((p) => p.status === 'APPROVED')
-      .reduce((sum, p) => sum + num(p.amount), 0) ?? 0;
+      .reduce((sum, p) => sum + num(p.amountUsd), 0) ?? 0;
 
   return (
     <View style={styles.page}>

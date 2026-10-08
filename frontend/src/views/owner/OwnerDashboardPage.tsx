@@ -4833,7 +4833,7 @@ export function OwnerDashboardPage() {
             <button
               onClick={() => {
                 persistentSession.clear();
-                navigate('/login');
+                navigate('/');
               }}
             >
               <LogOut size={16} />

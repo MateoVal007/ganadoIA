@@ -46,8 +46,7 @@ export const platformAdminRepository = {
       ),
       databasePool.query<RowDataPacket[]>(
         `SELECT py.id,py.external_transaction_id transactionId,CONCAT(u.first_name,' ',u.last_name) owner,
-         o.name organization,p.name plan,py.payment_date paymentDate,py.provider,py.amount,py.currency,py.status,
-         CASE WHEN s.billing_period='ANNUAL' THEN p.annual_price ELSE p.monthly_price END amountUsd
+         o.name organization,p.name plan,py.payment_date paymentDate,py.provider,py.amount,py.currency,py.status
          FROM payments py JOIN organizations o ON o.id=py.organization_id JOIN users u ON u.id=o.owner_user_id
          JOIN subscriptions s ON s.id=py.subscription_id JOIN plans p ON p.id=s.plan_id ORDER BY py.created_at DESC`,
       ),
@@ -93,7 +92,15 @@ export const platformAdminRepository = {
       }),
       plans: plans[0],
       subscriptions: subscriptions[0],
-      payments: payments[0],
+      // El administrador ve todo en USD: cada pago se convierte desde la moneda en que se cobró.
+      payments: await Promise.all(
+        payments[0].map(async (payment) => ({
+          ...payment,
+          amountUsd: round(
+            await currencyService.toUsd(Number(payment.amount), String(payment.currency)),
+          ),
+        })),
+      ),
       tickets: tickets[0],
       supportAgents: supportAgents[0],
     };

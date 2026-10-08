@@ -86,7 +86,7 @@ export function ExpiredSubscriptionPage() {
 
   const logout = () => {
     persistentSession.clear();
-    navigate('/login', { replace: true });
+    navigate('/', { replace: true });
   };
 
   if (!persistentSession.token()) return <Navigate to="/login" replace />;

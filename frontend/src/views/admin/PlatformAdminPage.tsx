@@ -152,7 +152,7 @@ function Dashboard({ data }: { data: PlatformAdminData }) {
   const trials = data.subscriptions.filter((s) => s.status === 'TRIAL').length;
   const income = data.payments
     .filter((p) => p.status === 'APPROVED')
-    .reduce((sum, p) => sum + num(p.amount), 0);
+    .reduce((sum, p) => sum + num(p.amountUsd), 0);
   return (
     <>
       <div className={styles.metrics}>
@@ -174,7 +174,7 @@ function Dashboard({ data }: { data: PlatformAdminData }) {
         <Card>
           <WalletCards />
           <small>INGRESOS APROBADOS</small>
-          <strong>{money(income)}</strong>
+          <strong>{money(income, 'USD')}</strong>
         </Card>
       </div>
       <div className={styles.twoColumns}>
@@ -623,7 +623,7 @@ export function PlatformAdminPage() {
             <button
               onClick={() => {
                 persistentSession.clear();
-                navigate('/login');
+                navigate('/');
               }}
             >
               <LogOut />
