@@ -2,6 +2,13 @@ name: Publicar APK Android
 
 on:
   workflow_dispatch:
+  push:
+    branches:
+      - master
+    paths:
+      - "mobile/**"
+      - "package.json"
+      - "package-lock.json"
 
 permissions:
   contents: write
