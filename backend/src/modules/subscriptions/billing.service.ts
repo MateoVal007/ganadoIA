@@ -17,6 +17,7 @@ export type BillingIntentResult =
   | {
       status: 'requires_setup' | 'requires_payment';
       clientSecret: string;
+      hostedInvoiceUrl?: string;
       message: string;
       amountUsd?: number;
     };
@@ -296,6 +297,10 @@ function paymentResult(subscription: Stripe.Subscription): BillingIntentResult {
   return {
     status: 'requires_payment',
     clientSecret,
+    hostedInvoiceUrl:
+      typeof invoice === 'object' && invoice
+        ? (invoice.hosted_invoice_url ?? undefined)
+        : undefined,
     amountUsd: typeof invoice === 'object' && invoice ? invoice.amount_remaining / 100 : undefined,
     message:
       'Completa el pago para activar tu plan. La suscripción se renueva automáticamente; puedes cancelarla en Mi Suscripción.',
@@ -409,7 +414,11 @@ export const billingService = {
   },
 
   /** Web: paga la factura pendiente si Stripe la tiene; si no, contrata de nuevo el plan elegido. */
-  async renew(userId: number, planCode: string, period: BillingPeriod): Promise<BillingIntentResult> {
+  async renew(
+    userId: number,
+    planCode: string,
+    period: BillingPeriod,
+  ): Promise<BillingIntentResult> {
     const organization = await ownerOrganization(userId);
     const pending = await outstandingInvoice(organization.id);
     if (pending)
@@ -438,6 +447,19 @@ export const billingService = {
     });
     if (!session.url) throw new AppError(502, 'Stripe no devolvió el enlace de pago.');
     return { url: session.url };
+  },
+
+  /** Móvil: paga la misma factura del cambio web, sin crear otra suscripción. */
+  async changePlanLink(userId: number, planCode: string, period: BillingPeriod) {
+    const result = await this.changePlan(userId, planCode, period);
+    if (result.status === 'updated') return result;
+    if (!result.hostedInvoiceUrl)
+      throw new AppError(502, 'Stripe no devolvió el enlace de pago. Intenta nuevamente.');
+    return {
+      status: 'requires_payment' as const,
+      url: result.hostedInvoiceUrl,
+      message: result.message,
+    };
   },
 
   /** Compatibilidad con enlaces antiguos: los planes de pago se compran sin prueba. */

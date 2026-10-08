@@ -82,7 +82,12 @@ billingRouter.post(
     const returnUrl = `${request.protocol}://${request.get('host')}${request.baseUrl}/return`;
     jsonView(
       response,
-      await billingService.renewLink(userId(request), input.planCode, input.billingPeriod, returnUrl),
+      await billingService.renewLink(
+        userId(request),
+        input.planCode,
+        input.billingPeriod,
+        returnUrl,
+      ),
     );
   }),
 );
@@ -106,6 +111,17 @@ billingRouter.post(
       ),
     ),
   ),
+);
+billingRouter.post(
+  '/change-plan-link',
+  authenticate,
+  asyncHandler(async (request, response) => {
+    const input = changePlanSchema.parse(request.body);
+    jsonView(
+      response,
+      await billingService.changePlanLink(userId(request), input.planCode, input.billingPeriod),
+    );
+  }),
 );
 billingRouter.post(
   '/change-plan',

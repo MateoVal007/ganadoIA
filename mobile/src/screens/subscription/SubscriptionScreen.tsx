@@ -1,15 +1,17 @@
 import { useEffect, useMemo, useState } from 'react';
-import { ScrollView, Text, View, StyleSheet } from 'react-native';
+import { Modal, ScrollView, Text, View, StyleSheet } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { WebView } from 'react-native-webview';
 import { useOwnerData } from '../../context/OwnerDataContext';
 import { useAuth } from '../../context/AuthContext';
 import { commerceApi, type PlanRow } from '../../services/commerce/commerce.api';
-import { subscriptionApi } from '../../services/owner/subscription.api';
+import { billingApi } from '../../services/billing/billing.api';
 import { getFormError } from '../../services/api/client';
 import { Card } from '../../components/ui/Card';
 import { Button } from '../../components/ui/Button';
 import { AsyncState } from '../../components/ui/AsyncState';
 import { PlanCard, describeLimits } from '../../components/ui/PlanCard';
-import { text, num, money, formatDate } from '../../utils/format';
+import { text, money, formatDate } from '../../utils/format';
 import { spacing } from '../../theme/tokens';
 
 import { useTheme, useThemedStyles, type AppTheme } from '../../theme/ThemeContext';
@@ -22,6 +24,51 @@ export function SubscriptionScreen() {
   const { token } = useAuth();
   const [plans, setPlans] = useState<PlanRow[]>([]);
   const [changingCode, setChangingCode] = useState<string | null>(null);
+  const [checkoutUrl, setCheckoutUrl] = useState('');
+  const [pendingCode, setPendingCode] = useState<string | null>(null);
+  const [checking, setChecking] = useState(false);
+
+  const choosePendingPayment = async () => {
+    if (!token || !pendingCode || changingCode || checking) return;
+    setChangingCode(pendingCode);
+    try {
+      const result = await billingApi.changePlanLink(token, pendingCode.toUpperCase(), 'MONTHLY');
+      if (result.status === 'updated') {
+        setPendingCode(null);
+        reload();
+        Alert.alert('Listo', result.message);
+      } else {
+        setCheckoutUrl(result.url);
+      }
+    } catch (caught) {
+      Alert.alert('Error', getFormError(caught));
+    } finally {
+      setChangingCode(null);
+    }
+  };
+
+  const verifyPayment = async () => {
+    if (!token || !pendingCode || checking) return;
+    setChecking(true);
+    try {
+      const result = await billingApi.refresh(token);
+      if (result.active && result.planCode?.toUpperCase() === pendingCode.toUpperCase()) {
+        setCheckoutUrl('');
+        setPendingCode(null);
+        reload();
+        Alert.alert('Listo', 'Pago confirmado. Tu plan está activo.');
+      } else {
+        Alert.alert(
+          'Pago pendiente',
+          'Stripe todavía no confirmó el cambio. Si ya pagaste, espera unos segundos y vuelve a verificar.',
+        );
+      }
+    } catch (caught) {
+      Alert.alert('Error', getFormError(caught));
+    } finally {
+      setChecking(false);
+    }
+  };
 
   useEffect(() => {
     commerceApi
@@ -49,30 +96,38 @@ export function SubscriptionScreen() {
     : [];
 
   const choosePlan = (plan: PlanRow) => {
-    if (!token || !data) return;
-    Alert.alert('Cambiar plan', `¿Confirmas el cambio al plan ${plan.name} (pago mensual)?`, [
-      { text: 'Cancelar', style: 'cancel' },
-      {
-        text: 'Confirmar',
-        onPress: async () => {
-          setChangingCode(plan.code);
-          try {
-            const result = await subscriptionApi.changePlan(
-              token,
-              plan.code.toUpperCase(),
-              'MONTHLY',
-              num(data.context?.ranchId),
-            );
-            Alert.alert('Listo', result.message);
-            reload();
-          } catch (caught) {
-            Alert.alert('Error', getFormError(caught));
-          } finally {
-            setChangingCode(null);
-          }
+    if (!token || !data || changingCode || pendingCode || checking) return;
+    Alert.alert(
+      'Cambiar plan',
+      `¿Confirmas el cambio al plan ${plan.name} por US$ ${Number(plan.priceUsd ?? plan.price).toFixed(2)} al mes? Stripe cobrará la tarjeta guardada o te pedirá completar el pago. Si ya tienes un plan pagado, calcula la diferencia proporcional. La suscripción se renueva automáticamente.`,
+      [
+        { text: 'Cancelar', style: 'cancel' },
+        {
+          text: 'Confirmar',
+          onPress: async () => {
+            setChangingCode(plan.code);
+            try {
+              const result = await billingApi.changePlanLink(
+                token,
+                plan.code.toUpperCase(),
+                'MONTHLY',
+              );
+              if (result.status === 'updated') {
+                Alert.alert('Listo', result.message);
+                reload();
+              } else {
+                setPendingCode(plan.code);
+                setCheckoutUrl(result.url);
+              }
+            } catch (caught) {
+              Alert.alert('Error', getFormError(caught));
+            } finally {
+              setChangingCode(null);
+            }
+          },
         },
-      },
-    ]);
+      ],
+    );
   };
 
   const status = loading ? 'loading' : error ? 'error' : !data ? 'empty' : 'success';
@@ -148,6 +203,24 @@ export function SubscriptionScreen() {
             )}
 
             <Text style={typography.h2}>Planes disponibles</Text>
+            {pendingCode && (
+              <Card>
+                <Text style={typography.body}>
+                  Completa el pago con tarjeta y verifica para activar el plan.
+                </Text>
+                <Button
+                  label="Ya pagué, verificar"
+                  loading={checking}
+                  onPress={() => void verifyPayment()}
+                />
+                <Button
+                  label="Volver al pago"
+                  variant="secondary"
+                  onPress={() => choosePendingPayment()}
+                  disabled={checking || Boolean(changingCode)}
+                />
+              </Card>
+            )}
             {plans.map((plan, index) => {
               const isCurrent = text(subscription?.planCode) === plan.code.toUpperCase();
               return (
@@ -173,7 +246,9 @@ export function SubscriptionScreen() {
                           : 'Elegir este plan'
                     }
                     variant="secondary"
-                    disabled={isCurrent || changingCode === plan.code}
+                    disabled={
+                      isCurrent || Boolean(changingCode) || Boolean(pendingCode) || checking
+                    }
                     loading={changingCode === plan.code}
                     onPress={() => choosePlan(plan)}
                   />
@@ -183,6 +258,36 @@ export function SubscriptionScreen() {
           </ScrollView>
         )}
       </AsyncState>
+      <Modal
+        visible={Boolean(checkoutUrl)}
+        animationType="slide"
+        onRequestClose={() => setCheckoutUrl('')}
+      >
+        <SafeAreaView style={styles.page} edges={['top', 'bottom']}>
+          <View style={styles.paymentHeader}>
+            <Text style={typography.h2}>Pago seguro con Stripe</Text>
+            <Button
+              label="Ya pagué, verificar"
+              loading={checking}
+              onPress={() => void verifyPayment()}
+            />
+            <Button label="Cerrar" variant="secondary" onPress={() => setCheckoutUrl('')} />
+          </View>
+          <WebView
+            source={{ uri: checkoutUrl }}
+            style={{ flex: 1 }}
+            javaScriptEnabled
+            domStorageEnabled
+            startInLoadingState
+            onError={() =>
+              Alert.alert(
+                'Error',
+                'No se pudo cargar Stripe. Revisa tu conexión y vuelve a abrir el pago.',
+              )
+            }
+          />
+        </SafeAreaView>
+      </Modal>
     </View>
   );
 }
@@ -191,6 +296,7 @@ const makeStyles = ({ colors, ui }: AppTheme) =>
   StyleSheet.create({
     page: ui.page,
     content: { ...ui.content },
+    paymentHeader: { padding: spacing.s3, gap: spacing.s2 },
     metrics: { ...ui.metrics, flexDirection: 'row', flexWrap: 'wrap', gap: spacing.s3 },
     metricCard: { ...ui.metricCard, flexBasis: '45%', flexGrow: 1, minWidth: 140 },
     metricLabel: ui.metricLabel,
