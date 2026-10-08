@@ -10,13 +10,17 @@ import { BrandMark } from '../../components/ui/BrandMark';
 import { authApi } from '../../services/auth/auth.api';
 import { getFormError } from '../../services/api/client';
 import { useAuth } from '../../context/AuthContext';
-import { colors, spacing } from '../../theme/tokens';
-import { ui } from '../../theme/ui';
-import { typography } from '../../theme/typography';
+import { useKeyboardHeight } from '../../hooks/useKeyboardHeight';
+import { spacing } from '../../theme/tokens';
+
+import { useTheme, useThemedStyles, type AppTheme } from '../../theme/ThemeContext';
 
 type Props = NativeStackScreenProps<AuthStackParamList, 'Login'>;
 
 export function LoginScreen({ navigation }: Props) {
+  const { typography } = useTheme();
+  const styles = useThemedStyles(makeStyles);
+  const keyboard = useKeyboardHeight();
   const { login, loginNotice, clearLoginNotice } = useAuth();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -44,7 +48,7 @@ export function LoginScreen({ navigation }: Props) {
   return (
     <ScrollView
       style={styles.page}
-      contentContainerStyle={styles.content}
+      contentContainerStyle={[styles.content, { paddingBottom: spacing.s5 + keyboard }]}
       keyboardShouldPersistTaps="handled"
     >
       <BrandMark size={34} />
@@ -77,7 +81,11 @@ export function LoginScreen({ navigation }: Props) {
       />
       <View style={styles.footer}>
         <Text style={typography.muted}>¿No tienes cuenta? </Text>
-        <Pressable onPress={() => navigation.navigate('Plans')} hitSlop={8} accessibilityRole="link">
+        <Pressable
+          onPress={() => navigation.navigate('Plans')}
+          hitSlop={8}
+          accessibilityRole="link"
+        >
           <Text style={styles.link}>Regístrate</Text>
         </Pressable>
       </View>
@@ -85,11 +93,18 @@ export function LoginScreen({ navigation }: Props) {
   );
 }
 
-const styles = StyleSheet.create({
-  page: ui.page,
-  content: { ...ui.authContent },
-  intro: { gap: spacing.s2, marginTop: spacing.s4, marginBottom: spacing.s2 },
-  forgot: { alignSelf: 'flex-end', marginTop: -spacing.s1 },
-  link: { color: colors.green700, fontWeight: '600', fontSize: 14 },
-  footer: { flexDirection: 'row', justifyContent: 'center', alignItems: 'center', marginTop: spacing.s2 },
-});
+const makeStyles = ({ colors, ui }: AppTheme) =>
+  StyleSheet.create({
+    page: ui.page,
+    // Centrado verticalmente; si el contenido no cabe (teclado abierto) se desplaza.
+    content: { ...ui.authContent, flexGrow: 1, justifyContent: 'center' },
+    intro: { gap: spacing.s2, marginTop: spacing.s4, marginBottom: spacing.s2 },
+    forgot: { alignSelf: 'flex-end', marginTop: -spacing.s1 },
+    link: { color: colors.green700, fontWeight: '600', fontSize: 14 },
+    footer: {
+      flexDirection: 'row',
+      justifyContent: 'center',
+      alignItems: 'center',
+      marginTop: spacing.s2,
+    },
+  });

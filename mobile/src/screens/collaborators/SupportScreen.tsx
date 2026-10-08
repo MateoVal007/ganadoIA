@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
 import {
-  Alert,
   FlatList,
   Modal,
   Pressable,
@@ -24,9 +23,11 @@ import { Button } from '../../components/ui/Button';
 import { TextField } from '../../components/ui/TextField';
 import { Notice } from '../../components/ui/Notice';
 import { text, num } from '../../utils/format';
-import { colors, spacing, radius } from '../../theme/tokens';
-import { ui } from '../../theme/ui';
-import { typography } from '../../theme/typography';
+import { spacing, radius } from '../../theme/tokens';
+
+import { useKeyboardHeight } from '../../hooks/useKeyboardHeight';
+import { useTheme, useThemedStyles, type AppTheme } from '../../theme/ThemeContext';
+import { Alert } from '../../components/ui/AppAlert';
 
 const statusLabels: Record<string, string> = {
   NEW: 'Nuevo',
@@ -44,6 +45,9 @@ const priorities: Array<{ value: string; label: string }> = [
 const categories = ['Consulta general', 'Problema técnico', 'Cuenta y acceso', 'Facturación'];
 
 export function SupportScreen() {
+  const { colors, typography } = useTheme();
+  const styles = useThemedStyles(makeStyles);
+  const keyboard = useKeyboardHeight();
   const { data } = useOwnerData();
   const { token } = useAuth();
   const [tickets, setTickets] = useState<SupportTicket[]>([]);
@@ -140,7 +144,7 @@ export function SupportScreen() {
 
   if (selected) {
     return (
-      <View style={styles.page}>
+      <View style={[styles.page, { paddingBottom: keyboard }]}>
         <View style={styles.chatHeader}>
           <Pressable onPress={() => setSelected(null)} hitSlop={8}>
             <Text style={styles.backLink}>← Mis consultas</Text>
@@ -190,7 +194,7 @@ export function SupportScreen() {
               placeholderTextColor={colors.muted}
             />
             <Pressable style={styles.sendButton} onPress={sendMessage} hitSlop={8}>
-              <Send size={20} color="#fff" />
+              <Send size={20} color={colors.onPrimary} />
             </Pressable>
           </View>
         )}
@@ -253,14 +257,14 @@ function NewTicketModal({
   token: string | null;
   onCreated: () => void;
 }) {
+  const { colors, typography } = useTheme();
+  const styles = useThemedStyles(makeStyles);
   const [subject, setSubject] = useState('');
   const [category, setCategory] = useState(categories[0]);
   const [priority, setPriority] = useState('MEDIUM');
   const [message, setMessage] = useState('');
   const [saving, setSaving] = useState(false);
-  const [notice, setNotice] = useState<{ kind: 'success' | 'error'; message: string } | null>(
-    null,
-  );
+  const [notice, setNotice] = useState<{ kind: 'success' | 'error'; message: string } | null>(null);
 
   const submit = async () => {
     if (!token) return;
@@ -354,71 +358,78 @@ function NewTicketModal({
   );
 }
 
-const styles = StyleSheet.create({
-  page: ui.page,
-  content: { ...ui.content },
-  listHeader: { gap: spacing.s3 },
-  ticketCard: { gap: spacing.s1 },
-  ticketSubject: { fontSize: 15, fontWeight: '700', color: colors.text },
-  ticketMeta: { fontSize: 12, color: colors.muted },
-  ticketStatus: { fontSize: 12, fontWeight: '700', color: colors.green700 },
-  emptyCard: { alignItems: 'center', gap: spacing.s2, paddingVertical: spacing.s5 },
-  emptyTitle: { fontSize: 15, fontWeight: '700', color: colors.text },
-  emptyText: { fontSize: 13, color: colors.muted, textAlign: 'center' },
-  chatHeader: {
-    padding: spacing.s4,
-    gap: spacing.s2,
-    borderBottomWidth: 1,
-    borderBottomColor: colors.border,
-  },
-  backLink: { color: colors.green700, fontWeight: '700' },
-  chatMeta: { fontSize: 13, color: colors.muted },
-  messages: { padding: spacing.s4, gap: spacing.s2 },
-  message: { maxWidth: '85%', borderRadius: radius.sm, padding: spacing.s3, gap: 2 },
-  customerMessage: { backgroundColor: colors.green600, alignSelf: 'flex-end' },
-  agentMessage: { backgroundColor: colors.surfaceMuted, alignSelf: 'flex-start' },
-  messageAuthor: { fontSize: 11, fontWeight: '700', color: colors.muted },
-  messageBody: { fontSize: 14, color: colors.text },
-  messageTextLight: { color: '#fff' },
-  closedNote: { padding: spacing.s4, color: colors.muted, fontSize: 13, textAlign: 'center' },
-  composer: {
-    flexDirection: 'row',
-    gap: spacing.s2,
-    padding: spacing.s4,
-    borderTopWidth: 1,
-    borderTopColor: colors.border,
-  },
-  composerInput: {
-    flex: 1,
-    minHeight: 48,
-    borderWidth: 1,
-    borderColor: colors.border,
-    borderRadius: radius.sm,
-    paddingHorizontal: spacing.s3,
-    color: colors.text,
-  },
-  sendButton: {
-    width: 48,
-    height: 48,
-    borderRadius: radius.sm,
-    backgroundColor: colors.green600,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  modalPage: ui.modalPage,
-  modalContent: ui.modalContent,
-  modalHeader: { ...ui.modalHeader, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  label: { fontSize: 14, fontWeight: '600', color: colors.text },
-  chipRow: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.s2 },
-  chip: {
-    minHeight: 44,
-    paddingHorizontal: spacing.s3,
-    borderRadius: radius.sm,
-    borderWidth: 1,
-    borderColor: colors.border,
-    justifyContent: 'center',
-  },
-  chipActive: { backgroundColor: colors.green600, borderColor: colors.green600 },
-  chipText: { color: colors.text, fontWeight: '600' },
-  chipTextActive: { color: '#fff', fontWeight: '700' },
-});
+const makeStyles = ({ colors, ui, bottomInset }: AppTheme) =>
+  StyleSheet.create({
+    page: ui.page,
+    content: { ...ui.content },
+    listHeader: { gap: spacing.s3 },
+    ticketCard: { gap: spacing.s1 },
+    ticketSubject: { fontSize: 15, fontWeight: '700', color: colors.text },
+    ticketMeta: { fontSize: 12, color: colors.muted },
+    ticketStatus: { fontSize: 12, fontWeight: '700', color: colors.green700 },
+    emptyCard: { alignItems: 'center', gap: spacing.s2, paddingVertical: spacing.s5 },
+    emptyTitle: { fontSize: 15, fontWeight: '700', color: colors.text },
+    emptyText: { fontSize: 13, color: colors.muted, textAlign: 'center' },
+    chatHeader: {
+      padding: spacing.s4,
+      gap: spacing.s2,
+      borderBottomWidth: 1,
+      borderBottomColor: colors.border,
+    },
+    backLink: { color: colors.green700, fontWeight: '700' },
+    chatMeta: { fontSize: 13, color: colors.muted },
+    messages: { padding: spacing.s4, gap: spacing.s2 },
+    message: { maxWidth: '85%', borderRadius: radius.sm, padding: spacing.s3, gap: 2 },
+    customerMessage: { backgroundColor: colors.green600, alignSelf: 'flex-end' },
+    agentMessage: { backgroundColor: colors.surfaceMuted, alignSelf: 'flex-start' },
+    messageAuthor: { fontSize: 11, fontWeight: '700', color: colors.muted },
+    messageBody: { fontSize: 14, color: colors.text },
+    messageTextLight: { color: colors.onPrimary },
+    closedNote: { padding: spacing.s4, color: colors.muted, fontSize: 13, textAlign: 'center' },
+    composer: {
+      flexDirection: 'row',
+      gap: spacing.s2,
+      padding: spacing.s4,
+      paddingBottom: spacing.s4 + bottomInset,
+      borderTopWidth: 1,
+      borderTopColor: colors.border,
+    },
+    composerInput: {
+      flex: 1,
+      minHeight: 48,
+      borderWidth: 1,
+      borderColor: colors.border,
+      borderRadius: radius.sm,
+      paddingHorizontal: spacing.s3,
+      color: colors.text,
+    },
+    sendButton: {
+      width: 48,
+      height: 48,
+      borderRadius: radius.sm,
+      backgroundColor: colors.green600,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    modalPage: ui.modalPage,
+    modalContent: ui.modalContent,
+    modalHeader: {
+      ...ui.modalHeader,
+      flexDirection: 'row',
+      justifyContent: 'space-between',
+      alignItems: 'center',
+    },
+    label: { fontSize: 14, fontWeight: '600', color: colors.text },
+    chipRow: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.s2 },
+    chip: {
+      minHeight: 44,
+      paddingHorizontal: spacing.s3,
+      borderRadius: radius.sm,
+      borderWidth: 1,
+      borderColor: colors.border,
+      justifyContent: 'center',
+    },
+    chipActive: { backgroundColor: colors.green600, borderColor: colors.green600 },
+    chipText: { color: colors.text, fontWeight: '600' },
+    chipTextActive: { color: colors.onPrimary, fontWeight: '700' },
+  });

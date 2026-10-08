@@ -16,8 +16,9 @@ import { useOffline } from '../../services/offline/useOffline';
 import { offlineStore } from '../../services/offline/store';
 import { discardFailed, failedChanges, retryFailed } from '../../services/offline/sync';
 import type { OutboxItem } from '../../services/offline/database';
-import { colors, radius, shadow, spacing } from '../../theme/tokens';
-import { typography } from '../../theme/typography';
+import { radius, shadow, spacing } from '../../theme/tokens';
+
+import { useTheme, useThemedStyles, type AppTheme } from '../../theme/ThemeContext';
 
 const titles = {
   checking: 'Comprobando la conexión',
@@ -29,6 +30,8 @@ const titles = {
 
 /** Ventana de progreso de la sincronización: barra de carga, paso actual y cambios rechazados. */
 export function SyncSheet({ ranchIds }: { ranchIds: number[] }) {
+  const { colors, typography } = useTheme();
+  const styles = useThemedStyles(makeStyles);
   const { token } = useAuth();
   const { sync, mode } = useOffline();
   const [failed, setFailed] = useState<OutboxItem[]>([]);
@@ -145,60 +148,61 @@ export function SyncSheet({ ranchIds }: { ranchIds: number[] }) {
   );
 }
 
-const styles = StyleSheet.create({
-  backdrop: {
-    flex: 1,
-    justifyContent: 'center',
-    padding: spacing.s5,
-    backgroundColor: colors.overlay,
-  },
-  sheet: {
-    width: '100%',
-    maxWidth: 440,
-    maxHeight: '86%',
-    alignSelf: 'center',
-    gap: spacing.s3,
-    padding: spacing.s5,
-    borderRadius: radius.xl,
-    backgroundColor: colors.surface,
-    ...shadow.lg,
-  },
-  icon: {
-    alignSelf: 'center',
-    width: 56,
-    height: 56,
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderRadius: 28,
-    backgroundColor: colors.green50,
-  },
-  iconError: { backgroundColor: colors.dangerSoft },
-  center: { textAlign: 'center', fontSize: 22 },
-  label: { textAlign: 'center', fontSize: 14, color: colors.muted },
-  track: {
-    height: 10,
-    overflow: 'hidden',
-    borderRadius: 99,
-    backgroundColor: colors.surfaceMuted,
-  },
-  fill: { height: '100%', borderRadius: 99, backgroundColor: colors.green600 },
-  fillError: { backgroundColor: colors.danger },
-  count: {
-    textAlign: 'center',
-    fontSize: 13,
-    color: colors.muted,
-    fontVariant: ['tabular-nums'],
-  },
-  message: { textAlign: 'center', fontSize: 14, lineHeight: 20, color: colors.text },
-  failedList: { maxHeight: 200 },
-  failed: {
-    padding: spacing.s3,
-    borderRadius: radius.md,
-    borderWidth: 1,
-    borderColor: colors.dangerBorder,
-    backgroundColor: colors.dangerSoft,
-  },
-  failedTitle: { fontSize: 14, fontWeight: '600', color: colors.text },
-  failedError: { marginTop: 2, fontSize: 13, lineHeight: 18, color: colors.danger },
-  actions: { gap: spacing.s2, marginTop: spacing.s1 },
-});
+const makeStyles = ({ colors }: AppTheme) =>
+  StyleSheet.create({
+    backdrop: {
+      flex: 1,
+      justifyContent: 'center',
+      padding: spacing.s5,
+      backgroundColor: colors.overlay,
+    },
+    sheet: {
+      width: '100%',
+      maxWidth: 440,
+      maxHeight: '86%',
+      alignSelf: 'center',
+      gap: spacing.s3,
+      padding: spacing.s5,
+      borderRadius: radius.xl,
+      backgroundColor: colors.surface,
+      ...shadow.lg,
+    },
+    icon: {
+      alignSelf: 'center',
+      width: 56,
+      height: 56,
+      alignItems: 'center',
+      justifyContent: 'center',
+      borderRadius: 28,
+      backgroundColor: colors.green50,
+    },
+    iconError: { backgroundColor: colors.dangerSoft },
+    center: { textAlign: 'center', fontSize: 22 },
+    label: { textAlign: 'center', fontSize: 14, color: colors.muted },
+    track: {
+      height: 10,
+      overflow: 'hidden',
+      borderRadius: 99,
+      backgroundColor: colors.surfaceMuted,
+    },
+    fill: { height: '100%', borderRadius: 99, backgroundColor: colors.green600 },
+    fillError: { backgroundColor: colors.danger },
+    count: {
+      textAlign: 'center',
+      fontSize: 13,
+      color: colors.muted,
+      fontVariant: ['tabular-nums'],
+    },
+    message: { textAlign: 'center', fontSize: 14, lineHeight: 20, color: colors.text },
+    failedList: { maxHeight: 200 },
+    failed: {
+      padding: spacing.s3,
+      borderRadius: radius.md,
+      borderWidth: 1,
+      borderColor: colors.dangerBorder,
+      backgroundColor: colors.dangerSoft,
+    },
+    failedTitle: { fontSize: 14, fontWeight: '600', color: colors.text },
+    failedError: { marginTop: 2, fontSize: 13, lineHeight: 18, color: colors.danger },
+    actions: { gap: spacing.s2, marginTop: spacing.s1 },
+  });

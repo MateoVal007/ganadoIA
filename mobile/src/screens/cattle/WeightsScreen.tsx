@@ -11,23 +11,23 @@ import { TextField } from '../../components/ui/TextField';
 import { Notice } from '../../components/ui/Notice';
 import { AsyncState } from '../../components/ui/AsyncState';
 import { text, num, formatDate } from '../../utils/format';
-import { colors, spacing } from '../../theme/tokens';
-import { ui } from '../../theme/ui';
-import { typography } from '../../theme/typography';
+import { spacing } from '../../theme/tokens';
+
+import { useTheme, useThemedStyles, type AppTheme } from '../../theme/ThemeContext';
 
 type FormState = { weight: string; date: string; method: string };
 const emptyForm: FormState = { weight: '', date: '', method: '' };
 
 export function WeightsScreen() {
+  const { colors, typography } = useTheme();
+  const styles = useThemedStyles(makeStyles);
   const { data, loading, error, reload } = useOwnerData();
   const { user, token } = useAuth();
   const [modalOpen, setModalOpen] = useState(false);
   const [editingId, setEditingId] = useState<number | null>(null);
   const [form, setForm] = useState<FormState>(emptyForm);
   const [saving, setSaving] = useState(false);
-  const [notice, setNotice] = useState<{ kind: 'success' | 'error'; message: string } | null>(
-    null,
-  );
+  const [notice, setNotice] = useState<{ kind: 'success' | 'error'; message: string } | null>(null);
 
   const canWrite = user?.role === 'VETERINARIAN';
   const ranchId = data ? num(data.context?.ranchId) : 0;
@@ -39,7 +39,9 @@ export function WeightsScreen() {
     setEditingId(num(weight.id));
     setForm({
       weight: text(weight.weight, ''),
-      date: String(weight.weighingDate ?? '').slice(0, 16).replace('T', ' '),
+      date: String(weight.weighingDate ?? '')
+        .slice(0, 16)
+        .replace('T', ' '),
       method: text(weight.method, ''),
     });
     setNotice(null);
@@ -109,11 +111,7 @@ export function WeightsScreen() {
                     {text(w.method, 'Sin método')} · {text(w.responsible, 'Sin responsable')}
                   </Text>
                   {canWrite && (
-                    <Button
-                      label="Editar pesaje"
-                      variant="secondary"
-                      onPress={() => openEdit(w)}
-                    />
+                    <Button label="Editar pesaje" variant="secondary" onPress={() => openEdit(w)} />
                   )}
                 </Card>
               ))
@@ -161,20 +159,26 @@ export function WeightsScreen() {
   );
 }
 
-const styles = StyleSheet.create({
-  page: ui.page,
-  content: { ...ui.content },
-  metrics: { ...ui.metrics, flexDirection: 'row', gap: spacing.s3 },
-  metricCard: { ...ui.metricCard, flex: 1 },
-  metricLabel: ui.metricLabel,
-  metricValue: ui.metricValue,
-  weightCard: { gap: spacing.s1 },
-  weightHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  weightCode: { fontSize: 15, fontWeight: '700', color: colors.text },
-  weightValue: { fontSize: 15, fontWeight: '700', color: colors.green700 },
-  weightMeta: { fontSize: 13, color: colors.muted },
-  emptyText: { color: colors.muted, textAlign: 'center', marginTop: spacing.s5, fontSize: 14 },
-  modalPage: ui.modalPage,
-  modalContent: ui.modalContent,
-  modalHeader: { ...ui.modalHeader, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-});
+const makeStyles = ({ colors, ui }: AppTheme) =>
+  StyleSheet.create({
+    page: ui.page,
+    content: { ...ui.content },
+    metrics: { ...ui.metrics, flexDirection: 'row', gap: spacing.s3 },
+    metricCard: { ...ui.metricCard, flex: 1 },
+    metricLabel: ui.metricLabel,
+    metricValue: ui.metricValue,
+    weightCard: { gap: spacing.s1 },
+    weightHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+    weightCode: { fontSize: 15, fontWeight: '700', color: colors.text },
+    weightValue: { fontSize: 15, fontWeight: '700', color: colors.green700 },
+    weightMeta: { fontSize: 13, color: colors.muted },
+    emptyText: { color: colors.muted, textAlign: 'center', marginTop: spacing.s5, fontSize: 14 },
+    modalPage: ui.modalPage,
+    modalContent: ui.modalContent,
+    modalHeader: {
+      ...ui.modalHeader,
+      flexDirection: 'row',
+      justifyContent: 'space-between',
+      alignItems: 'center',
+    },
+  });

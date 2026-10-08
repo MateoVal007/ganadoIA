@@ -33,7 +33,11 @@ export const adminApi = {
       token,
     }),
   restorePlan: (token: string, id: number) =>
-    apiRequest<{ message: string }>(`/admin/plans/${id}/restore`, { method: 'POST', body: {}, token }),
+    apiRequest<{ message: string }>(`/admin/plans/${id}/restore`, {
+      method: 'POST',
+      body: {},
+      token,
+    }),
   archivePlan: (token: string, id: number) =>
     apiRequest<{ message: string }>(`/admin/plans/${id}`, { method: 'DELETE', token }),
   createSupportAgent: (

@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Alert, Modal, Pressable, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
+import { Modal, Pressable, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Copy, Pencil, Plus, RotateCcw, Sparkles, Trash2, X } from 'lucide-react-native';
 import { useAdminData } from '../../context/AdminDataContext';
@@ -14,9 +14,10 @@ import { ColorPicker } from '../../components/ui/ColorPicker';
 import { PlanCard, describeLimits } from '../../components/ui/PlanCard';
 import { DEFAULT_PLAN_COLOR, normalizeHex, planTheme } from '../../utils/plan-theme';
 import { text, num } from '../../utils/format';
-import { colors, radius, spacing } from '../../theme/tokens';
-import { ui } from '../../theme/ui';
-import { typography } from '../../theme/typography';
+import { radius, spacing } from '../../theme/tokens';
+
+import { useTheme, useThemedStyles, type AppTheme } from '../../theme/ThemeContext';
+import { Alert } from '../../components/ui/AppAlert';
 
 type Row = Record<string, unknown>;
 
@@ -86,11 +87,15 @@ function fromPlan(plan: Row, duplicate = false): PlanInput {
 }
 
 export function AdminPlansScreen() {
+  const { colors, typography } = useTheme();
+  const styles = useThemedStyles(makeStyles);
   const { data, loading, error, reload } = useAdminData();
   const { token } = useAuth();
-  const [editing, setEditing] = useState<{ id?: number; input: PlanInput; autoCode: boolean } | null>(
-    null,
-  );
+  const [editing, setEditing] = useState<{
+    id?: number;
+    input: PlanInput;
+    autoCode: boolean;
+  } | null>(null);
   const [saving, setSaving] = useState(false);
   const [notice, setNotice] = useState<{ kind: 'success' | 'error'; message: string } | null>(null);
 
@@ -106,7 +111,10 @@ export function AdminPlansScreen() {
   const setLimit = (key: keyof PlanInput['limits'], value: number) =>
     setEditing((current) =>
       current
-        ? { ...current, input: { ...current.input, limits: { ...current.input.limits, [key]: value } } }
+        ? {
+            ...current,
+            input: { ...current.input, limits: { ...current.input.limits, [key]: value } },
+          }
         : current,
     );
 
@@ -207,7 +215,11 @@ export function AdminPlansScreen() {
                         }}
                       />
                       {archived ? (
-                        <CardAction icon={RotateCcw} label="Publicar" onPress={() => restore(plan)} />
+                        <CardAction
+                          icon={RotateCcw}
+                          label="Publicar"
+                          onPress={() => restore(plan)}
+                        />
                       ) : (
                         <CardAction icon={Trash2} label="Eliminar" onPress={() => remove(plan)} />
                       )}
@@ -235,7 +247,10 @@ export function AdminPlansScreen() {
             </Pressable>
           </View>
           {preview && (
-            <ScrollView contentContainerStyle={styles.modalContent} keyboardShouldPersistTaps="handled">
+            <ScrollView
+              contentContainerStyle={styles.modalContent}
+              keyboardShouldPersistTaps="handled"
+            >
               <Text style={typography.eyebrow}>VISTA PREVIA</Text>
               <PlanCard
                 key={String(preview.cardMetallic)}
@@ -247,7 +262,9 @@ export function AdminPlansScreen() {
                 badge={preview.recommended ? 'Más popular' : undefined}
                 price={usd(preview.monthlyPrice)}
                 priceNote={
-                  preview.trialDays > 0 ? `por mes · ${preview.trialDays} días de prueba gratis` : 'por mes'
+                  preview.trialDays > 0
+                    ? `por mes · ${preview.trialDays} días de prueba gratis`
+                    : 'por mes'
                 }
                 features={describeLimits(preview.limits)}
               />
@@ -255,7 +272,11 @@ export function AdminPlansScreen() {
               {notice && <Notice kind={notice.kind} message={notice.message} />}
 
               <Text style={styles.section}>Datos del plan</Text>
-              <TextField label="Nombre" value={preview.name} onChangeText={(name) => update({ name })} />
+              <TextField
+                label="Nombre"
+                value={preview.name}
+                onChangeText={(name) => update({ name })}
+              />
               <TextField
                 label="Código"
                 value={preview.code}
@@ -274,7 +295,9 @@ export function AdminPlansScreen() {
                   <TextField
                     label="Precio mensual (USD)"
                     value={String(preview.monthlyPrice)}
-                    onChangeText={(value) => update({ monthlyPrice: Number(value.replace(',', '.')) || 0 })}
+                    onChangeText={(value) =>
+                      update({ monthlyPrice: Number(value.replace(',', '.')) || 0 })
+                    }
                     keyboardType="decimal-pad"
                   />
                 </View>
@@ -282,7 +305,9 @@ export function AdminPlansScreen() {
                   <TextField
                     label="Precio anual (USD)"
                     value={String(preview.annualPrice)}
-                    onChangeText={(value) => update({ annualPrice: Number(value.replace(',', '.')) || 0 })}
+                    onChangeText={(value) =>
+                      update({ annualPrice: Number(value.replace(',', '.')) || 0 })
+                    }
                     keyboardType="decimal-pad"
                   />
                 </View>
@@ -315,7 +340,10 @@ export function AdminPlansScreen() {
 
               <Text style={styles.section}>Color de la tarjeta</Text>
               <View style={styles.appearance}>
-                <ColorPicker value={preview.cardColor} onChange={(cardColor) => update({ cardColor })} />
+                <ColorPicker
+                  value={preview.cardColor}
+                  onChange={(cardColor) => update({ cardColor })}
+                />
                 <ToggleRow
                   icon
                   label="Tarjeta animada metálica"
@@ -347,13 +375,15 @@ function CardAction({
   label: string;
   onPress: () => void;
 }) {
+  const { colors } = useTheme();
+  const styles = useThemedStyles(makeStyles);
   return (
     <Pressable
       onPress={onPress}
       accessibilityRole="button"
       style={({ pressed }) => [styles.cardAction, pressed && { transform: [{ scale: 0.97 }] }]}
     >
-      <Icon size={15} color="#10251c" />
+      <Icon size={15} color={colors.text} />
       <Text style={styles.cardActionText}>{label}</Text>
     </Pressable>
   );
@@ -372,6 +402,8 @@ function ToggleRow({
   onChange: (value: boolean) => void;
   icon?: boolean;
 }) {
+  const { colors } = useTheme();
+  const styles = useThemedStyles(makeStyles);
   return (
     <Pressable
       onPress={() => onChange(!value)}
@@ -396,67 +428,68 @@ function ToggleRow({
   );
 }
 
-const styles = StyleSheet.create({
-  page: ui.page,
-  content: { ...ui.content },
-  archived: { opacity: 0.6 },
-  cardActions: { flexDirection: 'row', gap: spacing.s2 },
-  cardAction: {
-    flex: 1,
-    minHeight: 42,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 6,
-    borderRadius: radius.sm,
-    backgroundColor: 'rgba(255,255,255,0.94)',
-  },
-  cardActionText: { fontSize: 13, fontWeight: '600', color: '#10251c' },
-  modalPage: ui.modalPage,
-  modalHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    paddingHorizontal: spacing.s4,
-    paddingVertical: spacing.s3,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: colors.border,
-    backgroundColor: colors.surface,
-  },
-  closeButton: {
-    width: 40,
-    height: 40,
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderRadius: radius.sm,
-    backgroundColor: colors.surfaceMuted,
-  },
-  modalContent: { ...ui.modalContent, gap: spacing.s3 },
-  section: { ...typography.h2, marginTop: spacing.s3 },
-  row: { flexDirection: 'row', gap: spacing.s3 },
-  flex: { flex: 1 },
-  limits: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.s3 },
-  limit: { flexBasis: '46%', flexGrow: 1 },
-  appearance: {
-    gap: spacing.s4,
-    padding: spacing.s4,
-    borderRadius: radius.lg,
-    borderWidth: 1,
-    borderColor: colors.border,
-    backgroundColor: colors.surfaceMuted,
-  },
-  toggle: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.s3,
-    padding: spacing.s3,
-    borderRadius: radius.md,
-    borderWidth: 1,
-    borderColor: colors.border,
-    backgroundColor: colors.surface,
-  },
-  toggleOn: { borderColor: colors.green600 },
-  toggleTitle: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-  toggleLabel: { fontSize: 15, fontWeight: '600', color: colors.text },
-  toggleHint: { marginTop: 2, fontSize: 12, lineHeight: 17, color: colors.muted },
-});
+const makeStyles = ({ colors, typography, ui }: AppTheme) =>
+  StyleSheet.create({
+    page: ui.page,
+    content: { ...ui.content },
+    archived: { opacity: 0.6 },
+    cardActions: { flexDirection: 'row', gap: spacing.s2 },
+    cardAction: {
+      flex: 1,
+      minHeight: 42,
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'center',
+      gap: 6,
+      borderRadius: radius.sm,
+      backgroundColor: 'rgba(255,255,255,0.94)',
+    },
+    cardActionText: { fontSize: 13, fontWeight: '600', color: colors.text },
+    modalPage: ui.modalPage,
+    modalHeader: {
+      flexDirection: 'row',
+      justifyContent: 'space-between',
+      alignItems: 'center',
+      paddingHorizontal: spacing.s4,
+      paddingVertical: spacing.s3,
+      borderBottomWidth: StyleSheet.hairlineWidth,
+      borderBottomColor: colors.border,
+      backgroundColor: colors.surface,
+    },
+    closeButton: {
+      width: 40,
+      height: 40,
+      alignItems: 'center',
+      justifyContent: 'center',
+      borderRadius: radius.sm,
+      backgroundColor: colors.surfaceMuted,
+    },
+    modalContent: { ...ui.modalContent, gap: spacing.s3 },
+    section: { ...typography.h2, marginTop: spacing.s3 },
+    row: { flexDirection: 'row', gap: spacing.s3 },
+    flex: { flex: 1 },
+    limits: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.s3 },
+    limit: { flexBasis: '46%', flexGrow: 1 },
+    appearance: {
+      gap: spacing.s4,
+      padding: spacing.s4,
+      borderRadius: radius.lg,
+      borderWidth: 1,
+      borderColor: colors.border,
+      backgroundColor: colors.surfaceMuted,
+    },
+    toggle: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: spacing.s3,
+      padding: spacing.s3,
+      borderRadius: radius.md,
+      borderWidth: 1,
+      borderColor: colors.border,
+      backgroundColor: colors.surface,
+    },
+    toggleOn: { borderColor: colors.green600 },
+    toggleTitle: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+    toggleLabel: { fontSize: 15, fontWeight: '600', color: colors.text },
+    toggleHint: { marginTop: 2, fontSize: 12, lineHeight: 17, color: colors.muted },
+  });

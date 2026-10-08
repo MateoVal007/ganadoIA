@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Alert, ScrollView, Text, View, StyleSheet } from 'react-native';
+import { ScrollView, Text, View, StyleSheet } from 'react-native';
 import { useOwnerData } from '../../context/OwnerDataContext';
 import { useAuth } from '../../context/AuthContext';
 import { commerceApi, type PlanRow } from '../../services/commerce/commerce.api';
@@ -10,11 +10,14 @@ import { Button } from '../../components/ui/Button';
 import { AsyncState } from '../../components/ui/AsyncState';
 import { PlanCard, describeLimits } from '../../components/ui/PlanCard';
 import { text, num, money, formatDate } from '../../utils/format';
-import { colors, spacing } from '../../theme/tokens';
-import { ui } from '../../theme/ui';
-import { typography } from '../../theme/typography';
+import { spacing } from '../../theme/tokens';
+
+import { useTheme, useThemedStyles, type AppTheme } from '../../theme/ThemeContext';
+import { Alert } from '../../components/ui/AppAlert';
 
 export function SubscriptionScreen() {
+  const { typography } = useTheme();
+  const styles = useThemedStyles(makeStyles);
   const { data, loading, error, reload } = useOwnerData();
   const { token } = useAuth();
   const [plans, setPlans] = useState<PlanRow[]>([]);
@@ -38,12 +41,12 @@ export function SubscriptionScreen() {
     : 0;
 
   const usages: Array<[string, number, number]> = data
-  ? [
-      ['Animales', data.animals.length, limits.ANIMALS ?? 0],
-      ['Colaboradores', collaboratorsUsed, limits.MEMBERS ?? 0],
-      ['Ranchos', data.ranches.length, limits.RANCHES ?? 0],
-    ]
-  : [];
+    ? [
+        ['Animales', data.animals.length, limits.ANIMALS ?? 0],
+        ['Colaboradores', collaboratorsUsed, limits.MEMBERS ?? 0],
+        ['Ranchos', data.ranches.length, limits.RANCHES ?? 0],
+      ]
+    : [];
 
   const choosePlan = (plan: PlanRow) => {
     if (!token || !data) return;
@@ -84,15 +87,36 @@ export function SubscriptionScreen() {
                 <View style={styles.metrics}>
                   <Card style={styles.metricCard}>
                     <Text style={styles.metricLabel}>PLAN ACTUAL</Text>
-                    <Text style={styles.metricValue}>{text(subscription.plan)}</Text>
+                    <Text
+                      style={styles.metricValue}
+                      numberOfLines={1}
+                      adjustsFontSizeToFit
+                      minimumFontScale={0.6}
+                    >
+                      {text(subscription.plan)}
+                    </Text>
                   </Card>
                   <Card style={styles.metricCard}>
                     <Text style={styles.metricLabel}>ESTADO</Text>
-                    <Text style={styles.metricValue}>{text(subscription.status)}</Text>
+                    <Text
+                      style={styles.metricValue}
+                      numberOfLines={1}
+                      adjustsFontSizeToFit
+                      minimumFontScale={0.6}
+                    >
+                      {text(subscription.status)}
+                    </Text>
                   </Card>
                   <Card style={styles.metricCard}>
                     <Text style={styles.metricLabel}>FECHA FINAL</Text>
-                    <Text style={styles.metricValue}>{formatDate(subscription.endDate)}</Text>
+                    <Text
+                      style={styles.metricValue}
+                      numberOfLines={1}
+                      adjustsFontSizeToFit
+                      minimumFontScale={0.6}
+                    >
+                      {formatDate(subscription.endDate)}
+                    </Text>
                   </Card>
                 </View>
 
@@ -163,18 +187,24 @@ export function SubscriptionScreen() {
   );
 }
 
-const styles = StyleSheet.create({
-  page: ui.page,
-  content: { ...ui.content },
-  metrics: { ...ui.metrics, flexDirection: 'row', flexWrap: 'wrap', gap: spacing.s3 },
-  metricCard: { ...ui.metricCard, flexBasis: '31%', flexGrow: 1 },
-  metricLabel: ui.metricLabel,
-  metricValue: ui.metricValue,
-  usageRow: { marginTop: spacing.s3, gap: spacing.s1 },
-  usageHeader: { flexDirection: 'row', justifyContent: 'space-between' },
-  usageLabel: { fontSize: 14, color: colors.text, fontWeight: '600' },
-  usageValue: { fontSize: 14, color: colors.muted },
-  track: { height: 8, borderRadius: 99, backgroundColor: colors.surfaceMuted, overflow: 'hidden' },
-  trackFill: { height: '100%', backgroundColor: colors.green600 },
-  emptyText: { color: colors.muted, textAlign: 'center', marginTop: spacing.s5, fontSize: 14 },
-});
+const makeStyles = ({ colors, ui }: AppTheme) =>
+  StyleSheet.create({
+    page: ui.page,
+    content: { ...ui.content },
+    metrics: { ...ui.metrics, flexDirection: 'row', flexWrap: 'wrap', gap: spacing.s3 },
+    metricCard: { ...ui.metricCard, flexBasis: '45%', flexGrow: 1, minWidth: 140 },
+    metricLabel: ui.metricLabel,
+    metricValue: ui.metricValue,
+    usageRow: { marginTop: spacing.s3, gap: spacing.s1 },
+    usageHeader: { flexDirection: 'row', justifyContent: 'space-between' },
+    usageLabel: { fontSize: 14, color: colors.text, fontWeight: '600' },
+    usageValue: { fontSize: 14, color: colors.muted },
+    track: {
+      height: 8,
+      borderRadius: 99,
+      backgroundColor: colors.surfaceMuted,
+      overflow: 'hidden',
+    },
+    trackFill: { height: '100%', backgroundColor: colors.green600 },
+    emptyText: { color: colors.muted, textAlign: 'center', marginTop: spacing.s5, fontSize: 14 },
+  });

@@ -6,13 +6,15 @@ import { Button } from '../../components/ui/Button';
 import { Notice } from '../../components/ui/Notice';
 import { authApi } from '../../services/auth/auth.api';
 import { getFormError } from '../../services/api/client';
-import { colors, radius, spacing } from '../../theme/tokens';
-import { ui } from '../../theme/ui';
-import { typography } from '../../theme/typography';
+import { radius, spacing } from '../../theme/tokens';
+
+import { useTheme, useThemedStyles, type AppTheme } from '../../theme/ThemeContext';
 
 type Props = NativeStackScreenProps<AuthStackParamList, 'Payment'>;
 
 export function PaymentScreen({ route, navigation }: Props) {
+  const { colors, typography } = useTheme();
+  const styles = useThemedStyles(makeStyles);
   const { buyer, planName } = route.params;
   const [loading, setLoading] = useState(false);
   const [notice, setNotice] = useState<{ kind: 'success' | 'error'; message: string } | null>(null);
@@ -67,29 +69,30 @@ export function PaymentScreen({ route, navigation }: Props) {
   );
 }
 
-const styles = StyleSheet.create({
-  page: ui.page,
-  content: { ...ui.authContent },
-  steps: { gap: spacing.s3 },
-  step: {
-    flexDirection: 'row',
-    gap: spacing.s3,
-    padding: spacing.s4,
-    borderRadius: radius.md,
-    borderWidth: 1,
-    borderColor: colors.border,
-    backgroundColor: colors.surface,
-  },
-  stepNumber: {
-    width: 26,
-    height: 26,
-    borderRadius: 13,
-    overflow: 'hidden',
-    textAlign: 'center',
-    lineHeight: 26,
-    fontWeight: '700',
-    color: colors.green800,
-    backgroundColor: colors.green50,
-  },
-  stepText: { flex: 1, fontSize: 14, lineHeight: 20, color: colors.text },
-});
+const makeStyles = ({ colors, ui }: AppTheme) =>
+  StyleSheet.create({
+    page: ui.page,
+    content: { ...ui.authContent },
+    steps: { gap: spacing.s3 },
+    step: {
+      flexDirection: 'row',
+      gap: spacing.s3,
+      padding: spacing.s4,
+      borderRadius: radius.md,
+      borderWidth: 1,
+      borderColor: colors.border,
+      backgroundColor: colors.surface,
+    },
+    stepNumber: {
+      width: 26,
+      height: 26,
+      borderRadius: 13,
+      overflow: 'hidden',
+      textAlign: 'center',
+      lineHeight: 26,
+      fontWeight: '700',
+      color: colors.green800,
+      backgroundColor: colors.green50,
+    },
+    stepText: { flex: 1, fontSize: 14, lineHeight: 20, color: colors.text },
+  });

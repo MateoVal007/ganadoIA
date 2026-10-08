@@ -1,7 +1,7 @@
 import { apiRequest } from '../api/client';
 
 export type ZoneType =
-  | 'WATER' | 'FEEDING' | 'CORRAL' | 'GRAZING' | 'VETERINARY' | 'ISOLATION' | 'OTHER';
+  'WATER' | 'FEEDING' | 'CORRAL' | 'GRAZING' | 'VETERINARY' | 'ISOLATION' | 'OTHER';
 
 export type ZoneInput = {
   name: string;

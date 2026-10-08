@@ -12,9 +12,10 @@ import { Badge } from '../../components/ui/Badge';
 import { Notice } from '../../components/ui/Notice';
 import { AsyncState } from '../../components/ui/AsyncState';
 import { text, num, formatDate } from '../../utils/format';
-import { colors, spacing, radius } from '../../theme/tokens';
-import { ui } from '../../theme/ui';
-import { typography } from '../../theme/typography';
+import { spacing, radius } from '../../theme/tokens';
+
+import { useTheme, useThemedStyles, type AppTheme } from '../../theme/ThemeContext';
+import { SelectField } from '../../components/ui/SelectField';
 
 const routes = ['Subcutánea', 'Intramuscular', 'Intravenosa', 'Oral', 'Intranasal'];
 const treatmentTypes = [
@@ -88,42 +89,24 @@ function AnimalPicker({
   value: string;
   onSelect: (id: string) => void;
 }) {
-  const [query, setQuery] = useState('');
-  const filtered = animals.filter((a) =>
-    `${text(a.code)} ${text(a.earTag)} ${text(a.breed)}`
-      .toLowerCase()
-      .includes(query.toLowerCase()),
-  );
   return (
-    <View style={{ gap: spacing.s2 }}>
-      <TextField
-        label="Animal"
-        value={query}
-        onChangeText={setQuery}
-        placeholder="Buscar código o caravana"
-      />
-      <View style={styles.chipRow}>
-        {filtered.slice(0, 30).map((a) => {
-          const id = text(a.id);
-          return (
-            <Pressable
-              key={id}
-              onPress={() => onSelect(id)}
-              style={[styles.chip, value === id && styles.chipActive]}
-            >
-              <Text style={value === id ? styles.chipTextActive : styles.chipText}>
-                {text(a.code)} · {text(a.earTag)}
-              </Text>
-            </Pressable>
-          );
-        })}
-        {!filtered.length && <Text style={styles.emptyText}>Sin animales que coincidan.</Text>}
-      </View>
-    </View>
+    <SelectField
+      label="Animal"
+      value={value}
+      placeholder="Buscar código o caravana"
+      searchable
+      options={animals.map((a) => ({
+        value: text(a.id),
+        label: `${text(a.code)} · ${text(a.earTag)}${a.breed ? ` · ${text(a.breed)}` : ''}`,
+      }))}
+      onChange={onSelect}
+    />
   );
 }
 
 export function VeterinaryScreen() {
+  const { colors, typography } = useTheme();
+  const styles = useThemedStyles(makeStyles);
   const { data, loading, error, reload } = useOwnerData();
   const { user, token } = useAuth();
   const [mode, setMode] = useState<Mode>('vaccine');
@@ -392,31 +375,15 @@ export function VeterinaryScreen() {
                 value={vaccineForm.animalId}
                 onSelect={(id) => setVaccineForm((f) => ({ ...f, animalId: id }))}
               />
-              <View style={{ gap: spacing.s1 }}>
-                <Text style={styles.label}>Vacuna</Text>
-                <View style={styles.chipRow}>
-                  {(data?.vaccineCatalog ?? []).map((vac) => (
-                    <Pressable
-                      key={text(vac.id)}
-                      onPress={() => setVaccineForm((f) => ({ ...f, vaccineName: text(vac.name) }))}
-                      style={[
-                        styles.chip,
-                        vaccineForm.vaccineName === text(vac.name) && styles.chipActive,
-                      ]}
-                    >
-                      <Text
-                        style={
-                          vaccineForm.vaccineName === text(vac.name)
-                            ? styles.chipTextActive
-                            : styles.chipText
-                        }
-                      >
-                        {text(vac.name)}
-                      </Text>
-                    </Pressable>
-                  ))}
-                </View>
-              </View>
+              <SelectField
+                label="Vacuna"
+                value={vaccineForm.vaccineName}
+                options={(data?.vaccineCatalog ?? []).map((vac) => ({
+                  value: text(vac.name),
+                  label: text(vac.name),
+                }))}
+                onChange={(vaccineName) => setVaccineForm((f) => ({ ...f, vaccineName }))}
+              />
               <TextField
                 label="Fecha y hora de aplicación (AAAA-MM-DD HH:mm)"
                 value={vaccineForm.applicationDate}
@@ -556,61 +523,67 @@ export function VeterinaryScreen() {
   );
 }
 
-const styles = StyleSheet.create({
-  page: ui.page,
-  segmented: {
-    flexDirection: 'row',
-    margin: spacing.s4,
-    backgroundColor: colors.surfaceMuted,
-    borderRadius: radius.sm,
-    padding: 4,
-  },
-  segment: {
-    flex: 1,
-    minHeight: 44,
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderRadius: radius.sm,
-  },
-  segmentActive: { backgroundColor: colors.green600 },
-  segmentText: { color: colors.text, fontWeight: '600' },
-  segmentTextActive: { color: '#fff', fontWeight: '700' },
-  content: { ...ui.content },
-  noticeWrap: { paddingHorizontal: spacing.s4 },
-  metrics: { ...ui.metrics, flexDirection: 'row', gap: spacing.s3 },
-  metricCard: { ...ui.metricCard, flex: 1 },
-  metricLabel: ui.metricLabel,
-  metricValue: ui.metricValue,
-  recordCard: { gap: spacing.s1 },
-  recordHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'flex-start',
-    gap: spacing.s2,
-  },
-  recordTitle: { fontSize: 15, fontWeight: '700', color: colors.text, flex: 1 },
-  recordMeta: { fontSize: 13, color: colors.muted },
-  emptyText: { color: colors.muted, textAlign: 'center', marginTop: spacing.s5, fontSize: 14 },
-  fabWrap: { position: 'absolute', bottom: spacing.s4, left: spacing.s4, right: spacing.s4 },
-  modalPage: ui.modalPage,
-  modalContent: ui.modalContent,
-  modalHeader: {
-    ...ui.modalHeader,
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-  },
-  label: { fontSize: 14, fontWeight: '600', color: colors.text },
-  chipRow: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.s2 },
-  chip: {
-    minHeight: 44,
-    paddingHorizontal: spacing.s3,
-    borderRadius: radius.sm,
-    borderWidth: 1,
-    borderColor: colors.border,
-    justifyContent: 'center',
-  },
-  chipActive: { backgroundColor: colors.green600, borderColor: colors.green600 },
-  chipText: { color: colors.text, fontWeight: '600' },
-  chipTextActive: { color: '#fff', fontWeight: '700' },
-});
+const makeStyles = ({ colors, ui, bottomInset }: AppTheme) =>
+  StyleSheet.create({
+    page: ui.page,
+    segmented: {
+      flexDirection: 'row',
+      margin: spacing.s4,
+      backgroundColor: colors.surfaceMuted,
+      borderRadius: radius.sm,
+      padding: 4,
+    },
+    segment: {
+      flex: 1,
+      minHeight: 44,
+      alignItems: 'center',
+      justifyContent: 'center',
+      borderRadius: radius.sm,
+    },
+    segmentActive: { backgroundColor: colors.green600 },
+    segmentText: { color: colors.text, fontWeight: '600' },
+    segmentTextActive: { color: colors.onPrimary, fontWeight: '700' },
+    content: { ...ui.content },
+    noticeWrap: { paddingHorizontal: spacing.s4 },
+    metrics: { ...ui.metrics, flexDirection: 'row', gap: spacing.s3 },
+    metricCard: { ...ui.metricCard, flex: 1 },
+    metricLabel: ui.metricLabel,
+    metricValue: ui.metricValue,
+    recordCard: { gap: spacing.s1 },
+    recordHeader: {
+      flexDirection: 'row',
+      justifyContent: 'space-between',
+      alignItems: 'flex-start',
+      gap: spacing.s2,
+    },
+    recordTitle: { fontSize: 15, fontWeight: '700', color: colors.text, flex: 1 },
+    recordMeta: { fontSize: 13, color: colors.muted },
+    emptyText: { color: colors.muted, textAlign: 'center', marginTop: spacing.s5, fontSize: 14 },
+    fabWrap: {
+      position: 'absolute',
+      bottom: spacing.s4 + bottomInset,
+      left: spacing.s4,
+      right: spacing.s4,
+    },
+    modalPage: ui.modalPage,
+    modalContent: ui.modalContent,
+    modalHeader: {
+      ...ui.modalHeader,
+      flexDirection: 'row',
+      justifyContent: 'space-between',
+      alignItems: 'center',
+    },
+    label: { fontSize: 14, fontWeight: '600', color: colors.text },
+    chipRow: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.s2 },
+    chip: {
+      minHeight: 44,
+      paddingHorizontal: spacing.s3,
+      borderRadius: radius.sm,
+      borderWidth: 1,
+      borderColor: colors.border,
+      justifyContent: 'center',
+    },
+    chipActive: { backgroundColor: colors.green600, borderColor: colors.green600 },
+    chipText: { color: colors.text, fontWeight: '600' },
+    chipTextActive: { color: colors.onPrimary, fontWeight: '700' },
+  });

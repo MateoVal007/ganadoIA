@@ -1,11 +1,14 @@
 import { useState } from 'react';
 import { Text, TextInput, View, StyleSheet, type TextInputProps } from 'react-native';
-import { colors, radius, spacing } from '../../theme/tokens';
+import { radius, spacing } from '../../theme/tokens';
+import { useTheme, useThemedStyles, type AppTheme } from '../../theme/ThemeContext';
 
 type Props = TextInputProps & { label: string; error?: string; hint?: string };
 
 // Campo con etiqueta visible, borde verde al enfocarse y error debajo del propio campo.
 export function TextField({ label, error, hint, style, onFocus, onBlur, ...props }: Props) {
+  const { colors } = useTheme();
+  const styles = useThemedStyles(makeStyles);
   const [focused, setFocused] = useState(false);
   return (
     <View style={styles.wrap}>
@@ -43,35 +46,40 @@ export function TextField({ label, error, hint, style, onFocus, onBlur, ...props
   );
 }
 
-export const fieldStyles = StyleSheet.create({
-  input: {
-    minHeight: 48,
-    paddingHorizontal: spacing.s3 + 2,
-    paddingVertical: 10,
-    borderWidth: 1,
-    borderColor: colors.inputBorder,
-    borderRadius: radius.md,
-    backgroundColor: colors.surface,
-    color: colors.text,
-    fontSize: 16,
-  },
-  focused: {
-    borderColor: colors.green600,
-    shadowColor: colors.green600,
-    shadowOpacity: 0.18,
-    shadowRadius: 6,
-    shadowOffset: { width: 0, height: 0 },
-  },
-});
+export const makeFieldStyles = ({ colors }: AppTheme) =>
+  StyleSheet.create({
+    input: {
+      minHeight: 48,
+      paddingHorizontal: spacing.s3 + 2,
+      paddingVertical: 10,
+      borderWidth: 1,
+      borderColor: colors.inputBorder,
+      borderRadius: radius.md,
+      backgroundColor: colors.inputBg,
+      color: colors.text,
+      fontSize: 16,
+    },
+    focused: {
+      borderColor: colors.green600,
+      shadowColor: colors.green600,
+      shadowOpacity: 0.18,
+      shadowRadius: 6,
+      shadowOffset: { width: 0, height: 0 },
+    },
+  });
 
-const styles = StyleSheet.create({
-  wrap: { gap: 6 },
-  label: { fontSize: 14, fontWeight: '600', color: colors.text },
-  input: fieldStyles.input,
-  multiline: { minHeight: 104, paddingTop: 12, textAlignVertical: 'top' },
-  focused: fieldStyles.focused,
-  inputError: { borderColor: colors.danger },
-  readOnly: { backgroundColor: colors.surfaceMuted, color: colors.muted },
-  error: { fontSize: 13, color: colors.danger },
-  hint: { fontSize: 13, color: colors.muted },
-});
+const makeStyles = (theme: AppTheme) => {
+  const { colors } = theme;
+  const field = makeFieldStyles(theme);
+  return StyleSheet.create({
+    wrap: { gap: 6 },
+    label: { fontSize: 14, fontWeight: '600', color: colors.text },
+    input: field.input,
+    multiline: { minHeight: 104, paddingTop: 12, textAlignVertical: 'top' },
+    focused: field.focused,
+    inputError: { borderColor: colors.danger },
+    readOnly: { backgroundColor: colors.surfaceMuted, color: colors.muted },
+    error: { fontSize: 13, color: colors.danger },
+    hint: { fontSize: 13, color: colors.muted },
+  });
+};

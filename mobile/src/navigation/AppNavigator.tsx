@@ -4,7 +4,7 @@ import {
   DrawerContentScrollView,
   type DrawerContentComponentProps,
 } from '@react-navigation/drawer';
-import { Alert, Image, Modal, Pressable, ScrollView, Text, View, StyleSheet } from 'react-native';
+import { Image, Modal, Pressable, ScrollView, Text, View, StyleSheet } from 'react-native';
 import { LogOut, ChevronDown, X } from 'lucide-react-native';
 import {
   ownerNavigation,
@@ -18,15 +18,11 @@ import { DashboardScreen } from '../screens/dashboard/DashboardScreen';
 import { CattleScreen } from '../screens/cattle/CattleScreen';
 import { useAuth } from '../context/AuthContext';
 import { OwnerDataProvider, useOwnerData } from '../context/OwnerDataContext';
-import { colors, spacing, radius, shadow } from '../theme/tokens';
+import { spacing, radius, shadow } from '../theme/tokens';
 import { fonts } from '../theme/typography';
 import { BrandMark } from '../components/ui/BrandMark';
-import { drawerScreenOptions, drawerStyles } from './drawerTheme';
-import {
-  ConnectionCard,
-  ConnectionPill,
-  OfflineReconnectPrompt,
-} from '../components/offline/ConnectionCard';
+
+import { ConnectionCard, OfflineReconnectPrompt } from '../components/offline/ConnectionCard';
 import { SyncSheet } from '../components/offline/SyncSheet';
 import { useOffline } from '../services/offline/useOffline';
 import { text, num } from '../utils/format';
@@ -41,15 +37,19 @@ import { ReportsScreen } from '../screens/reports/ReportsScreen';
 import { SubscriptionScreen } from '../screens/subscription/SubscriptionScreen';
 import { WeightsScreen } from '../screens/cattle/WeightsScreen';
 import { MovementsScreen } from '../screens/ranches/MovementsScreen';
+import { OwnerHeaderActions } from '../components/ui/HeaderActions';
 import { NotificationsScreen } from '../screens/dashboard/NotificationsScreen';
 import { FieldReportsScreen } from '../screens/collaborators/FieldReportsScreen';
 import { SupportScreen } from '../screens/collaborators/SupportScreen';
 import { ChatScreen } from '../screens/chatbot/ChatScreen';
 import { RanchChatScreen } from '../screens/chatbot/RanchChatScreen';
+import { useTheme, useThemedStyles, type AppTheme } from '../theme/ThemeContext';
+import { Alert } from '../components/ui/AppAlert';
 
 const Drawer = createDrawerNavigator();
 
 function Placeholder({ route }: { route: { name: string } }) {
+  const styles = useThemedStyles(makeStyles);
   return (
     <View style={styles.placeholder}>
       <Text style={styles.placeholderText}>{route.name}</Text>
@@ -86,6 +86,8 @@ function allowedItemsForRole(role?: string) {
 }
 
 function RanchSwitcher() {
+  const { colors } = useTheme();
+  const styles = useThemedStyles(makeStyles);
   const { data, selectRanch } = useOwnerData();
   const [open, setOpen] = useState(false);
   if (!data) return null;
@@ -149,6 +151,8 @@ function RanchSwitcher() {
 }
 
 function GroupedDrawerContent(props: DrawerContentComponentProps) {
+  const { colors } = useTheme();
+  const styles = useThemedStyles(makeStyles);
   const { user, logout } = useAuth();
   const items = allowedItemsForRole(user?.role);
   const groups = [...new Set(items.map((item) => item.group))];
@@ -194,7 +198,10 @@ function GroupedDrawerContent(props: DrawerContentComponentProps) {
                     active && styles.navRowActive,
                     pressed && !active && styles.pressedSurface,
                   ]}
-                  onPress={() => props.navigation.navigate(item.label)}
+                  onPress={() => {
+                    props.navigation.navigate(item.label);
+                    props.navigation.closeDrawer();
+                  }}
                   accessibilityRole="button"
                   accessibilityState={{ selected: active }}
                 >
@@ -253,6 +260,7 @@ function useRanchIds() {
 }
 
 function InnerNavigator() {
+  const { drawerScreenOptions } = useTheme();
   const { user } = useAuth();
   const ranchIds = useRanchIds();
   const items = useMemo(() => {
@@ -260,14 +268,23 @@ function InnerNavigator() {
     return allowed.length ? allowed : ownerNavigation.filter((item) => item.id === 'dashboard');
   }, [user?.role]);
 
+  const hasNotifications = items.some((item) => item.id === 'notificaciones');
+
   return (
     <>
       <Drawer.Navigator
         drawerContent={(props) => <GroupedDrawerContent {...props} />}
         screenOptions={({ navigation }) => ({
           ...drawerScreenOptions,
-          // Indicador del modo sin conexión en todas las pantallas; abre el menú para sincronizar.
-          headerRight: () => <ConnectionPill onPress={() => navigation.openDrawer()} />,
+          // Conexión, notificaciones y tema en todas las pantallas; el aviso offline abre el menú para sincronizar.
+          headerRight: () => (
+            <OwnerHeaderActions
+              onOpenMenu={() => navigation.openDrawer()}
+              onOpenNotifications={
+                hasNotifications ? () => navigation.navigate('Notificaciones') : undefined
+              }
+            />
+          ),
         })}
       >
         {items.map((item) => (
@@ -292,57 +309,58 @@ export function AppNavigator() {
   );
 }
 
-const styles = StyleSheet.create({
-  ...drawerStyles,
-  placeholder: { flex: 1, alignItems: 'center', justifyContent: 'center' },
-  placeholderText: { fontSize: 18, color: colors.text },
-  ranchSwitcher: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.s2,
-    minHeight: 56,
-    marginHorizontal: spacing.s3,
-    marginBottom: spacing.s4,
-    paddingHorizontal: spacing.s3,
-    paddingVertical: spacing.s2,
-    borderWidth: 1,
-    borderColor: colors.inputBorder,
-    borderRadius: radius.md,
-    backgroundColor: colors.surface,
-    ...shadow.sm,
-  },
-  ranchSwitcherLabel: { fontSize: 12, fontWeight: '600', color: colors.muted },
-  ranchSwitcherName: { fontSize: 15, fontWeight: '600', color: colors.text },
-  modalPage: { flex: 1, backgroundColor: colors.background },
-  modalHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    paddingHorizontal: spacing.s5,
-    paddingTop: spacing.s6,
-    paddingBottom: spacing.s4,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: colors.border,
-    backgroundColor: colors.surface,
-  },
-  modalTitle: { fontFamily: fonts.display, fontSize: 24, color: colors.text },
-  closeButton: {
-    width: 40,
-    height: 40,
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderRadius: radius.sm,
-    backgroundColor: colors.surfaceMuted,
-  },
-  ranchOption: {
-    gap: 2,
-    padding: spacing.s4,
-    borderWidth: 1,
-    borderColor: colors.border,
-    borderRadius: radius.md,
-    backgroundColor: colors.surface,
-  },
-  ranchOptionActive: { borderColor: colors.green600, backgroundColor: colors.green50 },
-  ranchOptionName: { fontSize: 15, fontWeight: '600', color: colors.text },
-  ranchOptionMeta: { fontSize: 13, color: colors.muted },
-});
+const makeStyles = ({ colors, drawerStyles }: AppTheme) =>
+  StyleSheet.create({
+    ...drawerStyles,
+    placeholder: { flex: 1, alignItems: 'center', justifyContent: 'center' },
+    placeholderText: { fontSize: 18, color: colors.text },
+    ranchSwitcher: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: spacing.s2,
+      minHeight: 56,
+      marginHorizontal: spacing.s3,
+      marginBottom: spacing.s4,
+      paddingHorizontal: spacing.s3,
+      paddingVertical: spacing.s2,
+      borderWidth: 1,
+      borderColor: colors.inputBorder,
+      borderRadius: radius.md,
+      backgroundColor: colors.surface,
+      ...shadow.sm,
+    },
+    ranchSwitcherLabel: { fontSize: 12, fontWeight: '600', color: colors.muted },
+    ranchSwitcherName: { fontSize: 15, fontWeight: '600', color: colors.text },
+    modalPage: { flex: 1, backgroundColor: colors.background },
+    modalHeader: {
+      flexDirection: 'row',
+      justifyContent: 'space-between',
+      alignItems: 'center',
+      paddingHorizontal: spacing.s5,
+      paddingTop: spacing.s6,
+      paddingBottom: spacing.s4,
+      borderBottomWidth: StyleSheet.hairlineWidth,
+      borderBottomColor: colors.border,
+      backgroundColor: colors.surface,
+    },
+    modalTitle: { fontFamily: fonts.display, fontSize: 24, color: colors.text },
+    closeButton: {
+      width: 40,
+      height: 40,
+      alignItems: 'center',
+      justifyContent: 'center',
+      borderRadius: radius.sm,
+      backgroundColor: colors.surfaceMuted,
+    },
+    ranchOption: {
+      gap: 2,
+      padding: spacing.s4,
+      borderWidth: 1,
+      borderColor: colors.border,
+      borderRadius: radius.md,
+      backgroundColor: colors.surface,
+    },
+    ranchOptionActive: { borderColor: colors.green600, backgroundColor: colors.green50 },
+    ranchOptionName: { fontSize: 15, fontWeight: '600', color: colors.text },
+    ranchOptionMeta: { fontSize: 13, color: colors.muted },
+  });

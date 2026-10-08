@@ -9,13 +9,15 @@ import { AsyncState } from '../../components/ui/AsyncState';
 import { money } from '../../utils/format';
 import { commerceApi, SELECTED_PLAN_KEY, type PlanRow } from '../../services/commerce/commerce.api';
 import { spacing } from '../../theme/tokens';
-import { ui } from '../../theme/ui';
-import { typography } from '../../theme/typography';
+
+import { useTheme, useThemedStyles, type AppTheme } from '../../theme/ThemeContext';
 
 type Props = NativeStackScreenProps<AuthStackParamList, 'Plans'>;
 type Status = 'loading' | 'empty' | 'error' | 'success';
 
 export function PlansScreen({ navigation }: Props) {
+  const { typography } = useTheme();
+  const styles = useThemedStyles(makeStyles);
   const [plans, setPlans] = useState<PlanRow[]>([]);
   const [status, setStatus] = useState<Status>('loading');
 
@@ -83,8 +85,9 @@ export function PlansScreen({ navigation }: Props) {
   );
 }
 
-const styles = StyleSheet.create({
-  page: ui.page,
-  content: { ...ui.authContent },
-  intro: { gap: spacing.s2, marginBottom: spacing.s2 },
-});
+const makeStyles = ({ ui }: AppTheme) =>
+  StyleSheet.create({
+    page: ui.page,
+    content: { ...ui.authContent },
+    intro: { gap: spacing.s2, marginBottom: spacing.s2 },
+  });

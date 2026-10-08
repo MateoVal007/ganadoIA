@@ -1,21 +1,22 @@
-import { ActivityIndicator, Pressable, Text, StyleSheet, View, type PressableProps } from 'react-native';
+import {
+  ActivityIndicator,
+  Pressable,
+  Text,
+  StyleSheet,
+  View,
+  type PressableProps,
+} from 'react-native';
 import type { LucideIcon } from 'lucide-react-native';
-import { colors, radius, shadow } from '../../theme/tokens';
+import { radius, shadow } from '../../theme/tokens';
+import { useTheme, useThemedStyles, type AppTheme } from '../../theme/ThemeContext';
 
-type Variant = 'primary' | 'secondary' | 'ghost' | 'danger';
+type Variant = 'primary' | 'secondary' | 'ghost' | 'soft' | 'danger';
 type Props = PressableProps & {
   label: string;
   variant?: Variant;
   icon?: LucideIcon;
   loading?: boolean;
   size?: 'md' | 'sm';
-};
-
-const textColor: Record<Variant, string> = {
-  primary: '#ffffff',
-  secondary: colors.text,
-  ghost: colors.green700,
-  danger: '#ffffff',
 };
 
 // Jerarquía igual que en la web: primario sólido, secundario con borde, fantasma y peligro.
@@ -30,6 +31,16 @@ export function Button({
   style,
   ...props
 }: Props) {
+  const { colors } = useTheme();
+  const textColor: Record<Variant, string> = {
+    primary: colors.onPrimary,
+    secondary: colors.text,
+    ghost: colors.green700,
+    soft: colors.softText,
+    danger: colors.onPrimary,
+  };
+  const styles = useThemedStyles(makeStyles);
+  const pressedTone = useThemedStyles(makePressedTone);
   const inactive = Boolean(disabled) || loading;
   return (
     <Pressable
@@ -64,31 +75,41 @@ export function Button({
   );
 }
 
-const pressedTone = StyleSheet.create({
-  primary: { backgroundColor: colors.green800 },
-  secondary: { backgroundColor: colors.green50 },
-  ghost: { backgroundColor: colors.green50 },
-  danger: { backgroundColor: colors.dangerHover },
-});
+const makePressedTone = ({ colors }: AppTheme) =>
+  StyleSheet.create({
+    primary: { backgroundColor: colors.primaryPressed },
+    secondary: { backgroundColor: colors.surfaceMuted },
+    ghost: { backgroundColor: colors.green50 },
+    soft: { backgroundColor: colors.softPressed },
+    danger: { backgroundColor: colors.dangerSolidPressed },
+  });
 
-const styles = StyleSheet.create({
-  base: {
-    minHeight: 48,
-    paddingHorizontal: 18,
-    borderRadius: radius.md,
-    borderWidth: 1,
-    borderColor: 'transparent',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  small: { minHeight: 40, paddingHorizontal: 14, borderRadius: radius.sm },
-  row: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 },
-  primary: { backgroundColor: colors.green700, ...shadow.sm },
-  secondary: { backgroundColor: colors.surface, borderColor: colors.border },
-  ghost: { backgroundColor: 'transparent' },
-  danger: { backgroundColor: colors.danger, ...shadow.sm },
-  pressed: { transform: [{ scale: 0.98 }] },
-  disabled: { opacity: 0.55 },
-  label: { fontSize: 16, fontWeight: '600', letterSpacing: -0.1, flexShrink: 1, textAlign: 'center' },
-  smallLabel: { fontSize: 14 },
-});
+const makeStyles = ({ colors }: AppTheme) =>
+  StyleSheet.create({
+    base: {
+      minHeight: 48,
+      paddingHorizontal: 18,
+      borderRadius: radius.md,
+      borderWidth: 1,
+      borderColor: 'transparent',
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    small: { minHeight: 40, paddingHorizontal: 14, borderRadius: radius.sm },
+    row: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 },
+    primary: { backgroundColor: colors.primary, ...shadow.sm },
+    secondary: { backgroundColor: colors.surface, borderColor: colors.border },
+    ghost: { backgroundColor: 'transparent' },
+    soft: { backgroundColor: colors.softBg, borderColor: colors.softBorder },
+    danger: { backgroundColor: colors.dangerSolid, ...shadow.sm },
+    pressed: { transform: [{ scale: 0.98 }] },
+    disabled: { opacity: 0.55 },
+    label: {
+      fontSize: 16,
+      fontWeight: '600',
+      letterSpacing: -0.1,
+      flexShrink: 1,
+      textAlign: 'center',
+    },
+    smallLabel: { fontSize: 14 },
+  });

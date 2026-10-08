@@ -6,10 +6,12 @@ import { Badge } from '../../components/ui/Badge';
 import { TextField } from '../../components/ui/TextField';
 import { AsyncState } from '../../components/ui/AsyncState';
 import { text, num, money } from '../../utils/format';
-import { colors, spacing } from '../../theme/tokens';
-import { ui } from '../../theme/ui';
+import { spacing } from '../../theme/tokens';
+
+import { useThemedStyles, type AppTheme } from '../../theme/ThemeContext';
 
 export function AdminClientsScreen() {
+  const styles = useThemedStyles(makeStyles);
   const { data, loading, error, reload } = useAdminData();
   const [query, setQuery] = useState('');
   const status = loading ? 'loading' : error ? 'error' : !data ? 'empty' : 'success';
@@ -86,30 +88,36 @@ export function AdminClientsScreen() {
   );
 }
 
-const styles = StyleSheet.create({
-  page: ui.page,
-  toolbar: { padding: spacing.s4 },
-  list: { paddingHorizontal: spacing.s4, paddingBottom: 40, gap: spacing.s3 },
-  emptyText: { color: colors.muted, textAlign: 'center', marginTop: spacing.s5, fontSize: 14 },
-  card: { gap: spacing.s2 },
-  header: { flexDirection: 'row', alignItems: 'flex-start' },
-  name: { fontSize: 15, fontWeight: '700', color: colors.text },
-  org: { fontSize: 14, fontWeight: '600', color: colors.text },
-  meta: { fontSize: 12, color: colors.muted },
-  track: { height: 6, borderRadius: 99, backgroundColor: colors.surfaceMuted, overflow: 'hidden' },
-  trackFill: { height: '100%', backgroundColor: colors.green600 },
-  earnings: {
-    gap: 2,
-    paddingTop: spacing.s2,
-    borderTopWidth: StyleSheet.hairlineWidth,
-    borderTopColor: colors.border,
-  },
-  earningsRow: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between' },
-  profit: {
-    fontSize: 15,
-    fontWeight: '700',
-    color: colors.green700,
-    fontVariant: ['tabular-nums'],
-  },
-  loss: { color: colors.danger },
-});
+const makeStyles = ({ colors, ui }: AppTheme) =>
+  StyleSheet.create({
+    page: ui.page,
+    toolbar: { padding: spacing.s4 },
+    list: { paddingHorizontal: spacing.s4, paddingBottom: 40, gap: spacing.s3 },
+    emptyText: { color: colors.muted, textAlign: 'center', marginTop: spacing.s5, fontSize: 14 },
+    card: { gap: spacing.s2 },
+    header: { flexDirection: 'row', alignItems: 'flex-start' },
+    name: { fontSize: 15, fontWeight: '700', color: colors.text },
+    org: { fontSize: 14, fontWeight: '600', color: colors.text },
+    meta: { fontSize: 12, color: colors.muted },
+    track: {
+      height: 6,
+      borderRadius: 99,
+      backgroundColor: colors.surfaceMuted,
+      overflow: 'hidden',
+    },
+    trackFill: { height: '100%', backgroundColor: colors.green600 },
+    earnings: {
+      gap: 2,
+      paddingTop: spacing.s2,
+      borderTopWidth: StyleSheet.hairlineWidth,
+      borderTopColor: colors.border,
+    },
+    earningsRow: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between' },
+    profit: {
+      fontSize: 15,
+      fontWeight: '700',
+      color: colors.green700,
+      fontVariant: ['tabular-nums'],
+    },
+    loss: { color: colors.danger },
+  });

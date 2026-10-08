@@ -8,14 +8,18 @@ import { Button } from '../../components/ui/Button';
 import { Notice } from '../../components/ui/Notice';
 import { authApi } from '../../services/auth/auth.api';
 import { getFormError } from '../../services/api/client';
-import { colors } from '../../theme/tokens';
-import { ui } from '../../theme/ui';
-import { typography } from '../../theme/typography';
+
+import { useKeyboardHeight } from '../../hooks/useKeyboardHeight';
+import { spacing } from '../../theme/tokens';
+import { useTheme, useThemedStyles, type AppTheme } from '../../theme/ThemeContext';
 
 type Props = NativeStackScreenProps<AuthStackParamList, 'Recovery'>;
 type Step = 'email' | 'code' | 'password' | 'done';
 
 export function RecoveryScreen({ navigation }: Props) {
+  const { colors, typography } = useTheme();
+  const styles = useThemedStyles(makeStyles);
+  const keyboard = useKeyboardHeight();
   const [step, setStep] = useState<Step>('email');
   const [email, setEmail] = useState('');
   const [code, setCode] = useState('');
@@ -52,7 +56,11 @@ export function RecoveryScreen({ navigation }: Props) {
   };
 
   return (
-    <ScrollView style={styles.page} contentContainerStyle={styles.content}>
+    <ScrollView
+      style={styles.page}
+      contentContainerStyle={[styles.content, { paddingBottom: spacing.s5 + keyboard }]}
+      keyboardShouldPersistTaps="handled"
+    >
       <Text style={typography.h1}>Recuperar contraseña</Text>
       <Text style={[typography.body, { color: colors.muted }]}>
         Validaremos tu identidad antes de permitir el cambio.
@@ -98,8 +106,10 @@ export function RecoveryScreen({ navigation }: Props) {
   );
 }
 
-const styles = StyleSheet.create({
-  page: ui.page,
-  content: { ...ui.authContent },
-  link: { color: colors.green700, fontWeight: '700', textAlign: 'center' },
-});
+const makeStyles = ({ colors, ui }: AppTheme) =>
+  StyleSheet.create({
+    page: ui.page,
+    // Centrado verticalmente; si el contenido no cabe (teclado abierto) se desplaza.
+    content: { ...ui.authContent, flexGrow: 1, justifyContent: 'center' },
+    link: { color: colors.green700, fontWeight: '700', textAlign: 'center' },
+  });

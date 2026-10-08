@@ -4,7 +4,7 @@ import {
   DrawerContentScrollView,
   type DrawerContentComponentProps,
 } from '@react-navigation/drawer';
-import { Alert, Image, Pressable, Text, View, StyleSheet } from 'react-native';
+import { Image, Pressable, Text, View, StyleSheet } from 'react-native';
 import {
   LayoutDashboard,
   Users,
@@ -24,23 +24,43 @@ import { AdminSubscriptionsScreen } from '../screens/admin/AdminSubscriptionsScr
 import { AdminPaymentsScreen } from '../screens/admin/AdminPaymentsScreen';
 import { AdminSupportAgentsScreen } from '../screens/admin/AdminSupportAgentsScreen';
 import { ProfileScreen } from '../screens/auth/ProfileScreen';
-import { colors } from '../theme/tokens';
+
 import { BrandMark } from '../components/ui/BrandMark';
-import { drawerScreenOptions, drawerStyles } from './drawerTheme';
+import { AdminHeaderActions } from '../components/ui/HeaderActions';
+
+import { useTheme, useThemedStyles, type AppTheme } from '../theme/ThemeContext';
+import { Alert } from '../components/ui/AppAlert';
 
 const Drawer = createDrawerNavigator();
 
-const items: Array<{ id: string; label: string; icon: ComponentType<{ size?: number; color?: string }>; component: ComponentType }> = [
-  { id: 'dashboard', label: 'Panel principal', icon: LayoutDashboard, component: AdminDashboardScreen },
+const items: Array<{
+  id: string;
+  label: string;
+  icon: ComponentType<{ size?: number; color?: string }>;
+  component: ComponentType;
+}> = [
+  {
+    id: 'dashboard',
+    label: 'Panel principal',
+    icon: LayoutDashboard,
+    component: AdminDashboardScreen,
+  },
   { id: 'clientes', label: 'Clientes', icon: Users, component: AdminClientsScreen },
   { id: 'planes', label: 'Planes', icon: FileText, component: AdminPlansScreen },
-  { id: 'suscripciones', label: 'Suscripciones', icon: CreditCard, component: AdminSubscriptionsScreen },
+  {
+    id: 'suscripciones',
+    label: 'Suscripciones',
+    icon: CreditCard,
+    component: AdminSubscriptionsScreen,
+  },
   { id: 'pagos', label: 'Pagos', icon: WalletCards, component: AdminPaymentsScreen },
   { id: 'soporte', label: 'Soporte', icon: Headphones, component: AdminSupportAgentsScreen },
   { id: 'perfil', label: 'Mi perfil', icon: Settings, component: ProfileScreen },
 ];
 
 function DrawerContent(props: DrawerContentComponentProps) {
+  const { colors } = useTheme();
+  const styles = useThemedStyles(makeStyles);
   const { user, logout } = useAuth();
   const activeRoute = props.state.routes[props.state.index]?.name;
 
@@ -69,7 +89,10 @@ function DrawerContent(props: DrawerContentComponentProps) {
                 active && styles.navRowActive,
                 pressed && !active && styles.pressedSurface,
               ]}
-              onPress={() => props.navigation.navigate(item.label)}
+              onPress={() => {
+                props.navigation.navigate(item.label);
+                props.navigation.closeDrawer();
+              }}
               accessibilityRole="button"
               accessibilityState={{ selected: active }}
             >
@@ -114,11 +137,12 @@ function DrawerContent(props: DrawerContentComponentProps) {
 }
 
 export function AdminNavigator() {
+  const { drawerScreenOptions } = useTheme();
   return (
     <AdminDataProvider>
       <Drawer.Navigator
         drawerContent={(props) => <DrawerContent {...props} />}
-        screenOptions={drawerScreenOptions}
+        screenOptions={{ ...drawerScreenOptions, headerRight: () => <AdminHeaderActions /> }}
       >
         {items.map((item) => (
           <Drawer.Screen key={item.id} name={item.label} component={item.component} />
@@ -128,7 +152,8 @@ export function AdminNavigator() {
   );
 }
 
-const styles = StyleSheet.create({
-  ...drawerStyles,
-  group: { ...drawerStyles.group, gap: 2 },
-});
+const makeStyles = ({ drawerStyles }: AppTheme) =>
+  StyleSheet.create({
+    ...drawerStyles,
+    group: { ...drawerStyles.group, gap: 2 },
+  });

@@ -15,9 +15,9 @@ import { Button } from '../../components/ui/Button';
 import { Notice } from '../../components/ui/Notice';
 import { PlanCard, describeLimits } from '../../components/ui/PlanCard';
 import { Skeleton } from '../../components/ui/AsyncState';
-import { colors, radius, spacing, status } from '../../theme/tokens';
-import { ui } from '../../theme/ui';
-import { typography } from '../../theme/typography';
+import { radius, spacing } from '../../theme/tokens';
+
+import { useTheme, useThemedStyles, type AppTheme } from '../../theme/ThemeContext';
 
 type Plan = PlanRow & { priceUsd?: number; annualPriceUsd?: number };
 
@@ -33,6 +33,8 @@ const longDate = (value?: string | null) =>
  * Stripe) o cerrar sesión. Al volver a la app se verifica el pago y se desbloquea el sistema.
  */
 export function ExpiredSubscriptionScreen() {
+  const { colors, status, typography, ui } = useTheme();
+  const styles = useThemedStyles(makeStyles);
   const { token, user, updateUser, logout } = useAuth();
   const isMember = user?.role !== 'RANCH_OWNER';
   const [access, setAccess] = useState<SubscriptionAccess | null>(null);
@@ -156,7 +158,12 @@ export function ExpiredSubscriptionScreen() {
             loading={checking}
             onPress={() => void verify()}
           />
-          <Button label="Cerrar sesión" variant="secondary" icon={LogOut} onPress={() => logout()} />
+          <Button
+            label="Cerrar sesión"
+            variant="secondary"
+            icon={LogOut}
+            onPress={() => logout()}
+          />
         </View>
       </SafeAreaView>
     );
@@ -249,7 +256,9 @@ export function ExpiredSubscriptionScreen() {
             color={plan.cardColor}
             metallic={plan.cardMetallic == null ? null : Boolean(plan.cardMetallic)}
             price={usd(amount)}
-            priceNote={outstanding ? 'cobro pendiente' : period === 'ANNUAL' ? 'por año' : 'por mes'}
+            priceNote={
+              outstanding ? 'cobro pendiente' : period === 'ANNUAL' ? 'por año' : 'por mes'
+            }
             features={describeLimits(plan.limits)}
           />
         )}
@@ -292,6 +301,7 @@ export function ExpiredSubscriptionScreen() {
 }
 
 function Chip({ label, active, onPress }: { label: string; active: boolean; onPress: () => void }) {
+  const styles = useThemedStyles(makeStyles);
   return (
     <Pressable
       onPress={onPress}
@@ -308,48 +318,49 @@ function Chip({ label, active, onPress }: { label: string; active: boolean; onPr
   );
 }
 
-const styles = StyleSheet.create({
-  content: { ...ui.authContent, paddingTop: spacing.s4, gap: spacing.s5 },
-  intro: { gap: spacing.s2 },
-  warning: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    gap: spacing.s2,
-    padding: spacing.s3,
-    borderRadius: radius.md,
-    borderWidth: 1,
-    borderColor: '#f3d9a4',
-    backgroundColor: status.warning.bg,
-  },
-  danger: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    gap: spacing.s2,
-    padding: spacing.s3,
-    borderRadius: radius.md,
-    borderWidth: 1,
-    borderColor: colors.dangerBorder,
-    backgroundColor: colors.dangerSoft,
-  },
-  dangerText: { flex: 1, fontSize: 14, lineHeight: 20, color: colors.danger },
-  dangerStrong: { fontWeight: '700' },
-  warningText: { flex: 1, fontSize: 14, lineHeight: 20, color: status.warning.fg },
-  group: { gap: spacing.s2 },
-  label: { fontSize: 14, fontWeight: '600', color: colors.text },
-  chipRow: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.s2, marginBottom: spacing.s2 },
-  chip: {
-    minHeight: 44,
-    paddingHorizontal: spacing.s4,
-    borderRadius: radius.sm,
-    borderWidth: 1,
-    borderColor: colors.border,
-    backgroundColor: colors.surface,
-    justifyContent: 'center',
-  },
-  chipActive: { backgroundColor: colors.green600, borderColor: colors.green600 },
-  chipPressed: { backgroundColor: colors.surfaceMuted },
-  chipText: { color: colors.text, fontWeight: '600' },
-  chipTextActive: { color: '#fff', fontWeight: '700' },
-  actions: { gap: spacing.s3 },
-  small: { fontSize: 12, lineHeight: 18, color: colors.muted },
-});
+const makeStyles = ({ colors, status, ui }: AppTheme) =>
+  StyleSheet.create({
+    content: { ...ui.authContent, paddingTop: spacing.s4, gap: spacing.s5 },
+    intro: { gap: spacing.s2 },
+    warning: {
+      flexDirection: 'row',
+      alignItems: 'flex-start',
+      gap: spacing.s2,
+      padding: spacing.s3,
+      borderRadius: radius.md,
+      borderWidth: 1,
+      borderColor: colors.amberBorder,
+      backgroundColor: status.warning.bg,
+    },
+    danger: {
+      flexDirection: 'row',
+      alignItems: 'flex-start',
+      gap: spacing.s2,
+      padding: spacing.s3,
+      borderRadius: radius.md,
+      borderWidth: 1,
+      borderColor: colors.dangerBorder,
+      backgroundColor: colors.dangerSoft,
+    },
+    dangerText: { flex: 1, fontSize: 14, lineHeight: 20, color: colors.danger },
+    dangerStrong: { fontWeight: '700' },
+    warningText: { flex: 1, fontSize: 14, lineHeight: 20, color: status.warning.fg },
+    group: { gap: spacing.s2 },
+    label: { fontSize: 14, fontWeight: '600', color: colors.text },
+    chipRow: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.s2, marginBottom: spacing.s2 },
+    chip: {
+      minHeight: 44,
+      paddingHorizontal: spacing.s4,
+      borderRadius: radius.sm,
+      borderWidth: 1,
+      borderColor: colors.border,
+      backgroundColor: colors.surface,
+      justifyContent: 'center',
+    },
+    chipActive: { backgroundColor: colors.green600, borderColor: colors.green600 },
+    chipPressed: { backgroundColor: colors.surfaceMuted },
+    chipText: { color: colors.text, fontWeight: '600' },
+    chipTextActive: { color: colors.onPrimary, fontWeight: '700' },
+    actions: { gap: spacing.s3 },
+    small: { fontSize: 12, lineHeight: 18, color: colors.muted },
+  });

@@ -4,12 +4,14 @@ import { Card } from '../../components/ui/Card';
 import { Badge } from '../../components/ui/Badge';
 import { AsyncState } from '../../components/ui/AsyncState';
 import { text, num, formatDate, money } from '../../utils/format';
-import { colors, spacing } from '../../theme/tokens';
-import { ui } from '../../theme/ui';
+import { spacing } from '../../theme/tokens';
+
+import { useThemedStyles, type AppTheme } from '../../theme/ThemeContext';
 
 const providerLabels: Record<string, string> = { CARD: 'Tarjeta', TRANSFER: 'Transferencia' };
 
 export function AdminPaymentsScreen() {
+  const styles = useThemedStyles(makeStyles);
   const { data, loading, error, reload } = useAdminData();
   const status = loading ? 'loading' : error ? 'error' : !data ? 'empty' : 'success';
   const approved = data?.payments.filter((p) => p.status === 'APPROVED') ?? [];
@@ -57,15 +59,16 @@ export function AdminPaymentsScreen() {
   );
 }
 
-const styles = StyleSheet.create({
-  page: ui.page,
-  content: { ...ui.content },
-  metrics: { ...ui.metrics, flexDirection: 'row', gap: spacing.s3 },
-  metricCard: { ...ui.metricCard, flex: 1 },
-  metricLabel: ui.metricLabel,
-  metricValue: ui.metricValue,
-  row: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  primary: { fontSize: 15, fontWeight: '700', color: colors.text },
-  meta: { fontSize: 13, color: colors.muted },
-  amount: { fontSize: 15, fontWeight: '700', color: colors.green700 },
-});
+const makeStyles = ({ colors, ui }: AppTheme) =>
+  StyleSheet.create({
+    page: ui.page,
+    content: { ...ui.content },
+    metrics: { ...ui.metrics, flexDirection: 'row', gap: spacing.s3 },
+    metricCard: { ...ui.metricCard, flex: 1 },
+    metricLabel: ui.metricLabel,
+    metricValue: ui.metricValue,
+    row: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+    primary: { fontSize: 15, fontWeight: '700', color: colors.text },
+    meta: { fontSize: 13, color: colors.muted },
+    amount: { fontSize: 15, fontWeight: '700', color: colors.green700 },
+  });

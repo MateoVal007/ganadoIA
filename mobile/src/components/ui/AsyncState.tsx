@@ -2,8 +2,9 @@ import { useEffect, useRef } from 'react';
 import { AccessibilityInfo, Animated, Easing, Text, View, StyleSheet } from 'react-native';
 import { AlertTriangle, Boxes, Lock } from 'lucide-react-native';
 import type { LucideIcon } from 'lucide-react-native';
-import { colors, radius, spacing } from '../../theme/tokens';
+import { radius, spacing } from '../../theme/tokens';
 import { Button } from './Button';
+import { useTheme, useThemedStyles, type AppTheme } from '../../theme/ThemeContext';
 
 type Props = {
   status: 'loading' | 'empty' | 'error' | 'success' | 'no-permission';
@@ -15,6 +16,7 @@ type Props = {
 
 // Esqueleto con la forma del contenido: métricas y filas, para que no salte el layout.
 export function Skeleton() {
+  const styles = useThemedStyles(makeStyles);
   const pulse = useRef(new Animated.Value(0.55)).current;
   useEffect(() => {
     let loop: Animated.CompositeAnimation | undefined;
@@ -78,6 +80,8 @@ function StateMessage({
   message: string;
   children?: React.ReactNode;
 }) {
+  const { colors } = useTheme();
+  const styles = useThemedStyles(makeStyles);
   return (
     <View style={styles.center} accessibilityLiveRegion="polite">
       <View style={[styles.iconTile, tone === 'danger' && styles.iconTileDanger]}>
@@ -133,46 +137,53 @@ export function AsyncState({ status, emptyMessage, errorMessage, onRetry, childr
   return <>{children}</>;
 }
 
-const styles = StyleSheet.create({
-  center: {
-    flex: 1,
-    minHeight: 240,
-    alignItems: 'center',
-    justifyContent: 'center',
-    padding: spacing.s6,
-    gap: spacing.s2,
-  },
-  iconTile: {
-    width: 48,
-    height: 48,
-    marginBottom: spacing.s1,
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderRadius: radius.md,
-    backgroundColor: colors.green50,
-  },
-  iconTileDanger: { backgroundColor: colors.dangerSoft },
-  title: { fontSize: 17, fontWeight: '700', color: colors.text },
-  muted: { maxWidth: 320, fontSize: 14, lineHeight: 20, color: colors.muted, textAlign: 'center' },
-  skeleton: { gap: spacing.s3 },
-  skeletonRow: { flexDirection: 'row', gap: spacing.s3 },
-  skeletonTile: {
-    flex: 1,
-    minHeight: 104,
-    justifyContent: 'space-between',
-    padding: spacing.s4,
-    borderWidth: 1,
-    borderColor: colors.border,
-    borderRadius: radius.lg,
-    backgroundColor: colors.surface,
-  },
-  skeletonCard: {
-    gap: spacing.s3,
-    padding: spacing.s4,
-    borderWidth: 1,
-    borderColor: colors.border,
-    borderRadius: radius.lg,
-    backgroundColor: colors.surface,
-  },
-  bar: { width: '100%', borderRadius: 6, backgroundColor: '#e7ece9' },
-});
+const makeStyles = ({ colors }: AppTheme) =>
+  StyleSheet.create({
+    center: {
+      flex: 1,
+      minHeight: 240,
+      alignItems: 'center',
+      justifyContent: 'center',
+      padding: spacing.s6,
+      gap: spacing.s2,
+    },
+    iconTile: {
+      width: 48,
+      height: 48,
+      marginBottom: spacing.s1,
+      alignItems: 'center',
+      justifyContent: 'center',
+      borderRadius: radius.md,
+      backgroundColor: colors.green50,
+    },
+    iconTileDanger: { backgroundColor: colors.dangerSoft },
+    title: { fontSize: 17, fontWeight: '700', color: colors.text },
+    muted: {
+      maxWidth: 320,
+      fontSize: 14,
+      lineHeight: 20,
+      color: colors.muted,
+      textAlign: 'center',
+    },
+    skeleton: { gap: spacing.s3 },
+    skeletonRow: { flexDirection: 'row', gap: spacing.s3 },
+    skeletonTile: {
+      flex: 1,
+      minHeight: 104,
+      justifyContent: 'space-between',
+      padding: spacing.s4,
+      borderWidth: 1,
+      borderColor: colors.border,
+      borderRadius: radius.lg,
+      backgroundColor: colors.surface,
+    },
+    skeletonCard: {
+      gap: spacing.s3,
+      padding: spacing.s4,
+      borderWidth: 1,
+      borderColor: colors.border,
+      borderRadius: radius.lg,
+      backgroundColor: colors.surface,
+    },
+    bar: { width: '100%', borderRadius: 6, backgroundColor: colors.skeleton },
+  });

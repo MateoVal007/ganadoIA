@@ -8,11 +8,13 @@ import { AsyncState } from '../../components/ui/AsyncState';
 import { MetricTile } from '../../components/ui/MetricTile';
 import { Bell, Map, Stethoscope, Tag } from 'lucide-react-native';
 import { text, num } from '../../utils/format';
-import { colors, spacing, radius } from '../../theme/tokens';
-import { ui } from '../../theme/ui';
-import { typography } from '../../theme/typography';
+import { spacing, radius } from '../../theme/tokens';
+
+import { useTheme, useThemedStyles, type AppTheme } from '../../theme/ThemeContext';
 
 export function DashboardScreen() {
+  const { colors, typography } = useTheme();
+  const styles = useThemedStyles(makeStyles);
   const { data, loading, error, reload, selectRanch } = useOwnerData();
   const { user, token } = useAuth();
 
@@ -144,31 +146,37 @@ export function DashboardScreen() {
   );
 }
 
-const styles = StyleSheet.create({
-  page: ui.page,
-  content: { ...ui.content },
-  invitationRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.s3,
-    paddingVertical: spacing.s3,
-    borderTopWidth: 1,
-    borderTopColor: colors.border,
-  },
-  invitationTitle: { fontSize: 16, fontWeight: '700', color: colors.text },
-  invitationSubtitle: { fontSize: 13, color: colors.muted },
-  ranchGrid: { gap: spacing.s3, marginTop: spacing.s3 },
-  ranchCard: {
-    borderWidth: 1,
-    borderColor: colors.border,
-    borderRadius: radius.md,
-    padding: spacing.s4,
-    gap: 2,
-  },
-  ranchName: { fontSize: 16, fontWeight: '700', color: colors.text },
-  ranchMeta: { fontSize: 13, color: colors.muted },
-  metrics: { ...ui.metrics, flexDirection: 'row', flexWrap: 'wrap', gap: spacing.s3 },
-  listRow: { ...ui.listRow, paddingVertical: spacing.s2, borderTopWidth: 1, borderTopColor: colors.border },
-  listPrimary: ui.listPrimary,
-  listSecondary: ui.listSecondary,
-});
+const makeStyles = ({ colors, ui }: AppTheme) =>
+  StyleSheet.create({
+    page: ui.page,
+    content: { ...ui.content },
+    invitationRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: spacing.s3,
+      paddingVertical: spacing.s3,
+      borderTopWidth: 1,
+      borderTopColor: colors.border,
+    },
+    invitationTitle: { fontSize: 16, fontWeight: '700', color: colors.text },
+    invitationSubtitle: { fontSize: 13, color: colors.muted },
+    ranchGrid: { gap: spacing.s3, marginTop: spacing.s3 },
+    ranchCard: {
+      borderWidth: 1,
+      borderColor: colors.border,
+      borderRadius: radius.md,
+      padding: spacing.s4,
+      gap: 2,
+    },
+    ranchName: { fontSize: 16, fontWeight: '700', color: colors.text },
+    ranchMeta: { fontSize: 13, color: colors.muted },
+    metrics: { ...ui.metrics, flexDirection: 'row', flexWrap: 'wrap', gap: spacing.s3 },
+    listRow: {
+      ...ui.listRow,
+      paddingVertical: spacing.s2,
+      borderTopWidth: 1,
+      borderTopColor: colors.border,
+    },
+    listPrimary: ui.listPrimary,
+    listSecondary: ui.listSecondary,
+  });

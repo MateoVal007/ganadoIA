@@ -7,11 +7,12 @@ import { Notice } from '../../components/ui/Notice';
 import { authApi } from '../../services/auth/auth.api';
 import { getFormError } from '../../services/api/client';
 import { useAuth } from '../../context/AuthContext';
-import { colors } from '../../theme/tokens';
-import { ui } from '../../theme/ui';
-import { typography } from '../../theme/typography';
+
+import { useTheme, useThemedStyles, type AppTheme } from '../../theme/ThemeContext';
 
 export function FirstAccessScreen() {
+  const { colors, typography } = useTheme();
+  const styles = useThemedStyles(makeStyles);
   const { user, token, updateUser, login } = useAuth();
   const [code, setCode] = useState('');
   const [currentPassword, setCurrentPassword] = useState('');
@@ -90,7 +91,11 @@ export function FirstAccessScreen() {
             value={currentPassword}
             onChangeText={setCurrentPassword}
           />
-          <PasswordField label="Contraseña nueva" value={newPassword} onChangeText={setNewPassword} />
+          <PasswordField
+            label="Contraseña nueva"
+            value={newPassword}
+            onChangeText={setNewPassword}
+          />
           <Text style={styles.help}>Mínimo 8 caracteres, con mayúscula, minúscula y número.</Text>
           <PasswordField
             label="Confirmar contraseña nueva"
@@ -104,8 +109,9 @@ export function FirstAccessScreen() {
   );
 }
 
-const styles = StyleSheet.create({
-  page: ui.page,
-  content: { ...ui.authContent },
-  help: { fontSize: 13, color: colors.muted },
-});
+const makeStyles = ({ colors, ui }: AppTheme) =>
+  StyleSheet.create({
+    page: ui.page,
+    content: { ...ui.authContent },
+    help: { fontSize: 13, color: colors.muted },
+  });

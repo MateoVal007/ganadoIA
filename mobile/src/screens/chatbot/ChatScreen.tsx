@@ -1,12 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
-  Alert,
   Image,
   Modal,
   FlatList,
-  KeyboardAvoidingView,
-  Platform,
   Pressable,
   ScrollView,
   Text,
@@ -28,8 +25,11 @@ import { ApiError, getFormError } from '../../services/api/client';
 import { Card } from '../../components/ui/Card';
 import { Button } from '../../components/ui/Button';
 import { num } from '../../utils/format';
-import { colors, radius, spacing, status } from '../../theme/tokens';
-import { ui } from '../../theme/ui';
+import { radius, spacing } from '../../theme/tokens';
+
+import { useKeyboardHeight } from '../../hooks/useKeyboardHeight';
+import { useTheme, useThemedStyles, type AppTheme } from '../../theme/ThemeContext';
+import { Alert } from '../../components/ui/AppAlert';
 
 const suggestions = [
   '¿Cuántas vacas hay en cada zona?',
@@ -50,6 +50,9 @@ const errorMessage = (error: unknown) =>
     : 'Sin conexión. El asistente necesita internet para responder.';
 
 export function ChatScreen() {
+  const { colors } = useTheme();
+  const keyboard = useKeyboardHeight();
+  const styles = useThemedStyles(makeStyles);
   const { data } = useOwnerData();
   const { token } = useAuth();
   const ranchId = data?.context ? num(data.context.ranchId) : 0;
@@ -142,11 +145,7 @@ export function ChatScreen() {
   const messages = conversation?.messages ?? [];
 
   return (
-    <KeyboardAvoidingView
-      style={styles.page}
-      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-      keyboardVerticalOffset={90}
-    >
+    <View style={[styles.page, { paddingBottom: keyboard }]}>
       <View style={styles.toolbar}>
         {usage && (
           <Text style={[styles.usage, exhausted && styles.usageExhausted]}>
@@ -170,26 +169,27 @@ export function ChatScreen() {
               onPress={() => setTab(item)}
             >
               <Text style={tab === item ? styles.tabTextActive : styles.tabText}>
-                {item === 'chat' ? 'Asistente' : `Para responder${pendingInbox ? ` (${pendingInbox})` : ''}`}
+                {item === 'chat'
+                  ? 'Asistente'
+                  : `Para responder${pendingInbox ? ` (${pendingInbox})` : ''}`}
               </Text>
             </Pressable>
           ))}
         </View>
       )}
       {offline && (
-        <Text style={styles.banner}>Sin conexión. El asistente necesita internet para responder.</Text>
+        <Text style={styles.banner}>
+          Sin conexión. El asistente necesita internet para responder.
+        </Text>
       )}
       {conversation && !conversation.configured && (
-        <Text style={styles.banner}>El asistente IA todavía no está configurado en el servidor.</Text>
+        <Text style={styles.banner}>
+          El asistente IA todavía no está configurado en el servidor.
+        </Text>
       )}
 
       {tab === 'inbox' ? (
-        <InboxList
-          items={inbox}
-          token={token}
-          ranchId={ranchId}
-          onAnswered={load}
-        />
+        <InboxList items={inbox} token={token} ranchId={ranchId} onAnswered={load} />
       ) : (
         <>
           <FlatList
@@ -239,9 +239,7 @@ export function ChatScreen() {
               style={styles.composerInput}
               value={draft}
               onChangeText={setDraft}
-              placeholder={
-                exhausted ? 'Alcanzaste el límite de tu plan' : 'Escribe tu pregunta…'
-              }
+              placeholder={exhausted ? 'Alcanzaste el límite de tu plan' : 'Escribe tu pregunta…'}
               placeholderTextColor={colors.muted}
               editable={!blocked}
               maxLength={1000}
@@ -254,12 +252,12 @@ export function ChatScreen() {
               onPress={() => ask(draft)}
               hitSlop={8}
             >
-              <Send size={20} color="#fff" />
+              <Send size={20} color={colors.onPrimary} />
             </Pressable>
           </View>
         </>
       )}
-    </KeyboardAvoidingView>
+    </View>
   );
 }
 
@@ -270,6 +268,8 @@ function MessageBubble({
   message: ChatMessage;
   onDerive: (message: ChatMessage) => void;
 }) {
+  const { colors, status } = useTheme();
+  const styles = useThemedStyles(makeStyles);
   const isUser = message.sender === 'USER';
   const [preview, setPreview] = useState<ChatReport | null>(null);
   return (
@@ -329,10 +329,7 @@ function MessageBubble({
         message.canAnswer === false &&
         (message.derivationId ? (
           <View
-            style={[
-              styles.badge,
-              message.derivationStatus === 'ANSWERED' && styles.badgeAnswered,
-            ]}
+            style={[styles.badge, message.derivationStatus === 'ANSWERED' && styles.badgeAnswered]}
           >
             {message.derivationStatus === 'ANSWERED' ? (
               <CheckCircle2 size={14} color={status.success.fg} />
@@ -356,7 +353,9 @@ function MessageBubble({
             <Text style={styles.deriveText}>Enviar pregunta al responsable</Text>
           </Pressable>
         ))}
-      <Text style={[styles.messageMeta, isUser && styles.lightMeta]}>{time(message.createdAt)}</Text>
+      <Text style={[styles.messageMeta, isUser && styles.lightMeta]}>
+        {time(message.createdAt)}
+      </Text>
     </View>
   );
 }
@@ -372,6 +371,8 @@ function InboxList({
   ranchId: number;
   onAnswered: () => void;
 }) {
+  const { colors } = useTheme();
+  const styles = useThemedStyles(makeStyles);
   const [drafts, setDrafts] = useState<Record<number, string>>({});
   const [saving, setSaving] = useState<number | null>(null);
 
@@ -443,182 +444,189 @@ function InboxList({
 const reportDate = (value: string) =>
   new Date(value).toLocaleDateString('es', { day: 'numeric', month: 'short', year: 'numeric' });
 
-const styles = StyleSheet.create({
-  report: {
-    marginTop: spacing.s2,
-    overflow: 'hidden',
-    borderRadius: radius.md,
-    borderWidth: 1,
-    borderColor: colors.border,
-    backgroundColor: colors.surfaceMuted,
-  },
-  reportImage: { width: '100%', aspectRatio: 4 / 3 },
-  reportBody: { gap: 2, padding: spacing.s3 },
-  reportAuthor: { fontSize: 13, fontWeight: '700', color: colors.text },
-  reportDate: { fontSize: 12, color: colors.muted },
-  reportText: { marginTop: 4, fontSize: 14, lineHeight: 20, color: colors.text },
-  lightbox: {
-    flex: 1,
-    justifyContent: 'center',
-    gap: spacing.s3,
-    padding: spacing.s4,
-    backgroundColor: 'rgba(6,20,14,0.92)',
-  },
-  lightboxImage: { width: '100%', height: '70%' },
-  lightboxText: { fontSize: 14, lineHeight: 20, color: '#ffffff' },
-  lightboxHint: { textAlign: 'center', fontSize: 12, color: 'rgba(255,255,255,0.7)' },
-  page: ui.page,
-  center: { alignItems: 'center', justifyContent: 'center', padding: spacing.s5, gap: spacing.s2 },
-  toolbar: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: spacing.s2,
-    paddingHorizontal: spacing.s4,
-    paddingTop: spacing.s3,
-  },
-  usage: {
-    paddingHorizontal: spacing.s3,
-    paddingVertical: spacing.s1,
-    borderRadius: 99,
-    backgroundColor: colors.green100,
-    color: colors.green800,
-    fontSize: 13,
-    fontWeight: '700',
-    overflow: 'hidden',
-  },
-  usageExhausted: { backgroundColor: status.danger.bg, color: status.danger.fg },
-  iconButton: {
-    width: 40,
-    height: 40,
-    borderRadius: radius.sm,
-    borderWidth: 1,
-    borderColor: colors.border,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: colors.surface,
-  },
-  tabs: {
-    flexDirection: 'row',
-    gap: spacing.s2,
-    paddingHorizontal: spacing.s4,
-    paddingTop: spacing.s3,
-  },
-  tab: {
-    flex: 1,
-    minHeight: 40,
-    borderRadius: radius.sm,
-    borderWidth: 1,
-    borderColor: colors.border,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  tabActive: { backgroundColor: colors.green600, borderColor: colors.green600 },
-  tabText: { color: colors.text, fontWeight: '600' },
-  tabTextActive: { color: '#fff', fontWeight: '700' },
-  banner: {
-    marginHorizontal: spacing.s4,
-    marginTop: spacing.s3,
-    padding: spacing.s3,
-    borderRadius: radius.sm,
-    backgroundColor: status.warning.bg,
-    color: status.warning.fg,
-    fontWeight: '700',
-    overflow: 'hidden',
-  },
-  messages: { flexGrow: 1, padding: spacing.s4, gap: spacing.s2 },
-  welcome: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: spacing.s2 },
-  emptyTitle: { fontSize: 16, fontWeight: '700', color: colors.text, textAlign: 'center' },
-  emptyText: { fontSize: 13, color: colors.muted, textAlign: 'center' },
-  suggestion: {
-    alignSelf: 'stretch',
-    minHeight: 44,
-    paddingHorizontal: spacing.s3,
-    borderRadius: radius.sm,
-    borderWidth: 1,
-    borderColor: colors.border,
-    backgroundColor: colors.surface,
-    justifyContent: 'center',
-  },
-  suggestionText: { color: colors.text, fontSize: 14 },
-  message: { maxWidth: '88%', borderRadius: radius.md, padding: spacing.s3, gap: spacing.s1 },
-  userMessage: { alignSelf: 'flex-end', backgroundColor: colors.green600 },
-  assistantMessage: {
-    alignSelf: 'flex-start',
-    backgroundColor: colors.surface,
-    borderWidth: 1,
-    borderColor: colors.border,
-  },
-  responsibleMessage: { borderLeftWidth: 4, borderLeftColor: status.info.fg },
-  typing: { flexDirection: 'row', alignItems: 'center', gap: spacing.s2 },
-  row: { flexDirection: 'row', alignItems: 'center', gap: spacing.s1 },
-  responsibleName: { fontSize: 12, fontWeight: '700', color: status.info.fg },
-  messageBody: { fontSize: 15, lineHeight: 21, color: colors.text },
-  messageMeta: { fontSize: 11, color: colors.muted },
-  lightText: { color: '#fff' },
-  lightMeta: { color: colors.green100 },
-  badge: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    alignSelf: 'flex-start',
-    gap: spacing.s1,
-    paddingHorizontal: spacing.s2,
-    paddingVertical: spacing.s1,
-    borderRadius: 99,
-    backgroundColor: status.warning.bg,
-  },
-  badgeAnswered: { backgroundColor: status.success.bg },
-  badgeText: { fontSize: 12, fontWeight: '700', color: status.warning.fg },
-  deriveButton: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    alignSelf: 'flex-start',
-    gap: spacing.s1,
-    minHeight: 40,
-    paddingHorizontal: spacing.s3,
-    borderRadius: radius.sm,
-    borderWidth: 1,
-    borderColor: colors.green600,
-  },
-  deriveText: { color: colors.green700, fontWeight: '700', fontSize: 13 },
-  composer: {
-    flexDirection: 'row',
-    gap: spacing.s2,
-    padding: spacing.s4,
-    borderTopWidth: 1,
-    borderTopColor: colors.border,
-    backgroundColor: colors.surface,
-  },
-  composerInput: {
-    flex: 1,
-    minHeight: 48,
-    borderWidth: 1,
-    borderColor: colors.border,
-    borderRadius: radius.sm,
-    paddingHorizontal: spacing.s3,
-    color: colors.text,
-    backgroundColor: colors.surfaceMuted,
-  },
-  sendButton: {
-    width: 48,
-    height: 48,
-    borderRadius: radius.sm,
-    backgroundColor: colors.green600,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  disabled: { opacity: 0.5 },
-  inbox: { padding: spacing.s4, gap: spacing.s3 },
-  inboxCard: { gap: spacing.s2, borderLeftWidth: 4, borderLeftColor: '#e0a800' },
-  inboxAnswered: { borderLeftColor: colors.green600 },
-  inboxQuestion: { fontSize: 15, fontWeight: '700', color: colors.text },
-  answerInput: {
-    minHeight: 72,
-    borderWidth: 1,
-    borderColor: colors.border,
-    borderRadius: radius.sm,
-    padding: spacing.s3,
-    color: colors.text,
-    textAlignVertical: 'top',
-  },
-});
+const makeStyles = ({ colors, status, ui, bottomInset }: AppTheme) =>
+  StyleSheet.create({
+    report: {
+      marginTop: spacing.s2,
+      overflow: 'hidden',
+      borderRadius: radius.md,
+      borderWidth: 1,
+      borderColor: colors.border,
+      backgroundColor: colors.surfaceMuted,
+    },
+    reportImage: { width: '100%', aspectRatio: 4 / 3 },
+    reportBody: { gap: 2, padding: spacing.s3 },
+    reportAuthor: { fontSize: 13, fontWeight: '700', color: colors.text },
+    reportDate: { fontSize: 12, color: colors.muted },
+    reportText: { marginTop: 4, fontSize: 14, lineHeight: 20, color: colors.text },
+    lightbox: {
+      flex: 1,
+      justifyContent: 'center',
+      gap: spacing.s3,
+      padding: spacing.s4,
+      backgroundColor: 'rgba(6,20,14,0.92)',
+    },
+    lightboxImage: { width: '100%', height: '70%' },
+    lightboxText: { fontSize: 14, lineHeight: 20, color: '#ffffff' },
+    lightboxHint: { textAlign: 'center', fontSize: 12, color: 'rgba(255,255,255,0.7)' },
+    page: ui.page,
+    center: {
+      alignItems: 'center',
+      justifyContent: 'center',
+      padding: spacing.s5,
+      gap: spacing.s2,
+    },
+    toolbar: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      gap: spacing.s2,
+      paddingHorizontal: spacing.s4,
+      paddingTop: spacing.s3,
+    },
+    usage: {
+      paddingHorizontal: spacing.s3,
+      paddingVertical: spacing.s1,
+      borderRadius: 99,
+      backgroundColor: colors.green100,
+      color: colors.green800,
+      fontSize: 13,
+      fontWeight: '700',
+      overflow: 'hidden',
+    },
+    usageExhausted: { backgroundColor: status.danger.bg, color: status.danger.fg },
+    iconButton: {
+      width: 40,
+      height: 40,
+      borderRadius: radius.sm,
+      borderWidth: 1,
+      borderColor: colors.border,
+      alignItems: 'center',
+      justifyContent: 'center',
+      backgroundColor: colors.surface,
+    },
+    tabs: {
+      flexDirection: 'row',
+      gap: spacing.s2,
+      paddingHorizontal: spacing.s4,
+      paddingTop: spacing.s3,
+    },
+    tab: {
+      flex: 1,
+      minHeight: 40,
+      borderRadius: radius.sm,
+      borderWidth: 1,
+      borderColor: colors.border,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    tabActive: { backgroundColor: colors.green600, borderColor: colors.green600 },
+    tabText: { color: colors.text, fontWeight: '600' },
+    tabTextActive: { color: colors.onPrimary, fontWeight: '700' },
+    banner: {
+      marginHorizontal: spacing.s4,
+      marginTop: spacing.s3,
+      padding: spacing.s3,
+      borderRadius: radius.sm,
+      backgroundColor: status.warning.bg,
+      color: status.warning.fg,
+      fontWeight: '700',
+      overflow: 'hidden',
+    },
+    messages: { flexGrow: 1, padding: spacing.s4, gap: spacing.s2 },
+    welcome: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: spacing.s2 },
+    emptyTitle: { fontSize: 16, fontWeight: '700', color: colors.text, textAlign: 'center' },
+    emptyText: { fontSize: 13, color: colors.muted, textAlign: 'center' },
+    suggestion: {
+      alignSelf: 'stretch',
+      minHeight: 44,
+      paddingHorizontal: spacing.s3,
+      borderRadius: radius.sm,
+      borderWidth: 1,
+      borderColor: colors.border,
+      backgroundColor: colors.surface,
+      justifyContent: 'center',
+    },
+    suggestionText: { color: colors.text, fontSize: 14 },
+    message: { maxWidth: '88%', borderRadius: radius.md, padding: spacing.s3, gap: spacing.s1 },
+    userMessage: { alignSelf: 'flex-end', backgroundColor: colors.green600 },
+    assistantMessage: {
+      alignSelf: 'flex-start',
+      backgroundColor: colors.surface,
+      borderWidth: 1,
+      borderColor: colors.border,
+    },
+    responsibleMessage: { borderLeftWidth: 4, borderLeftColor: status.info.fg },
+    typing: { flexDirection: 'row', alignItems: 'center', gap: spacing.s2 },
+    row: { flexDirection: 'row', alignItems: 'center', gap: spacing.s1 },
+    responsibleName: { fontSize: 12, fontWeight: '700', color: status.info.fg },
+    messageBody: { fontSize: 15, lineHeight: 21, color: colors.text },
+    messageMeta: { fontSize: 11, color: colors.muted },
+    lightText: { color: colors.onPrimary },
+    lightMeta: { color: colors.green100 },
+    badge: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      alignSelf: 'flex-start',
+      gap: spacing.s1,
+      paddingHorizontal: spacing.s2,
+      paddingVertical: spacing.s1,
+      borderRadius: 99,
+      backgroundColor: status.warning.bg,
+    },
+    badgeAnswered: { backgroundColor: status.success.bg },
+    badgeText: { fontSize: 12, fontWeight: '700', color: status.warning.fg },
+    deriveButton: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      alignSelf: 'flex-start',
+      gap: spacing.s1,
+      minHeight: 40,
+      paddingHorizontal: spacing.s3,
+      borderRadius: radius.sm,
+      borderWidth: 1,
+      borderColor: colors.green600,
+    },
+    deriveText: { color: colors.green700, fontWeight: '700', fontSize: 13 },
+    composer: {
+      flexDirection: 'row',
+      gap: spacing.s2,
+      padding: spacing.s4,
+      paddingBottom: spacing.s4 + bottomInset,
+      borderTopWidth: 1,
+      borderTopColor: colors.border,
+      backgroundColor: colors.surface,
+    },
+    composerInput: {
+      flex: 1,
+      minHeight: 48,
+      borderWidth: 1,
+      borderColor: colors.border,
+      borderRadius: radius.sm,
+      paddingHorizontal: spacing.s3,
+      color: colors.text,
+      backgroundColor: colors.surfaceMuted,
+    },
+    sendButton: {
+      width: 48,
+      height: 48,
+      borderRadius: radius.sm,
+      backgroundColor: colors.green600,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    disabled: { opacity: 0.5 },
+    inbox: { padding: spacing.s4, gap: spacing.s3 },
+    inboxCard: { gap: spacing.s2, borderLeftWidth: 4, borderLeftColor: '#e0a800' },
+    inboxAnswered: { borderLeftColor: colors.green600 },
+    inboxQuestion: { fontSize: 15, fontWeight: '700', color: colors.text },
+    answerInput: {
+      minHeight: 72,
+      borderWidth: 1,
+      borderColor: colors.border,
+      borderRadius: radius.sm,
+      padding: spacing.s3,
+      color: colors.text,
+      textAlignVertical: 'top',
+    },
+  });

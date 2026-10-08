@@ -110,7 +110,10 @@ export function PlanCard({
       {width > 0 && material.metallic && (
         <Animated.View
           pointerEvents="none"
-          style={[styles.sheen, { width: width * 0.5, transform: [{ translateX }, { rotate: '18deg' }] }]}
+          style={[
+            styles.sheen,
+            { width: width * 0.5, transform: [{ translateX }, { rotate: '18deg' }] },
+          ]}
         >
           <Svg width="100%" height="100%">
             <Defs>
@@ -168,9 +171,19 @@ const styles = StyleSheet.create({
   },
   sheen: { position: 'absolute', top: -60, bottom: -60, left: 0 },
   body: { gap: spacing.s3, padding: spacing.s5 },
-  header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.s2 },
+  header: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: spacing.s2,
+  },
   name: { fontSize: 22, fontWeight: '700', letterSpacing: -0.4 },
-  badge: { paddingHorizontal: 9, paddingVertical: 4, borderRadius: radius.xs, backgroundColor: 'rgba(255,255,255,0.92)' },
+  badge: {
+    paddingHorizontal: 9,
+    paddingVertical: 4,
+    borderRadius: radius.xs,
+    backgroundColor: 'rgba(255,255,255,0.92)',
+  },
   badgeText: { fontSize: 12, fontWeight: '700', color: '#0d4430' },
   description: { fontSize: 14, lineHeight: 20, opacity: 0.88 },
   priceRow: { gap: 2, paddingBottom: spacing.s3, borderBottomWidth: StyleSheet.hairlineWidth },

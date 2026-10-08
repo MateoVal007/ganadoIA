@@ -1,6 +1,5 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Image, Pressable, ScrollView, Text, View, StyleSheet } from 'react-native';
-import * as ImagePicker from 'expo-image-picker';
 import { UserRound } from 'lucide-react-native';
 import { useAuth } from '../../context/AuthContext';
 import { ownerApi } from '../../services/owner/owner.api';
@@ -11,23 +10,25 @@ import { Button } from '../../components/ui/Button';
 import { TextField } from '../../components/ui/TextField';
 import { PasswordField } from '../../components/ui/PasswordField';
 import { Notice } from '../../components/ui/Notice';
-import { colors, spacing } from '../../theme/tokens';
-import { ui } from '../../theme/ui';
-import { typography } from '../../theme/typography';
+import { pickImage, recoverPendingImage } from '../../utils/pick-image';
+import { spacing } from '../../theme/tokens';
+
+import { useTheme, useThemedStyles, type AppTheme } from '../../theme/ThemeContext';
 
 const countries = ['Bolivia', 'Argentina', 'México', 'Chile'];
 
 export function ProfileScreen() {
+  const { colors, typography } = useTheme();
+  const styles = useThemedStyles(makeStyles);
   const { user, token, updateUser } = useAuth();
   const [firstName, setFirstName] = useState(user?.firstName ?? '');
   const [lastName, setLastName] = useState(user?.lastName ?? '');
   const [phone, setPhone] = useState(user?.phone ?? '');
   const [country, setCountry] = useState(user?.country ?? 'Bolivia');
   const [profileImageData, setProfileImageData] = useState(user?.profileImageData ?? '');
+  const scroll = useRef<ScrollView>(null);
   const [saving, setSaving] = useState(false);
-  const [notice, setNotice] = useState<{ kind: 'success' | 'error'; message: string } | null>(
-    null,
-  );
+  const [notice, setNotice] = useState<{ kind: 'success' | 'error'; message: string } | null>(null);
 
   const [currentPassword, setCurrentPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
@@ -38,25 +39,27 @@ export function ProfileScreen() {
     message: string;
   } | null>(null);
 
+  // Recupera la foto si Android cerró la app mientras estaba abierta la galería.
+  useEffect(() => {
+    void recoverPendingImage().then((picked) => {
+      if (picked && 'dataUrl' in picked) setProfileImageData(picked.dataUrl);
+    });
+  }, []);
+
   if (!user || !token) return null;
 
-  const pickPhoto = async () => {
-    const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
-    if (!permission.granted) {
-      setNotice({ kind: 'error', message: 'Necesitamos permiso para acceder a tus fotos.' });
-      return;
+  const applyPick = (picked: Awaited<ReturnType<typeof pickImage>>) => {
+    if (!picked) return;
+    if ('error' in picked) setNotice({ kind: 'error', message: picked.error });
+    else {
+      setProfileImageData(picked.dataUrl);
+      setNotice({
+        kind: 'success',
+        message: 'Foto seleccionada. Toca «Guardar cambios» para aplicarla en tu cuenta.',
+      });
     }
-    const result = await ImagePicker.launchImageLibraryAsync({
-      mediaTypes: ImagePicker.MediaTypeOptions.Images,
-      base64: true,
-      quality: 0.6,
-      allowsEditing: true,
-      aspect: [1, 1],
-    });
-    if (result.canceled || !result.assets[0]?.base64) return;
-    const asset = result.assets[0];
-    setProfileImageData(`data:${asset.mimeType ?? 'image/jpeg'};base64,${asset.base64}`);
   };
+  const pickPhoto = async () => applyPick(await pickImage({ square: true }));
 
   const submitProfile = async () => {
     if (firstName.trim().length < 2 || lastName.trim().length < 2) {
@@ -76,8 +79,10 @@ export function ProfileScreen() {
       const result = await ownerApi.updateProfile(token, input);
       await updateUser({ ...user, ...input });
       setNotice({ kind: 'success', message: result.message });
+      scroll.current?.scrollTo({ y: 0, animated: true });
     } catch (caught) {
       setNotice({ kind: 'error', message: getFormError(caught) });
+      scroll.current?.scrollTo({ y: 0, animated: true });
     } finally {
       setSaving(false);
     }
@@ -85,7 +90,10 @@ export function ProfileScreen() {
 
   const submitPassword = async () => {
     if (newPassword !== confirmation) {
-      setPasswordNotice({ kind: 'error', message: 'La confirmación no coincide con la nueva contraseña.' });
+      setPasswordNotice({
+        kind: 'error',
+        message: 'La confirmación no coincide con la nueva contraseña.',
+      });
       return;
     }
     setChangingPassword(true);
@@ -104,7 +112,7 @@ export function ProfileScreen() {
   };
 
   return (
-    <ScrollView style={styles.page} contentContainerStyle={styles.content}>
+    <ScrollView ref={scroll} style={styles.page} contentContainerStyle={styles.content}>
       <Card style={{ gap: spacing.s3 }}>
         <Text style={typography.h2}>Información personal</Text>
         <Text style={[typography.body, { color: colors.muted }]}>
@@ -123,9 +131,24 @@ export function ProfileScreen() {
           <Text style={styles.avatarLabel}>Cambiar foto de perfil</Text>
         </Pressable>
 
-        <TextField label="Nombre" value={firstName} onChangeText={setFirstName} autoCapitalize="words" />
-        <TextField label="Apellido" value={lastName} onChangeText={setLastName} autoCapitalize="words" />
-        <TextField label="Teléfono" value={phone} onChangeText={setPhone} keyboardType="phone-pad" />
+        <TextField
+          label="Nombre"
+          value={firstName}
+          onChangeText={setFirstName}
+          autoCapitalize="words"
+        />
+        <TextField
+          label="Apellido"
+          value={lastName}
+          onChangeText={setLastName}
+          autoCapitalize="words"
+        />
+        <TextField
+          label="Teléfono"
+          value={phone}
+          onChangeText={setPhone}
+          keyboardType="phone-pad"
+        />
         <View style={{ gap: spacing.s1 }}>
           <Text style={styles.label}>País</Text>
           <View style={styles.chipRow}>
@@ -135,7 +158,9 @@ export function ProfileScreen() {
                 onPress={() => setCountry(item)}
                 style={[styles.chip, country === item && styles.chipActive]}
               >
-                <Text style={country === item ? styles.chipTextActive : styles.chipText}>{item}</Text>
+                <Text style={country === item ? styles.chipTextActive : styles.chipText}>
+                  {item}
+                </Text>
               </Pressable>
             ))}
           </View>
@@ -176,31 +201,32 @@ export function ProfileScreen() {
   );
 }
 
-const styles = StyleSheet.create({
-  page: ui.page,
-  content: { ...ui.content },
-  avatarPicker: { flexDirection: 'row', alignItems: 'center', gap: spacing.s3 },
-  avatarImage: { width: 56, height: 56, borderRadius: 28 },
-  avatarFallback: {
-    width: 56,
-    height: 56,
-    borderRadius: 28,
-    backgroundColor: colors.green100,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  avatarLabel: { color: colors.green700, fontWeight: '700' },
-  label: { fontSize: 14, fontWeight: '600', color: colors.text },
-  chipRow: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.s2 },
-  chip: {
-    minHeight: 44,
-    paddingHorizontal: spacing.s3,
-    borderRadius: 10,
-    borderWidth: 1,
-    borderColor: colors.border,
-    justifyContent: 'center',
-  },
-  chipActive: { backgroundColor: colors.green600, borderColor: colors.green600 },
-  chipText: { color: colors.text, fontWeight: '600' },
-  chipTextActive: { color: '#fff', fontWeight: '700' },
-});
+const makeStyles = ({ colors, ui }: AppTheme) =>
+  StyleSheet.create({
+    page: ui.page,
+    content: { ...ui.content },
+    avatarPicker: { flexDirection: 'row', alignItems: 'center', gap: spacing.s3 },
+    avatarImage: { width: 56, height: 56, borderRadius: 28 },
+    avatarFallback: {
+      width: 56,
+      height: 56,
+      borderRadius: 28,
+      backgroundColor: colors.green100,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    avatarLabel: { color: colors.green700, fontWeight: '700' },
+    label: { fontSize: 14, fontWeight: '600', color: colors.text },
+    chipRow: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.s2 },
+    chip: {
+      minHeight: 44,
+      paddingHorizontal: spacing.s3,
+      borderRadius: 10,
+      borderWidth: 1,
+      borderColor: colors.border,
+      justifyContent: 'center',
+    },
+    chipActive: { backgroundColor: colors.green600, borderColor: colors.green600 },
+    chipText: { color: colors.text, fontWeight: '600' },
+    chipTextActive: { color: colors.onPrimary, fontWeight: '700' },
+  });

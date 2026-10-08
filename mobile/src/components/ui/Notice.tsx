@@ -1,9 +1,12 @@
 import { Text, View, StyleSheet } from 'react-native';
 import { CheckCircle2, XCircle } from 'lucide-react-native';
-import { colors, radius, spacing } from '../../theme/tokens';
+import { radius, spacing } from '../../theme/tokens';
+import { useTheme, useThemedStyles, type AppTheme } from '../../theme/ThemeContext';
 
 // Aviso en línea: ícono, color y borde distinguen éxito de error (no solo el color).
 export function Notice({ kind, message }: { kind: 'success' | 'error'; message: string }) {
+  const { colors } = useTheme();
+  const styles = useThemedStyles(makeStyles);
   const success = kind === 'success';
   const Icon = success ? CheckCircle2 : XCircle;
   return (
@@ -12,22 +15,25 @@ export function Notice({ kind, message }: { kind: 'success' | 'error'; message: 
       accessibilityRole="alert"
       accessibilityLiveRegion="polite"
     >
-      <Icon size={18} color={success ? '#116a3c' : colors.danger} />
-      <Text style={[styles.text, { color: success ? '#155b41' : '#a2271f' }]}>{message}</Text>
+      <Icon size={18} color={success ? colors.successText : colors.danger} />
+      <Text style={[styles.text, { color: success ? colors.successText : colors.dangerText }]}>
+        {message}
+      </Text>
     </View>
   );
 }
 
-const styles = StyleSheet.create({
-  box: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    gap: spacing.s2,
-    padding: spacing.s3,
-    borderWidth: 1,
-    borderRadius: radius.md,
-  },
-  success: { backgroundColor: '#effaf3', borderColor: '#b9e2ca' },
-  error: { backgroundColor: colors.dangerSoft, borderColor: colors.dangerBorder },
-  text: { flex: 1, fontSize: 14, fontWeight: '500', lineHeight: 20 },
-});
+const makeStyles = ({ colors }: AppTheme) =>
+  StyleSheet.create({
+    box: {
+      flexDirection: 'row',
+      alignItems: 'flex-start',
+      gap: spacing.s2,
+      padding: spacing.s3,
+      borderWidth: 1,
+      borderRadius: radius.md,
+    },
+    success: { backgroundColor: colors.successSoft, borderColor: colors.successBorder },
+    error: { backgroundColor: colors.dangerSoft, borderColor: colors.dangerBorder },
+    text: { flex: 1, fontSize: 14, fontWeight: '500', lineHeight: 20 },
+  });

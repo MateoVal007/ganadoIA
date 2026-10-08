@@ -1,7 +1,9 @@
-import { DefaultTheme, NavigationContainer, type Theme } from '@react-navigation/native';
-import { colors } from '../theme/tokens';
+import { useMemo } from 'react';
+import { DarkTheme, DefaultTheme, NavigationContainer, type Theme } from '@react-navigation/native';
+
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { useAuth } from '../context/AuthContext';
+import { useTheme } from '../theme/ThemeContext';
 import { AuthNavigator } from './AuthNavigator';
 import { AppNavigator } from './AppNavigator';
 import { FirstAccessScreen } from '../screens/auth/FirstAccessScreen';
@@ -13,21 +15,24 @@ import { ExpiredSubscriptionScreen } from '../screens/subscription/ExpiredSubscr
 const UNSUPPORTED_ROLES = ['SUPPORT'];
 const Stack = createNativeStackNavigator();
 
-// Colores base de la navegación alineados con la paleta de la app.
-const navigationTheme: Theme = {
-  ...DefaultTheme,
-  colors: {
-    ...DefaultTheme.colors,
-    primary: colors.green700,
-    background: colors.background,
-    card: colors.surface,
-    text: colors.text,
-    border: colors.border,
-    notification: colors.danger,
-  },
-};
-
 export function RootNavigator() {
+  const { colors, isDark } = useTheme();
+  // Colores base de la navegación alineados con la paleta activa (claro u oscuro).
+  const navigationTheme = useMemo<Theme>(() => {
+    const base = isDark ? DarkTheme : DefaultTheme;
+    return {
+      ...base,
+      colors: {
+        ...base.colors,
+        primary: colors.green700,
+        background: colors.background,
+        card: colors.surface,
+        text: colors.text,
+        border: colors.border,
+        notification: colors.danger,
+      },
+    };
+  }, [colors, isDark]);
   const { user, token, loading } = useAuth();
   if (loading) return null;
   const isAdmin = !!user && user.role === 'PLATFORM_ADMIN';

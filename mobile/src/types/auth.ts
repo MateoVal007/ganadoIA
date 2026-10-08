@@ -10,8 +10,13 @@ export interface AuthUser {
   mustChangePassword: boolean;
   onboardingCompleted: boolean;
   role:
-    | 'PLATFORM_ADMIN' | 'SUPPORT' | 'RANCH_OWNER' | 'CO_OWNER'
-    | 'VETERINARIAN' | 'FIELD_COLLABORATOR' | 'PARTNER';
+    | 'PLATFORM_ADMIN'
+    | 'SUPPORT'
+    | 'RANCH_OWNER'
+    | 'CO_OWNER'
+    | 'VETERINARIAN'
+    | 'FIELD_COLLABORATOR'
+    | 'PARTNER';
   status: 'ACTIVE' | 'INACTIVE' | 'SUSPENDED';
   /** Propietario con la suscripción vencida: solo ve la pantalla de pago. */
   subscriptionLocked?: boolean;

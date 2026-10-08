@@ -1,14 +1,5 @@
 import { useMemo, useState } from 'react';
-import {
-  Alert,
-  FlatList,
-  Modal,
-  Pressable,
-  ScrollView,
-  Text,
-  View,
-  StyleSheet,
-} from 'react-native';
+import { FlatList, Modal, Pressable, ScrollView, Text, View, StyleSheet } from 'react-native';
 import { FileSpreadsheet, X } from 'lucide-react-native';
 import { useOwnerData } from '../../context/OwnerDataContext';
 import { useAuth } from '../../context/AuthContext';
@@ -21,10 +12,12 @@ import { Badge } from '../../components/ui/Badge';
 import { Notice } from '../../components/ui/Notice';
 import { AsyncState } from '../../components/ui/AsyncState';
 import { text, num, money } from '../../utils/format';
-import { colors, spacing, radius } from '../../theme/tokens';
-import { ui } from '../../theme/ui';
-import { typography } from '../../theme/typography';
+import { spacing, radius } from '../../theme/tokens';
+
 import { pickCattleExcel } from '../../utils/cattle-excel';
+import { useTheme, useThemedStyles, type AppTheme } from '../../theme/ThemeContext';
+import { Alert } from '../../components/ui/AppAlert';
+import { SelectField } from '../../components/ui/SelectField';
 
 type FormState = {
   code: string;
@@ -49,6 +42,8 @@ const emptyForm: FormState = {
 };
 
 export function CattleScreen() {
+  const { colors, typography } = useTheme();
+  const styles = useThemedStyles(makeStyles);
   const { data, loading, error, reload } = useOwnerData();
   const { user, token } = useAuth();
   const [query, setQuery] = useState('');
@@ -312,24 +307,15 @@ export function CattleScreen() {
               ))}
             </View>
           </View>
-          <View style={{ gap: spacing.s1 }}>
-            <Text style={styles.label}>Raza</Text>
-            <View style={styles.chipRow}>
-              {(data?.breeds ?? []).map((b) => (
-                <Pressable
-                  key={text(b.name)}
-                  onPress={() => setForm((f) => ({ ...f, breed: text(b.name) }))}
-                  style={[styles.chip, form.breed === text(b.name) && styles.chipActive]}
-                >
-                  <Text
-                    style={form.breed === text(b.name) ? styles.chipTextActive : styles.chipText}
-                  >
-                    {text(b.name)}
-                  </Text>
-                </Pressable>
-              ))}
-            </View>
-          </View>
+          <SelectField
+            label="Raza"
+            value={form.breed}
+            options={(data?.breeds ?? []).map((b) => ({
+              value: text(b.name),
+              label: text(b.name),
+            }))}
+            onChange={(breed) => setForm((f) => ({ ...f, breed }))}
+          />
           <TextField
             label="Fecha de nacimiento (AAAA-MM-DD)"
             value={form.birthDate}
@@ -344,32 +330,15 @@ export function CattleScreen() {
               keyboardType="numeric"
             />
           )}
-          <View style={{ gap: spacing.s1 }}>
-            <Text style={styles.label}>Zona actual</Text>
-            <View style={styles.chipRow}>
-              <Pressable
-                onPress={() => setForm((f) => ({ ...f, zoneId: '' }))}
-                style={[styles.chip, form.zoneId === '' && styles.chipActive]}
-              >
-                <Text style={form.zoneId === '' ? styles.chipTextActive : styles.chipText}>
-                  Sin asignar
-                </Text>
-              </Pressable>
-              {(data?.zones ?? []).map((z) => (
-                <Pressable
-                  key={text(z.id)}
-                  onPress={() => setForm((f) => ({ ...f, zoneId: text(z.id) }))}
-                  style={[styles.chip, form.zoneId === text(z.id) && styles.chipActive]}
-                >
-                  <Text
-                    style={form.zoneId === text(z.id) ? styles.chipTextActive : styles.chipText}
-                  >
-                    {text(z.name)}
-                  </Text>
-                </Pressable>
-              ))}
-            </View>
-          </View>
+          <SelectField
+            label="Zona actual"
+            value={form.zoneId}
+            options={[
+              { value: '', label: 'Sin asignar' },
+              ...(data?.zones ?? []).map((z) => ({ value: text(z.id), label: text(z.name) })),
+            ]}
+            onChange={(zoneId) => setForm((f) => ({ ...f, zoneId }))}
+          />
           <TextField
             label="Valor estimado"
             value={form.estimatedValue}
@@ -387,37 +356,47 @@ export function CattleScreen() {
   );
 }
 
-const styles = StyleSheet.create({
-  page: ui.page,
-  toolbar: { padding: spacing.s4, gap: spacing.s3 },
-  chipRow: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.s2 },
-  chip: {
-    minHeight: 44,
-    paddingHorizontal: spacing.s3,
-    borderRadius: radius.sm,
-    borderWidth: 1,
-    borderColor: colors.border,
-    justifyContent: 'center',
-  },
-  chipActive: { backgroundColor: colors.green600, borderColor: colors.green600 },
-  chipText: { color: colors.text, fontWeight: '600' },
-  chipTextActive: { color: '#fff', fontWeight: '700' },
-  list: { paddingHorizontal: spacing.s4, paddingBottom: 100, gap: spacing.s3 },
-  emptyText: { color: colors.muted, textAlign: 'center', marginTop: spacing.s5, fontSize: 14 },
-  animalCard: { gap: spacing.s1 },
-  animalHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start' },
-  animalCode: { fontSize: 17, fontWeight: '700', color: colors.text },
-  animalMeta: { fontSize: 13, color: colors.muted },
-  animalActions: { flexDirection: 'row', gap: spacing.s2, marginTop: spacing.s2 },
-  fabWrap: { position: 'absolute', bottom: spacing.s4, left: spacing.s4, right: spacing.s4 },
-  fabRow: { flexDirection: 'row', gap: spacing.s2 },
-  modalPage: ui.modalPage,
-  modalContent: ui.modalContent,
-  modalHeader: {
-    ...ui.modalHeader,
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-  },
-  label: { fontSize: 14, fontWeight: '600', color: colors.text },
-});
+const makeStyles = ({ colors, ui, bottomInset }: AppTheme) =>
+  StyleSheet.create({
+    page: ui.page,
+    toolbar: { padding: spacing.s4, gap: spacing.s3 },
+    chipRow: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.s2 },
+    chip: {
+      minHeight: 44,
+      paddingHorizontal: spacing.s3,
+      borderRadius: radius.sm,
+      borderWidth: 1,
+      borderColor: colors.border,
+      justifyContent: 'center',
+    },
+    chipActive: { backgroundColor: colors.green600, borderColor: colors.green600 },
+    chipText: { color: colors.text, fontWeight: '600' },
+    chipTextActive: { color: colors.onPrimary, fontWeight: '700' },
+    list: { paddingHorizontal: spacing.s4, paddingBottom: 100 + bottomInset, gap: spacing.s3 },
+    emptyText: { color: colors.muted, textAlign: 'center', marginTop: spacing.s5, fontSize: 14 },
+    animalCard: { gap: spacing.s1 },
+    animalHeader: {
+      flexDirection: 'row',
+      justifyContent: 'space-between',
+      alignItems: 'flex-start',
+    },
+    animalCode: { fontSize: 17, fontWeight: '700', color: colors.text },
+    animalMeta: { fontSize: 13, color: colors.muted },
+    animalActions: { flexDirection: 'row', gap: spacing.s2, marginTop: spacing.s2 },
+    fabWrap: {
+      position: 'absolute',
+      bottom: spacing.s4 + bottomInset,
+      left: spacing.s4,
+      right: spacing.s4,
+    },
+    fabRow: { flexDirection: 'row', gap: spacing.s2 },
+    modalPage: ui.modalPage,
+    modalContent: ui.modalContent,
+    modalHeader: {
+      ...ui.modalHeader,
+      flexDirection: 'row',
+      justifyContent: 'space-between',
+      alignItems: 'center',
+    },
+    label: { fontSize: 14, fontWeight: '600', color: colors.text },
+  });

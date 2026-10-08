@@ -1,14 +1,5 @@
 import { useEffect, useState } from 'react';
-import {
-  Alert,
-  Image,
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  Text,
-  TextInput,
-  View,
-} from 'react-native';
+import { Image, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { MessageCircle, Send, Trash2 } from 'lucide-react-native';
 import { useAuth } from '../../context/AuthContext';
 import { useOwnerData } from '../../context/OwnerDataContext';
@@ -20,13 +11,19 @@ import {
 import { getFormError } from '../../services/api/client';
 import { Button } from '../../components/ui/Button';
 import { Notice } from '../../components/ui/Notice';
-import { colors, radius, spacing } from '../../theme/tokens';
+import { radius, spacing } from '../../theme/tokens';
 import { num } from '../../utils/format';
+import { useKeyboardHeight } from '../../hooks/useKeyboardHeight';
+import { useTheme, useThemedStyles, type AppTheme } from '../../theme/ThemeContext';
+import { Alert } from '../../components/ui/AppAlert';
 
 const initials = (contact: RanchChatContact) =>
   `${contact.firstName[0] ?? ''}${contact.lastName[0] ?? ''}`.toUpperCase() || '?';
 
 export function RanchChatScreen() {
+  const { colors, bottomInset } = useTheme();
+  const styles = useThemedStyles(makeStyles);
+  const keyboard = useKeyboardHeight();
   const { user, token } = useAuth();
   const { data } = useOwnerData();
   const ranchId = num(data?.context?.ranchId);
@@ -109,10 +106,11 @@ export function RanchChatScreen() {
     );
 
   return (
-    <View style={styles.page}>
+    <View style={[styles.page, { paddingBottom: spacing.s3 + bottomInset + keyboard }]}>
       {notice && <Notice kind="error" message={notice} />}
       <ScrollView
         horizontal
+        style={styles.contactsScroll}
         contentContainerStyle={styles.contacts}
         showsHorizontalScrollIndicator={false}
       >
@@ -201,84 +199,93 @@ export function RanchChatScreen() {
   );
 }
 
-const styles = StyleSheet.create({
-  page: { flex: 1, padding: spacing.s3, gap: spacing.s3, backgroundColor: colors.background },
-  contacts: { gap: spacing.s2, paddingBottom: spacing.s1 },
-  contact: {
-    width: 132,
-    padding: spacing.s2,
-    alignItems: 'center',
-    borderWidth: 1,
-    borderColor: colors.border,
-    borderRadius: radius.md,
-    backgroundColor: colors.surface,
-  },
-  contactActive: { borderColor: colors.green600, backgroundColor: colors.green50 },
-  avatar: { width: 42, height: 42, borderRadius: 21 },
-  avatarFallback: {
-    width: 42,
-    height: 42,
-    borderRadius: 21,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: colors.green100,
-  },
-  avatarText: { color: colors.green800, fontWeight: '700' },
-  contactName: { marginTop: spacing.s1, color: colors.text, fontWeight: '700' },
-  contactRole: { color: colors.muted, fontSize: 12 },
-  conversation: {
-    flex: 1,
-    overflow: 'hidden',
-    borderWidth: 1,
-    borderColor: colors.border,
-    borderRadius: radius.md,
-    backgroundColor: colors.surface,
-  },
-  header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    padding: spacing.s3,
-    borderBottomWidth: 1,
-    borderBottomColor: colors.border,
-  },
-  title: { color: colors.text, fontWeight: '700', fontSize: 16 },
-  messages: { flexGrow: 1, padding: spacing.s3, gap: spacing.s2 },
-  bubble: {
-    maxWidth: '82%',
-    paddingHorizontal: spacing.s3,
-    paddingVertical: spacing.s2,
-    borderRadius: radius.md,
-  },
-  own: { alignSelf: 'flex-end', backgroundColor: colors.green700 },
-  peer: { alignSelf: 'flex-start', backgroundColor: colors.surfaceMuted },
-  ownText: { color: '#fff' },
-  peerText: { color: colors.text },
-  composer: {
-    flexDirection: 'row',
-    gap: spacing.s2,
-    padding: spacing.s2,
-    borderTopWidth: 1,
-    borderTopColor: colors.border,
-    alignItems: 'flex-end',
-  },
-  input: {
-    flex: 1,
-    minHeight: 42,
-    maxHeight: 100,
-    color: colors.text,
-    borderWidth: 1,
-    borderColor: colors.border,
-    borderRadius: radius.sm,
-    paddingHorizontal: spacing.s3,
-    paddingVertical: spacing.s2,
-  },
-  center: {
-    flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: spacing.s2,
-    padding: spacing.s4,
-  },
-  muted: { color: colors.muted, textAlign: 'center' },
-});
+const makeStyles = ({ colors, bottomInset }: AppTheme) =>
+  StyleSheet.create({
+    page: {
+      flex: 1,
+      padding: spacing.s3,
+      paddingBottom: spacing.s3 + bottomInset,
+      gap: spacing.s3,
+      backgroundColor: colors.background,
+    },
+    // Sin esto la lista horizontal se estira a lo alto y deja tarjetas gigantes.
+    contactsScroll: { flexGrow: 0, flexShrink: 0 },
+    contacts: { gap: spacing.s2, paddingBottom: spacing.s1 },
+    contact: {
+      width: 132,
+      padding: spacing.s2,
+      alignItems: 'center',
+      borderWidth: 1,
+      borderColor: colors.border,
+      borderRadius: radius.md,
+      backgroundColor: colors.surface,
+    },
+    contactActive: { borderColor: colors.green600, backgroundColor: colors.green50 },
+    avatar: { width: 42, height: 42, borderRadius: 21 },
+    avatarFallback: {
+      width: 42,
+      height: 42,
+      borderRadius: 21,
+      alignItems: 'center',
+      justifyContent: 'center',
+      backgroundColor: colors.green100,
+    },
+    avatarText: { color: colors.green800, fontWeight: '700' },
+    contactName: { marginTop: spacing.s1, color: colors.text, fontWeight: '700' },
+    contactRole: { color: colors.muted, fontSize: 12 },
+    conversation: {
+      flex: 1,
+      overflow: 'hidden',
+      borderWidth: 1,
+      borderColor: colors.border,
+      borderRadius: radius.md,
+      backgroundColor: colors.surface,
+    },
+    header: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      padding: spacing.s3,
+      borderBottomWidth: 1,
+      borderBottomColor: colors.border,
+    },
+    title: { color: colors.text, fontWeight: '700', fontSize: 16 },
+    messages: { flexGrow: 1, padding: spacing.s3, gap: spacing.s2 },
+    bubble: {
+      maxWidth: '82%',
+      paddingHorizontal: spacing.s3,
+      paddingVertical: spacing.s2,
+      borderRadius: radius.md,
+    },
+    own: { alignSelf: 'flex-end', backgroundColor: colors.primary },
+    peer: { alignSelf: 'flex-start', backgroundColor: colors.surfaceMuted },
+    ownText: { color: colors.onPrimary },
+    peerText: { color: colors.text },
+    composer: {
+      flexDirection: 'row',
+      gap: spacing.s2,
+      padding: spacing.s2,
+      borderTopWidth: 1,
+      borderTopColor: colors.border,
+      alignItems: 'flex-end',
+    },
+    input: {
+      flex: 1,
+      minHeight: 42,
+      maxHeight: 100,
+      color: colors.text,
+      borderWidth: 1,
+      borderColor: colors.border,
+      borderRadius: radius.sm,
+      paddingHorizontal: spacing.s3,
+      paddingVertical: spacing.s2,
+    },
+    center: {
+      flex: 1,
+      alignItems: 'center',
+      justifyContent: 'center',
+      gap: spacing.s2,
+      padding: spacing.s4,
+    },
+    muted: { color: colors.muted, textAlign: 'center' },
+  });

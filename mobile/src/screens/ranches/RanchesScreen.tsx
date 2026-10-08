@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { Modal, Pressable, ScrollView, Text, View, StyleSheet } from 'react-native';
-import { X, Warehouse } from 'lucide-react-native';
+import { X, Warehouse, Pencil } from 'lucide-react-native';
 import { useOwnerData } from '../../context/OwnerDataContext';
 import { useAuth } from '../../context/AuthContext';
 import { ranchesApi, type RanchInput } from '../../services/owner/ranches.api';
@@ -12,10 +12,11 @@ import { TextField } from '../../components/ui/TextField';
 import { Notice } from '../../components/ui/Notice';
 import { AsyncState } from '../../components/ui/AsyncState';
 import { text, num } from '../../utils/format';
-import { colors, spacing, radius } from '../../theme/tokens';
-import { ui } from '../../theme/ui';
-import { typography } from '../../theme/typography';
+import { spacing, radius } from '../../theme/tokens';
+
 import { accountCountry } from '../../utils/account';
+import { useTheme, useThemedStyles, type AppTheme } from '../../theme/ThemeContext';
+import { SelectField } from '../../components/ui/SelectField';
 
 const locations = ranchLocations as unknown as Record<string, Record<string, string[]>>;
 const productionTypes = ['Cría', 'Leche', 'Engorde', 'Doble propósito', 'Mixto', 'Otro'];
@@ -38,6 +39,8 @@ const emptyForm: FormState = {
 };
 
 export function RanchesScreen() {
+  const { colors, typography } = useTheme();
+  const styles = useThemedStyles(makeStyles);
   const { data, loading, error, reload } = useOwnerData();
   const { user, token } = useAuth();
   const [modalOpen, setModalOpen] = useState(false);
@@ -132,7 +135,9 @@ export function RanchesScreen() {
 
             {data.ranches.map((ranch) => (
               <Card key={text(ranch.ranchId)} style={styles.ranchCard}>
-                <Warehouse size={20} color={colors.green700} />
+                <View style={styles.iconBox}>
+                  <Warehouse size={20} color={colors.green800} />
+                </View>
                 <Text style={styles.ranchName}>{text(ranch.ranchName)}</Text>
                 <Text style={styles.ranchMeta}>
                   {[text(ranch.city, ''), text(ranch.department, ''), text(ranch.country, '')]
@@ -146,7 +151,8 @@ export function RanchesScreen() {
                 {canManage && (
                   <Button
                     label="Editar rancho"
-                    variant="secondary"
+                    variant="soft"
+                    icon={Pencil}
                     onPress={() => openEdit(ranch)}
                   />
                 )}
@@ -198,44 +204,20 @@ export function RanchesScreen() {
             </View>
           </View>
           {departments.length > 0 && (
-            <View style={{ gap: spacing.s1 }}>
-              <Text style={styles.label}>Departamento, estado o provincia</Text>
-              <View style={styles.chipRow}>
-                {departments.map((department) => (
-                  <Pressable
-                    key={department}
-                    onPress={() => setForm((f) => ({ ...f, department, city: '' }))}
-                    style={[styles.chip, form.department === department && styles.chipActive]}
-                  >
-                    <Text
-                      style={
-                        form.department === department ? styles.chipTextActive : styles.chipText
-                      }
-                    >
-                      {department}
-                    </Text>
-                  </Pressable>
-                ))}
-              </View>
-            </View>
+            <SelectField
+              label="Departamento, estado o provincia"
+              value={form.department}
+              options={departments.map((item) => ({ value: item, label: item }))}
+              onChange={(department) => setForm((f) => ({ ...f, department, city: '' }))}
+            />
           )}
           {cities.length > 0 && (
-            <View style={{ gap: spacing.s1 }}>
-              <Text style={styles.label}>Ciudad o municipio</Text>
-              <View style={styles.chipRow}>
-                {cities.map((city) => (
-                  <Pressable
-                    key={city}
-                    onPress={() => setForm((f) => ({ ...f, city }))}
-                    style={[styles.chip, form.city === city && styles.chipActive]}
-                  >
-                    <Text style={form.city === city ? styles.chipTextActive : styles.chipText}>
-                      {city}
-                    </Text>
-                  </Pressable>
-                ))}
-              </View>
-            </View>
+            <SelectField
+              label="Ciudad o municipio"
+              value={form.city}
+              options={cities.map((item) => ({ value: item, label: item }))}
+              onChange={(city) => setForm((f) => ({ ...f, city }))}
+            />
           )}
           <TextField
             label="Superficie (hectáreas)"
@@ -243,24 +225,12 @@ export function RanchesScreen() {
             onChangeText={(v) => setForm((f) => ({ ...f, surface: v }))}
             keyboardType="numeric"
           />
-          <View style={{ gap: spacing.s1 }}>
-            <Text style={styles.label}>Tipo de producción</Text>
-            <View style={styles.chipRow}>
-              {productionTypes.map((item) => (
-                <Pressable
-                  key={item}
-                  onPress={() => setForm((f) => ({ ...f, productionType: item }))}
-                  style={[styles.chip, form.productionType === item && styles.chipActive]}
-                >
-                  <Text
-                    style={form.productionType === item ? styles.chipTextActive : styles.chipText}
-                  >
-                    {item}
-                  </Text>
-                </Pressable>
-              ))}
-            </View>
-          </View>
+          <SelectField
+            label="Tipo de producción"
+            value={form.productionType}
+            options={productionTypes.map((item) => ({ value: item, label: item }))}
+            onChange={(productionType) => setForm((f) => ({ ...f, productionType }))}
+          />
           <Button
             label={saving ? 'Guardando…' : 'Guardar rancho'}
             onPress={submit}
@@ -272,34 +242,48 @@ export function RanchesScreen() {
   );
 }
 
-const styles = StyleSheet.create({
-  page: ui.page,
-  content: { ...ui.content },
-  limitText: { fontSize: 16, fontWeight: '700', color: colors.text },
-  limitMeta: { fontSize: 13, color: colors.muted, marginTop: spacing.s1 },
-  ranchCard: { gap: spacing.s1 },
-  ranchName: { fontSize: 16, fontWeight: '700', color: colors.text },
-  ranchMeta: { fontSize: 13, color: colors.muted },
-  fabWrap: { position: 'absolute', bottom: spacing.s4, left: spacing.s4, right: spacing.s4 },
-  modalPage: ui.modalPage,
-  modalContent: ui.modalContent,
-  modalHeader: {
-    ...ui.modalHeader,
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-  },
-  label: { fontSize: 14, fontWeight: '600', color: colors.text },
-  chipRow: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.s2 },
-  chip: {
-    minHeight: 44,
-    paddingHorizontal: spacing.s3,
-    borderRadius: radius.sm,
-    borderWidth: 1,
-    borderColor: colors.border,
-    justifyContent: 'center',
-  },
-  chipActive: { backgroundColor: colors.green600, borderColor: colors.green600 },
-  chipText: { color: colors.text, fontWeight: '600' },
-  chipTextActive: { color: '#fff', fontWeight: '700' },
-});
+const makeStyles = ({ colors, ui, bottomInset }: AppTheme) =>
+  StyleSheet.create({
+    page: ui.page,
+    content: { ...ui.content },
+    limitText: { fontSize: 16, fontWeight: '700', color: colors.text },
+    limitMeta: { fontSize: 13, color: colors.muted, marginTop: spacing.s1 },
+    ranchCard: { gap: spacing.s1 },
+    iconBox: {
+      width: 40,
+      height: 40,
+      borderRadius: radius.sm,
+      alignItems: 'center',
+      justifyContent: 'center',
+      backgroundColor: colors.green100,
+    },
+    ranchName: { fontSize: 16, fontWeight: '700', color: colors.text },
+    ranchMeta: { fontSize: 13, color: colors.muted },
+    fabWrap: {
+      position: 'absolute',
+      bottom: spacing.s4 + bottomInset,
+      left: spacing.s4,
+      right: spacing.s4,
+    },
+    modalPage: ui.modalPage,
+    modalContent: ui.modalContent,
+    modalHeader: {
+      ...ui.modalHeader,
+      flexDirection: 'row',
+      justifyContent: 'space-between',
+      alignItems: 'center',
+    },
+    label: { fontSize: 14, fontWeight: '600', color: colors.text },
+    chipRow: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.s2 },
+    chip: {
+      minHeight: 44,
+      paddingHorizontal: spacing.s3,
+      borderRadius: radius.sm,
+      borderWidth: 1,
+      borderColor: colors.border,
+      justifyContent: 'center',
+    },
+    chipActive: { backgroundColor: colors.green600, borderColor: colors.green600 },
+    chipText: { color: colors.text, fontWeight: '600' },
+    chipTextActive: { color: colors.onPrimary, fontWeight: '700' },
+  });

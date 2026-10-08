@@ -3,11 +3,13 @@ import { useOwnerData } from '../../context/OwnerDataContext';
 import { Card } from '../../components/ui/Card';
 import { AsyncState } from '../../components/ui/AsyncState';
 import { text, num, formatDate } from '../../utils/format';
-import { colors, spacing } from '../../theme/tokens';
-import { ui } from '../../theme/ui';
-import { typography } from '../../theme/typography';
+import { spacing } from '../../theme/tokens';
+
+import { useTheme, useThemedStyles, type AppTheme } from '../../theme/ThemeContext';
 
 export function MovementsScreen() {
+  const { typography } = useTheme();
+  const styles = useThemedStyles(makeStyles);
   const { data, loading, error, reload } = useOwnerData();
   const status = loading ? 'loading' : error ? 'error' : !data ? 'empty' : 'success';
 
@@ -82,26 +84,32 @@ export function MovementsScreen() {
   );
 }
 
-const styles = StyleSheet.create({
-  page: ui.page,
-  content: { ...ui.content },
-  metrics: { ...ui.metrics, flexDirection: 'row', gap: spacing.s3 },
-  metricCard: { ...ui.metricCard, flex: 1 },
-  metricLabel: ui.metricLabel,
-  metricValue: ui.metricValue,
-  zoneRow: { gap: spacing.s1, marginTop: spacing.s3 },
-  zoneHeader: { flexDirection: 'row', justifyContent: 'space-between' },
-  zoneName: { fontSize: 14, fontWeight: '600', color: colors.text },
-  zoneValue: { fontSize: 14, color: colors.muted },
-  track: { height: 8, borderRadius: 99, backgroundColor: colors.surfaceMuted, overflow: 'hidden' },
-  trackFill: { height: '100%', backgroundColor: colors.green600 },
-  emptyText: { color: colors.muted, fontSize: 14, marginTop: spacing.s2 },
-  movementRow: {
-    paddingVertical: spacing.s2,
-    borderTopWidth: 1,
-    borderTopColor: colors.border,
-    gap: 2,
-  },
-  movementPrimary: { fontSize: 14, fontWeight: '700', color: colors.text },
-  movementMeta: { fontSize: 13, color: colors.muted },
-});
+const makeStyles = ({ colors, ui }: AppTheme) =>
+  StyleSheet.create({
+    page: ui.page,
+    content: { ...ui.content },
+    metrics: { ...ui.metrics, flexDirection: 'row', gap: spacing.s3 },
+    metricCard: { ...ui.metricCard, flex: 1 },
+    metricLabel: ui.metricLabel,
+    metricValue: ui.metricValue,
+    zoneRow: { gap: spacing.s1, marginTop: spacing.s3 },
+    zoneHeader: { flexDirection: 'row', justifyContent: 'space-between' },
+    zoneName: { fontSize: 14, fontWeight: '600', color: colors.text },
+    zoneValue: { fontSize: 14, color: colors.muted },
+    track: {
+      height: 8,
+      borderRadius: 99,
+      backgroundColor: colors.surfaceMuted,
+      overflow: 'hidden',
+    },
+    trackFill: { height: '100%', backgroundColor: colors.green600 },
+    emptyText: { color: colors.muted, fontSize: 14, marginTop: spacing.s2 },
+    movementRow: {
+      paddingVertical: spacing.s2,
+      borderTopWidth: 1,
+      borderTopColor: colors.border,
+      gap: 2,
+    },
+    movementPrimary: { fontSize: 14, fontWeight: '700', color: colors.text },
+    movementMeta: { fontSize: 13, color: colors.muted },
+  });

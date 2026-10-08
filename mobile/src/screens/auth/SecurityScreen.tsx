@@ -7,11 +7,12 @@ import { Notice } from '../../components/ui/Notice';
 import { authApi } from '../../services/auth/auth.api';
 import { getFormError } from '../../services/api/client';
 import { useAuth } from '../../context/AuthContext';
-import { typography } from '../../theme/typography';
-import { colors } from '../../theme/tokens';
-import { ui } from '../../theme/ui';
+
+import { useTheme, useThemedStyles, type AppTheme } from '../../theme/ThemeContext';
 
 export function SecurityScreen() {
+  const { typography } = useTheme();
+  const styles = useThemedStyles(makeStyles);
   const { token, logout } = useAuth();
   const [currentPassword, setCurrentPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
@@ -82,7 +83,13 @@ export function SecurityScreen() {
 
       <Text style={typography.h2}>Verificación de identidad</Text>
       <Button label="Solicitar código" variant="secondary" onPress={requestCode} />
-      <TextField label="Código" value={code} onChangeText={setCode} keyboardType="number-pad" maxLength={6} />
+      <TextField
+        label="Código"
+        value={code}
+        onChangeText={setCode}
+        keyboardType="number-pad"
+        maxLength={6}
+      />
       <Button label="Verificar identidad" onPress={verifyIdentity} />
 
       <Button label="Cerrar sesión" variant="secondary" onPress={() => logout()} />
@@ -90,8 +97,9 @@ export function SecurityScreen() {
   );
 }
 
-const styles = StyleSheet.create({
-  page: ui.page,
-  content: { ...ui.authContent },
-  help: { fontSize: 13, color: colors.muted },
-});
+const makeStyles = ({ colors, ui }: AppTheme) =>
+  StyleSheet.create({
+    page: ui.page,
+    content: { ...ui.authContent },
+    help: { fontSize: 13, color: colors.muted },
+  });

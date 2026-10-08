@@ -1,11 +1,13 @@
 import { useEffect, useRef } from 'react';
-import { Alert, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 import * as Network from 'expo-network';
 import { AlertTriangle, CloudUpload, Wifi, WifiOff } from 'lucide-react-native';
 import { useAuth } from '../../context/AuthContext';
 import { useOffline } from '../../services/offline/useOffline';
 import { goOffline, synchronize } from '../../services/offline/sync';
-import { colors, radius, spacing } from '../../theme/tokens';
+import { radius, spacing } from '../../theme/tokens';
+import { useTheme, useThemedStyles, type AppTheme } from '../../theme/ThemeContext';
+import { Alert } from '../ui/AppAlert';
 
 const timeAgo = (value: number | null) => {
   if (!value) return 'sin datos guardados';
@@ -19,6 +21,8 @@ const timeAgo = (value: number | null) => {
 
 /** Tarjeta del menú lateral para cambiar entre el modo en línea y el modo sin conexión. */
 export function ConnectionCard({ ranchIds }: { ranchIds: number[] }) {
+  const { colors } = useTheme();
+  const styles = useThemedStyles(makeStyles);
   const { token } = useAuth();
   const { mode, pending, failed, lastSyncAt, sync } = useOffline();
   const offline = mode === 'offline';
@@ -34,7 +38,7 @@ export function ConnectionCard({ ranchIds }: { ranchIds: number[] }) {
     <View style={[styles.card, offline && styles.cardOffline]}>
       <View style={styles.header}>
         <View style={[styles.icon, offline && styles.iconOffline]}>
-          <Icon size={17} color={offline ? '#8a5a00' : colors.green700} />
+          <Icon size={17} color={offline ? colors.amberText : colors.green700} />
         </View>
         <View style={styles.flex}>
           <Text style={styles.title}>{offline ? 'Modo sin conexión' : 'En línea'}</Text>
@@ -67,7 +71,7 @@ export function ConnectionCard({ ranchIds }: { ranchIds: number[] }) {
         ]}
       >
         {offline ? (
-          <CloudUpload size={16} color="#ffffff" />
+          <CloudUpload size={16} color={colors.onPrimary} />
         ) : (
           <WifiOff size={16} color={colors.text} />
         )}
@@ -91,6 +95,8 @@ export function ConnectionCard({ ranchIds }: { ranchIds: number[] }) {
 
 /** Indicador de la cabecera mientras se trabaja sin conexión. */
 export function ConnectionPill({ onPress }: { onPress: () => void }) {
+  const { colors } = useTheme();
+  const styles = useThemedStyles(makeStyles);
   const { mode, pending, failed } = useOffline();
   if (mode === 'online' && !failed) return null;
   const offline = mode === 'offline';
@@ -167,59 +173,60 @@ export function OfflineReconnectPrompt({ ranchIds }: { ranchIds: number[] }) {
   return null;
 }
 
-const styles = StyleSheet.create({
-  card: {
-    gap: spacing.s3,
-    marginHorizontal: spacing.s3,
-    marginBottom: spacing.s4,
-    padding: spacing.s3,
-    borderWidth: 1,
-    borderColor: colors.border,
-    borderRadius: radius.md,
-    backgroundColor: colors.surface,
-  },
-  cardOffline: { borderColor: '#f3d9a4', backgroundColor: '#fdf8ec' },
-  header: { flexDirection: 'row', alignItems: 'center', gap: spacing.s2 },
-  icon: {
-    width: 32,
-    height: 32,
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderRadius: radius.sm,
-    backgroundColor: colors.green50,
-  },
-  iconOffline: { backgroundColor: '#fbeccb' },
-  flex: { flex: 1 },
-  title: { fontSize: 14, fontWeight: '700', color: colors.text },
-  meta: { fontSize: 12, color: colors.muted },
-  warning: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-  warningText: { flex: 1, fontSize: 12, color: colors.danger },
-  action: {
-    minHeight: 42,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: spacing.s2,
-    paddingHorizontal: spacing.s3,
-    borderRadius: radius.sm,
-    borderWidth: 1,
-    borderColor: colors.border,
-    backgroundColor: colors.surface,
-  },
-  actionPrimary: { borderColor: colors.green700, backgroundColor: colors.green700 },
-  actionText: { fontSize: 14, fontWeight: '600', color: colors.text },
-  actionTextPrimary: { color: '#ffffff' },
-  syncHint: { fontSize: 11, lineHeight: 16, color: colors.muted },
-  pill: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 5,
-    marginRight: spacing.s3,
-    paddingHorizontal: 10,
-    paddingVertical: 5,
-    borderRadius: 99,
-    backgroundColor: '#fbeccb',
-  },
-  pillError: { backgroundColor: colors.dangerSoft },
-  pillText: { fontSize: 12, fontWeight: '700', color: '#8a5a00' },
-});
+const makeStyles = ({ colors }: AppTheme) =>
+  StyleSheet.create({
+    card: {
+      gap: spacing.s3,
+      marginHorizontal: spacing.s3,
+      marginBottom: spacing.s4,
+      padding: spacing.s3,
+      borderWidth: 1,
+      borderColor: colors.border,
+      borderRadius: radius.md,
+      backgroundColor: colors.surface,
+    },
+    cardOffline: { borderColor: colors.amberBorder, backgroundColor: colors.amberSurface },
+    header: { flexDirection: 'row', alignItems: 'center', gap: spacing.s2 },
+    icon: {
+      width: 32,
+      height: 32,
+      alignItems: 'center',
+      justifyContent: 'center',
+      borderRadius: radius.sm,
+      backgroundColor: colors.green50,
+    },
+    iconOffline: { backgroundColor: colors.amberSoft },
+    flex: { flex: 1 },
+    title: { fontSize: 14, fontWeight: '700', color: colors.text },
+    meta: { fontSize: 12, color: colors.muted },
+    warning: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+    warningText: { flex: 1, fontSize: 12, color: colors.danger },
+    action: {
+      minHeight: 42,
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'center',
+      gap: spacing.s2,
+      paddingHorizontal: spacing.s3,
+      borderRadius: radius.sm,
+      borderWidth: 1,
+      borderColor: colors.border,
+      backgroundColor: colors.surface,
+    },
+    actionPrimary: { borderColor: colors.primary, backgroundColor: colors.primary },
+    actionText: { fontSize: 14, fontWeight: '600', color: colors.text },
+    actionTextPrimary: { color: colors.onPrimary },
+    syncHint: { fontSize: 11, lineHeight: 16, color: colors.muted },
+    pill: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 5,
+      marginRight: spacing.s3,
+      paddingHorizontal: 10,
+      paddingVertical: 5,
+      borderRadius: 99,
+      backgroundColor: colors.amberSoft,
+    },
+    pillError: { backgroundColor: colors.dangerSoft },
+    pillText: { fontSize: 12, fontWeight: '700', color: colors.amberText },
+  });

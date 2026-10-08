@@ -4,16 +4,44 @@ import { useOwnerData } from '../../context/OwnerDataContext';
 import { Card } from '../../components/ui/Card';
 import { Button } from '../../components/ui/Button';
 import { AsyncState } from '../../components/ui/AsyncState';
-import { previewReport, downloadReport, type ReportSection } from '../../utils/report-pdf';
+import {
+  previewReport,
+  downloadReport,
+  resetReportFolder,
+  type ReportSection,
+} from '../../utils/report-pdf';
+import { Alert } from '../../components/ui/AppAlert';
+import { getFormError } from '../../services/api/client';
 import { text, formatDate, money } from '../../utils/format';
-import { colors, spacing } from '../../theme/tokens';
-import { ui } from '../../theme/ui';
-import { typography } from '../../theme/typography';
+import { spacing } from '../../theme/tokens';
+
+import { useTheme, useThemedStyles, type AppTheme } from '../../theme/ThemeContext';
 
 export function ReportsScreen() {
+  const { colors, typography } = useTheme();
+  const styles = useThemedStyles(makeStyles);
   const { data, loading, error, reload } = useOwnerData();
   const status = loading ? 'loading' : error ? 'error' : !data ? 'empty' : 'success';
   const ranch = text(data?.context?.ranchName, 'Rancho');
+
+  const download = async (title: string, sections: ReportSection[]) => {
+    try {
+      if ((await downloadReport(title, ranch, sections)) !== 'saved') return;
+      Alert.alert('PDF guardado', 'El reporte quedó en la carpeta que elegiste.', [
+        { text: 'Listo' },
+        {
+          text: 'Cambiar carpeta',
+          style: 'cancel',
+          onPress: () => {
+            void resetReportFolder();
+            Alert.alert('Carpeta restablecida', 'La próxima descarga te preguntará dónde guardar.');
+          },
+        },
+      ]);
+    } catch (caught) {
+      Alert.alert('No se pudo guardar', getFormError(caught));
+    }
+  };
 
   const sections: ReportSection[] = useMemo(() => {
     if (!data) return [];
@@ -137,7 +165,7 @@ export function ReportsScreen() {
             />
             <Button
               label="Descargar PDF general"
-              onPress={() => downloadReport('Reporte general del rancho', ranch, sections)}
+              onPress={() => download('Reporte general del rancho', sections)}
             />
           </View>
 
@@ -154,7 +182,7 @@ export function ReportsScreen() {
                 <Button
                   label="Descargar PDF"
                   variant="secondary"
-                  onPress={() => downloadReport(`Reporte de ${section.title}`, ranch, [section])}
+                  onPress={() => download(`Reporte de ${section.title}`, [section])}
                 />
               </View>
             </Card>
@@ -165,11 +193,12 @@ export function ReportsScreen() {
   );
 }
 
-const styles = StyleSheet.create({
-  page: ui.page,
-  content: { ...ui.content },
-  actionsRow: { flexDirection: 'row', gap: spacing.s2, flexWrap: 'wrap' },
-  sectionCard: { gap: spacing.s2 },
-  sectionTitle: { fontSize: 16, fontWeight: '700', color: colors.text },
-  sectionCount: { fontSize: 12, color: colors.muted },
-});
+const makeStyles = ({ colors, ui }: AppTheme) =>
+  StyleSheet.create({
+    page: ui.page,
+    content: { ...ui.content },
+    actionsRow: { flexDirection: 'row', gap: spacing.s2, flexWrap: 'wrap' },
+    sectionCard: { gap: spacing.s2 },
+    sectionTitle: { fontSize: 16, fontWeight: '700', color: colors.text },
+    sectionCount: { fontSize: 12, color: colors.muted },
+  });

@@ -13,11 +13,13 @@ import { Badge } from '../../components/ui/Badge';
 import { Notice } from '../../components/ui/Notice';
 import { AsyncState } from '../../components/ui/AsyncState';
 import { text } from '../../utils/format';
-import { colors, spacing } from '../../theme/tokens';
-import { ui } from '../../theme/ui';
-import { typography } from '../../theme/typography';
+import { spacing } from '../../theme/tokens';
+
+import { useTheme, useThemedStyles, type AppTheme } from '../../theme/ThemeContext';
 
 export function AdminSupportAgentsScreen() {
+  const { colors, typography } = useTheme();
+  const styles = useThemedStyles(makeStyles);
   const { data, loading, error, reload } = useAdminData();
   const { token } = useAuth();
   const [modalOpen, setModalOpen] = useState(false);
@@ -26,9 +28,7 @@ export function AdminSupportAgentsScreen() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [saving, setSaving] = useState(false);
-  const [notice, setNotice] = useState<{ kind: 'success' | 'error'; message: string } | null>(
-    null,
-  );
+  const [notice, setNotice] = useState<{ kind: 'success' | 'error'; message: string } | null>(null);
 
   const status = loading ? 'loading' : error ? 'error' : !data ? 'empty' : 'success';
 
@@ -49,7 +49,10 @@ export function AdminSupportAgentsScreen() {
       !email.trim() ||
       password.length < 8
     ) {
-      setNotice({ kind: 'error', message: 'Completa todos los campos (contraseña mín. 8 caracteres).' });
+      setNotice({
+        kind: 'error',
+        message: 'Completa todos los campos (contraseña mín. 8 caracteres).',
+      });
       return;
     }
     setSaving(true);
@@ -106,8 +109,18 @@ export function AdminSupportAgentsScreen() {
             </Pressable>
           </View>
           {notice && <Notice kind={notice.kind} message={notice.message} />}
-          <TextField label="Nombre" value={firstName} onChangeText={setFirstName} autoCapitalize="words" />
-          <TextField label="Apellido" value={lastName} onChangeText={setLastName} autoCapitalize="words" />
+          <TextField
+            label="Nombre"
+            value={firstName}
+            onChangeText={setFirstName}
+            autoCapitalize="words"
+          />
+          <TextField
+            label="Apellido"
+            value={lastName}
+            onChangeText={setLastName}
+            autoCapitalize="words"
+          />
           <TextField
             label="Correo"
             value={email}
@@ -123,13 +136,19 @@ export function AdminSupportAgentsScreen() {
   );
 }
 
-const styles = StyleSheet.create({
-  page: ui.page,
-  content: { ...ui.content },
-  row: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  primary: { fontSize: 15, fontWeight: '700', color: colors.text },
-  meta: { fontSize: 13, color: colors.muted },
-  fabWrap: { position: 'absolute', bottom: spacing.s4, left: spacing.s4, right: spacing.s4 },
-  modalPage: ui.modalPage,
-  modalContent: ui.modalContent,
-});
+const makeStyles = ({ colors, ui, bottomInset }: AppTheme) =>
+  StyleSheet.create({
+    page: ui.page,
+    content: { ...ui.content },
+    row: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+    primary: { fontSize: 15, fontWeight: '700', color: colors.text },
+    meta: { fontSize: 13, color: colors.muted },
+    fabWrap: {
+      position: 'absolute',
+      bottom: spacing.s4 + bottomInset,
+      left: spacing.s4,
+      right: spacing.s4,
+    },
+    modalPage: ui.modalPage,
+    modalContent: ui.modalContent,
+  });

@@ -8,10 +8,13 @@ import { Button } from '../../components/ui/Button';
 import { Badge } from '../../components/ui/Badge';
 import { AsyncState } from '../../components/ui/AsyncState';
 import { text } from '../../utils/format';
-import { colors, spacing } from '../../theme/tokens';
-import { ui } from '../../theme/ui';
+import { spacing } from '../../theme/tokens';
+
+import { useTheme, useThemedStyles, type AppTheme } from '../../theme/ThemeContext';
 
 export function NotificationsScreen() {
+  const { colors } = useTheme();
+  const styles = useThemedStyles(makeStyles);
   const { data, loading, error, reload } = useOwnerData();
   const { token } = useAuth();
 
@@ -50,12 +53,13 @@ export function NotificationsScreen() {
   );
 }
 
-const styles = StyleSheet.create({
-  page: ui.page,
-  content: { ...ui.content },
-  card: { flexDirection: 'row', alignItems: 'flex-start', gap: spacing.s3 },
-  cardRead: { opacity: 0.6 },
-  title: { fontSize: 15, fontWeight: '700', color: colors.text },
-  body: { fontSize: 13, color: colors.muted, marginTop: 2 },
-  emptyText: { color: colors.muted, textAlign: 'center', marginTop: spacing.s5, fontSize: 14 },
-});
+const makeStyles = ({ colors, ui }: AppTheme) =>
+  StyleSheet.create({
+    page: ui.page,
+    content: { ...ui.content },
+    card: { flexDirection: 'row', alignItems: 'flex-start', gap: spacing.s3 },
+    cardRead: { opacity: 0.6 },
+    title: { fontSize: 15, fontWeight: '700', color: colors.text },
+    body: { fontSize: 13, color: colors.muted, marginTop: 2 },
+    emptyText: { color: colors.muted, textAlign: 'center', marginTop: spacing.s5, fontSize: 14 },
+  });

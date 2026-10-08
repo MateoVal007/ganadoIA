@@ -4,10 +4,12 @@ import { Card } from '../../components/ui/Card';
 import { Badge } from '../../components/ui/Badge';
 import { AsyncState } from '../../components/ui/AsyncState';
 import { text, formatDate } from '../../utils/format';
-import { colors, spacing } from '../../theme/tokens';
-import { ui } from '../../theme/ui';
+import { spacing } from '../../theme/tokens';
+
+import { useThemedStyles, type AppTheme } from '../../theme/ThemeContext';
 
 export function AdminSubscriptionsScreen() {
+  const styles = useThemedStyles(makeStyles);
   const { data, loading, error, reload } = useAdminData();
   const status = loading ? 'loading' : error ? 'error' : !data ? 'empty' : 'success';
 
@@ -41,10 +43,11 @@ export function AdminSubscriptionsScreen() {
   );
 }
 
-const styles = StyleSheet.create({
-  page: ui.page,
-  content: { ...ui.content },
-  row: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  primary: { fontSize: 15, fontWeight: '700', color: colors.text },
-  meta: { fontSize: 13, color: colors.muted },
-});
+const makeStyles = ({ colors, ui }: AppTheme) =>
+  StyleSheet.create({
+    page: ui.page,
+    content: { ...ui.content },
+    row: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+    primary: { fontSize: 15, fontWeight: '700', color: colors.text },
+    meta: { fontSize: 13, color: colors.muted },
+  });

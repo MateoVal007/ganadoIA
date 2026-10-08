@@ -1,7 +1,7 @@
 import { apiRequest } from '../api/client';
 
 export type FeedingObjective =
-  | 'MAINTENANCE' | 'GROWTH' | 'FATTENING' | 'REPRODUCTION' | 'MILK' | 'RECOVERY' | 'OTHER';
+  'MAINTENANCE' | 'GROWTH' | 'FATTENING' | 'REPRODUCTION' | 'MILK' | 'RECOVERY' | 'OTHER';
 
 export type FeedingPlanInput = {
   ranchId: number;

@@ -1,12 +1,16 @@
 import { useState } from 'react';
 import { Pressable, Text, TextInput, View, StyleSheet, type TextInputProps } from 'react-native';
 import { Eye, EyeOff } from 'lucide-react-native';
-import { colors, radius, spacing } from '../../theme/tokens';
-import { fieldStyles } from './TextField';
+import { radius, spacing } from '../../theme/tokens';
+import { makeFieldStyles } from './TextField';
+import { useTheme, useThemedStyles, type AppTheme } from '../../theme/ThemeContext';
 
 type Props = Omit<TextInputProps, 'secureTextEntry'> & { label: string; error?: string };
 
 export function PasswordField({ label, error, style, onFocus, onBlur, ...props }: Props) {
+  const { colors } = useTheme();
+  const styles = useThemedStyles(makeStyles);
+  const fieldStyles = useThemedStyles(makeFieldStyles);
   const [visible, setVisible] = useState(false);
   const [focused, setFocused] = useState(false);
   return (
@@ -55,21 +59,22 @@ export function PasswordField({ label, error, style, onFocus, onBlur, ...props }
   );
 }
 
-const styles = StyleSheet.create({
-  wrap: { gap: 6 },
-  label: { fontSize: 14, fontWeight: '600', color: colors.text },
-  row: { justifyContent: 'center' },
-  input: { paddingRight: 52 },
-  inputError: { borderColor: colors.danger },
-  toggle: {
-    position: 'absolute',
-    right: 4,
-    width: 44,
-    height: 44,
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderRadius: radius.sm,
-  },
-  togglePressed: { backgroundColor: colors.green50 },
-  error: { fontSize: 13, color: colors.danger, marginTop: spacing.s1 / 2 },
-});
+const makeStyles = ({ colors }: AppTheme) =>
+  StyleSheet.create({
+    wrap: { gap: 6 },
+    label: { fontSize: 14, fontWeight: '600', color: colors.text },
+    row: { justifyContent: 'center' },
+    input: { paddingRight: 52 },
+    inputError: { borderColor: colors.danger },
+    toggle: {
+      position: 'absolute',
+      right: 4,
+      width: 44,
+      height: 44,
+      alignItems: 'center',
+      justifyContent: 'center',
+      borderRadius: radius.sm,
+    },
+    togglePressed: { backgroundColor: colors.green50 },
+    error: { fontSize: 13, color: colors.danger, marginTop: spacing.s1 / 2 },
+  });

@@ -16,9 +16,10 @@ import { Badge } from '../../components/ui/Badge';
 import { Notice } from '../../components/ui/Notice';
 import { AsyncState } from '../../components/ui/AsyncState';
 import { text, num, formatDate } from '../../utils/format';
-import { colors, spacing, radius } from '../../theme/tokens';
-import { ui } from '../../theme/ui';
-import { typography } from '../../theme/typography';
+import { spacing, radius } from '../../theme/tokens';
+
+import { useTheme, useThemedStyles, type AppTheme } from '../../theme/ThemeContext';
+import { SelectField } from '../../components/ui/SelectField';
 
 const objectives: Array<{ value: FeedingObjective; label: string }> = [
   { value: 'MAINTENANCE', label: 'Mantenimiento' },
@@ -46,15 +47,15 @@ const emptyForm: FormState = {
 };
 
 export function FeedingScreen() {
+  const { colors, typography } = useTheme();
+  const styles = useThemedStyles(makeStyles);
   const { data, loading, error, reload } = useOwnerData();
   const { user, token } = useAuth();
   const [modalOpen, setModalOpen] = useState(false);
   const [editingId, setEditingId] = useState<number | null>(null);
   const [form, setForm] = useState<FormState>(emptyForm);
   const [saving, setSaving] = useState(false);
-  const [notice, setNotice] = useState<{ kind: 'success' | 'error'; message: string } | null>(
-    null,
-  );
+  const [notice, setNotice] = useState<{ kind: 'success' | 'error'; message: string } | null>(null);
 
   const canWrite = user?.role === 'FIELD_COLLABORATOR';
   const ranchId = data ? num(data.context?.ranchId) : 0;
@@ -173,24 +174,14 @@ export function FeedingScreen() {
             onChangeText={(v) => setForm((f) => ({ ...f, name: v }))}
             maxLength={150}
           />
-          <View style={{ gap: spacing.s1 }}>
-            <Text style={styles.label}>Objetivo</Text>
-            <View style={styles.chipRow}>
-              {objectives.map((item) => (
-                <Pressable
-                  key={item.value}
-                  onPress={() => setForm((f) => ({ ...f, objective: item.value }))}
-                  style={[styles.chip, form.objective === item.value && styles.chipActive]}
-                >
-                  <Text
-                    style={form.objective === item.value ? styles.chipTextActive : styles.chipText}
-                  >
-                    {item.label}
-                  </Text>
-                </Pressable>
-              ))}
-            </View>
-          </View>
+          <SelectField
+            label="Objetivo"
+            value={form.objective}
+            options={objectives}
+            onChange={(objective) =>
+              setForm((f) => ({ ...f, objective: objective as FeedingObjective }))
+            }
+          />
           <TextField
             label="Fecha inicial (AAAA-MM-DD, opcional)"
             value={form.startDate}
@@ -209,36 +200,56 @@ export function FeedingScreen() {
             onChangeText={(v) => setForm((f) => ({ ...f, description: v }))}
             multiline
           />
-          <Button label={saving ? 'Guardando…' : 'Guardar plan'} onPress={submit} disabled={saving} />
+          <Button
+            label={saving ? 'Guardando…' : 'Guardar plan'}
+            onPress={submit}
+            disabled={saving}
+          />
         </ScrollView>
       </Modal>
     </View>
   );
 }
 
-const styles = StyleSheet.create({
-  page: ui.page,
-  content: { ...ui.content },
-  planCard: { gap: spacing.s2 },
-  planHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', gap: spacing.s2 },
-  planName: { fontSize: 16, fontWeight: '700', color: colors.text, flex: 1 },
-  planMeta: { fontSize: 13, color: colors.muted },
-  emptyText: { color: colors.muted, textAlign: 'center', marginTop: spacing.s5, fontSize: 14 },
-  fabWrap: { position: 'absolute', bottom: spacing.s4, left: spacing.s4, right: spacing.s4 },
-  modalPage: ui.modalPage,
-  modalContent: ui.modalContent,
-  modalHeader: { ...ui.modalHeader, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  label: { fontSize: 14, fontWeight: '600', color: colors.text },
-  chipRow: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.s2 },
-  chip: {
-    minHeight: 44,
-    paddingHorizontal: spacing.s3,
-    borderRadius: radius.sm,
-    borderWidth: 1,
-    borderColor: colors.border,
-    justifyContent: 'center',
-  },
-  chipActive: { backgroundColor: colors.green600, borderColor: colors.green600 },
-  chipText: { color: colors.text, fontWeight: '600' },
-  chipTextActive: { color: '#fff', fontWeight: '700' },
-});
+const makeStyles = ({ colors, ui, bottomInset }: AppTheme) =>
+  StyleSheet.create({
+    page: ui.page,
+    content: { ...ui.content },
+    planCard: { gap: spacing.s2 },
+    planHeader: {
+      flexDirection: 'row',
+      justifyContent: 'space-between',
+      alignItems: 'flex-start',
+      gap: spacing.s2,
+    },
+    planName: { fontSize: 16, fontWeight: '700', color: colors.text, flex: 1 },
+    planMeta: { fontSize: 13, color: colors.muted },
+    emptyText: { color: colors.muted, textAlign: 'center', marginTop: spacing.s5, fontSize: 14 },
+    fabWrap: {
+      position: 'absolute',
+      bottom: spacing.s4 + bottomInset,
+      left: spacing.s4,
+      right: spacing.s4,
+    },
+    modalPage: ui.modalPage,
+    modalContent: ui.modalContent,
+    modalHeader: {
+      ...ui.modalHeader,
+      flexDirection: 'row',
+      justifyContent: 'space-between',
+      alignItems: 'center',
+    },
+    label: { fontSize: 14, fontWeight: '600', color: colors.text },
+    chipRow: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.s2 },
+    chip: {
+      minHeight: 44,
+      paddingHorizontal: spacing.s3,
+      borderRadius: radius.sm,
+      borderWidth: 1,
+      borderColor: colors.border,
+      justifyContent: 'center',
+    },
+    chipActive: { backgroundColor: colors.green600, borderColor: colors.green600 },
+    chipText: { color: colors.text, fontWeight: '600' },
+    chipTextActive: { color: colors.onPrimary, fontWeight: '700' },
+  });

@@ -1,17 +1,67 @@
 import { useEffect, useRef, useState } from 'react';
-import { Pressable, StyleSheet, Text, TextInput, View, type GestureResponderEvent } from 'react-native';
+import {
+  Pressable,
+  StyleSheet,
+  Text,
+  TextInput,
+  View,
+  type GestureResponderEvent,
+} from 'react-native';
 import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
 import { clampChannel, hexToHsv, hsvToHex, hsvToRgb, type Hsv } from '../../utils/color';
-import { colors, radius, spacing } from '../../theme/tokens';
+import { radius, spacing } from '../../theme/tokens';
+import { useThemedStyles, type AppTheme } from '../../theme/ThemeContext';
 
 // Paleta básica al estilo del editor de colores de Windows / Paint (igual que en la web).
 const BASIC_COLORS = [
-  '#f28b82', '#e53935', '#8d4b4b', '#a0453f', '#3e0a0a', '#a7ffff', '#6ef7ff', '#3b82f6',
-  '#1027ff', '#0a1a99', '#1e3a8a', '#0a1580', '#fff59d', '#ffeb3b', '#f4a261', '#f28b5b',
-  '#7a4a12', '#7a7a1a', '#8a8af0', '#7b2ff7', '#3a7fbf', '#0a0a4a', '#5b1a6b', '#3d0a4a',
-  '#a7f59a', '#a3f04a', '#76e34a', '#7cf06a', '#6ef08f', '#8a8a4a', '#f29ac2', '#f29af0',
-  '#e23ff0', '#e0367a', '#8a8ac2', '#7a1a4a', '#3b7a1a', '#3a7a4a', '#3a7a7a', '#4a8a8a',
-  '#1a3a0a', '#1a4a4a', '#7a1a7a', '#3a1a7a', '#000000', '#808080', '#c0c0c0', '#ffffff',
+  '#f28b82',
+  '#e53935',
+  '#8d4b4b',
+  '#a0453f',
+  '#3e0a0a',
+  '#a7ffff',
+  '#6ef7ff',
+  '#3b82f6',
+  '#1027ff',
+  '#0a1a99',
+  '#1e3a8a',
+  '#0a1580',
+  '#fff59d',
+  '#ffeb3b',
+  '#f4a261',
+  '#f28b5b',
+  '#7a4a12',
+  '#7a7a1a',
+  '#8a8af0',
+  '#7b2ff7',
+  '#3a7fbf',
+  '#0a0a4a',
+  '#5b1a6b',
+  '#3d0a4a',
+  '#a7f59a',
+  '#a3f04a',
+  '#76e34a',
+  '#7cf06a',
+  '#6ef08f',
+  '#8a8a4a',
+  '#f29ac2',
+  '#f29af0',
+  '#e23ff0',
+  '#e0367a',
+  '#8a8ac2',
+  '#7a1a4a',
+  '#3b7a1a',
+  '#3a7a4a',
+  '#3a7a7a',
+  '#4a8a8a',
+  '#1a3a0a',
+  '#1a4a4a',
+  '#7a1a7a',
+  '#3a1a7a',
+  '#000000',
+  '#808080',
+  '#c0c0c0',
+  '#ffffff',
 ];
 const HUES = ['#ff0000', '#ffff00', '#00ff00', '#00ffff', '#0000ff', '#ff00ff', '#ff0000'];
 
@@ -22,6 +72,7 @@ type Props = { value: string; onChange: (hex: string) => void };
  * la barra ajusta el brillo y el campo acepta el código exacto.
  */
 export function ColorPicker({ value, onChange }: Props) {
+  const styles = useThemedStyles(makeStyles);
   const [hsv, setHsv] = useState<Hsv>(() => hexToHsv(value) ?? { h: 150, s: 0.7, v: 0.55 });
   const [hexDraft, setHexDraft] = useState(value);
   const spectrumSize = useRef({ width: 1, height: 1 });
@@ -39,7 +90,11 @@ export function ColorPicker({ value, onChange }: Props) {
   }, [value]);
 
   const emit = (next: Hsv) => {
-    const normalized = { h: (next.h + 360) % 360, s: clampChannel(next.s, 1), v: clampChannel(next.v, 1) };
+    const normalized = {
+      h: (next.h + 360) % 360,
+      s: clampChannel(next.s, 1),
+      v: clampChannel(next.v, 1),
+    };
     setHsv(normalized);
     const nextHex = hsvToHex(normalized);
     setHexDraft(nextHex);
@@ -76,7 +131,9 @@ export function ColorPicker({ value, onChange }: Props) {
         accessible
         accessibilityRole="adjustable"
         accessibilityLabel="Tono y saturación"
-        accessibilityValue={{ text: `Tono ${Math.round(hsv.h)} grados, saturación ${Math.round(hsv.s * 100)} %` }}
+        accessibilityValue={{
+          text: `Tono ${Math.round(hsv.h)} grados, saturación ${Math.round(hsv.s * 100)} %`,
+        }}
         accessibilityActions={[{ name: 'increment' }, { name: 'decrement' }]}
         onAccessibilityAction={(event) =>
           emit({ ...hsv, h: hsv.h + (event.nativeEvent.actionName === 'increment' ? 10 : -10) })
@@ -181,75 +238,76 @@ export function ColorPicker({ value, onChange }: Props) {
   );
 }
 
-const styles = StyleSheet.create({
-  picker: { gap: spacing.s3 },
-  spectrum: {
-    height: 190,
-    overflow: 'hidden',
-    borderRadius: radius.md,
-    borderWidth: 1,
-    borderColor: colors.border,
-  },
-  marker: {
-    position: 'absolute',
-    width: 22,
-    height: 22,
-    marginLeft: -11,
-    marginTop: -11,
-    borderRadius: 11,
-    borderWidth: 2,
-    borderColor: '#ffffff',
-    shadowColor: '#000',
-    shadowOpacity: 0.4,
-    shadowRadius: 3,
-    shadowOffset: { width: 0, height: 1 },
-    elevation: 3,
-  },
-  bar: { height: 28, justifyContent: 'center' },
-  thumb: {
-    position: 'absolute',
-    width: 26,
-    height: 26,
-    marginLeft: -13,
-    borderRadius: 13,
-    borderWidth: 3,
-    borderColor: '#ffffff',
-    backgroundColor: '#1d2024',
-    shadowColor: '#000',
-    shadowOpacity: 0.35,
-    shadowRadius: 3,
-    shadowOffset: { width: 0, height: 1 },
-    elevation: 3,
-  },
-  valueRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.s3 },
-  swatchPreview: {
-    width: 44,
-    height: 44,
-    borderRadius: radius.sm,
-    borderWidth: 1,
-    borderColor: colors.border,
-  },
-  hexInput: {
-    width: 110,
-    minHeight: 44,
-    paddingHorizontal: spacing.s3,
-    borderWidth: 1,
-    borderColor: colors.inputBorder,
-    borderRadius: radius.sm,
-    backgroundColor: colors.surface,
-    color: colors.text,
-    fontSize: 15,
-    fontVariant: ['tabular-nums'],
-  },
-  rgb: { flex: 1, fontSize: 13, color: colors.muted, fontVariant: ['tabular-nums'] },
-  paletteTitle: { fontSize: 13, fontWeight: '600', color: colors.text },
-  swatches: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
-  swatch: {
-    width: 30,
-    height: 30,
-    borderRadius: 15,
-    borderWidth: 1,
-    borderColor: 'rgba(0,0,0,0.18)',
-  },
-  swatchSelected: { borderWidth: 3, borderColor: colors.green600 },
-});
+const makeStyles = ({ colors }: AppTheme) =>
+  StyleSheet.create({
+    picker: { gap: spacing.s3 },
+    spectrum: {
+      height: 190,
+      overflow: 'hidden',
+      borderRadius: radius.md,
+      borderWidth: 1,
+      borderColor: colors.border,
+    },
+    marker: {
+      position: 'absolute',
+      width: 22,
+      height: 22,
+      marginLeft: -11,
+      marginTop: -11,
+      borderRadius: 11,
+      borderWidth: 2,
+      borderColor: '#ffffff',
+      shadowColor: '#000',
+      shadowOpacity: 0.4,
+      shadowRadius: 3,
+      shadowOffset: { width: 0, height: 1 },
+      elevation: 3,
+    },
+    bar: { height: 28, justifyContent: 'center' },
+    thumb: {
+      position: 'absolute',
+      width: 26,
+      height: 26,
+      marginLeft: -13,
+      borderRadius: 13,
+      borderWidth: 3,
+      borderColor: '#ffffff',
+      backgroundColor: '#1d2024',
+      shadowColor: '#000',
+      shadowOpacity: 0.35,
+      shadowRadius: 3,
+      shadowOffset: { width: 0, height: 1 },
+      elevation: 3,
+    },
+    valueRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.s3 },
+    swatchPreview: {
+      width: 44,
+      height: 44,
+      borderRadius: radius.sm,
+      borderWidth: 1,
+      borderColor: colors.border,
+    },
+    hexInput: {
+      width: 110,
+      minHeight: 44,
+      paddingHorizontal: spacing.s3,
+      borderWidth: 1,
+      borderColor: colors.inputBorder,
+      borderRadius: radius.sm,
+      backgroundColor: colors.surface,
+      color: colors.text,
+      fontSize: 15,
+      fontVariant: ['tabular-nums'],
+    },
+    rgb: { flex: 1, fontSize: 13, color: colors.muted, fontVariant: ['tabular-nums'] },
+    paletteTitle: { fontSize: 13, fontWeight: '600', color: colors.text },
+    swatches: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
+    swatch: {
+      width: 30,
+      height: 30,
+      borderRadius: 15,
+      borderWidth: 1,
+      borderColor: 'rgba(0,0,0,0.18)',
+    },
+    swatchSelected: { borderWidth: 3, borderColor: colors.green600 },
+  });

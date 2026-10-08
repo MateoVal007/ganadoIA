@@ -15,10 +15,11 @@ import { TextField } from '../../components/ui/TextField';
 import { Notice } from '../../components/ui/Notice';
 import { AsyncState } from '../../components/ui/AsyncState';
 import { text, num, money, formatDate } from '../../utils/format';
-import { colors, spacing, radius } from '../../theme/tokens';
-import { ui } from '../../theme/ui';
-import { typography } from '../../theme/typography';
+import { spacing, radius } from '../../theme/tokens';
+
 import { accountCountry, localCurrencyFor } from '../../utils/account';
+import { useTheme, useThemedStyles, type AppTheme } from '../../theme/ThemeContext';
+import { SelectField } from '../../components/ui/SelectField';
 
 const incomeCategories = [
   'Venta de ganado',
@@ -64,6 +65,8 @@ const emptyForm: FormState = {
 };
 
 export function FinancesScreen() {
+  const { colors, typography } = useTheme();
+  const styles = useThemedStyles(makeStyles);
   const { data, loading, error, reload } = useOwnerData();
   const { user, token } = useAuth();
   // Las finanzas se registran siempre en la moneda local de la cuenta.
@@ -238,34 +241,15 @@ export function FinancesScreen() {
               ))}
             </View>
           </View>
-          <View style={{ gap: spacing.s1 }}>
-            <Text style={styles.label}>Categoría</Text>
-            <View style={styles.chipRow}>
-              {categoryOptions.map((category) => (
-                <Pressable
-                  key={category}
-                  onPress={() => setForm((f) => ({ ...f, category }))}
-                  style={[styles.chip, form.category === category && styles.chipActive]}
-                >
-                  <Text
-                    style={form.category === category ? styles.chipTextActive : styles.chipText}
-                  >
-                    {category}
-                  </Text>
-                </Pressable>
-              ))}
-              <Pressable
-                onPress={() => setForm((f) => ({ ...f, category: '__OTHER__' }))}
-                style={[styles.chip, form.category === '__OTHER__' && styles.chipActive]}
-              >
-                <Text
-                  style={form.category === '__OTHER__' ? styles.chipTextActive : styles.chipText}
-                >
-                  Otra (escribir)
-                </Text>
-              </Pressable>
-            </View>
-          </View>
+          <SelectField
+            label="Categoría"
+            value={form.category}
+            options={[
+              ...categoryOptions.map((category) => ({ value: category, label: category })),
+              { value: '__OTHER__', label: 'Otra (escribir)' },
+            ]}
+            onChange={(category) => setForm((f) => ({ ...f, category }))}
+          />
           {form.category === '__OTHER__' && (
             <TextField
               label="Nueva categoría"
@@ -320,39 +304,45 @@ export function FinancesScreen() {
   );
 }
 
-const styles = StyleSheet.create({
-  page: ui.page,
-  content: { ...ui.content },
-  metrics: { ...ui.metrics, flexDirection: 'row', flexWrap: 'wrap', gap: spacing.s3 },
-  metricCard: { ...ui.metricCard, flexBasis: '31%', flexGrow: 1 },
-  metricLabel: ui.metricLabel,
-  metricValue: ui.metricValue,
-  financeCard: { gap: spacing.s1 },
-  financeHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  financeCategory: { fontSize: 15, fontWeight: '700', color: colors.text },
-  financeAmount: { fontSize: 15, fontWeight: '700' },
-  financeMeta: { fontSize: 13, color: colors.muted },
-  emptyText: { color: colors.muted, textAlign: 'center', marginTop: spacing.s5, fontSize: 14 },
-  fabWrap: { position: 'absolute', bottom: spacing.s4, left: spacing.s4, right: spacing.s4 },
-  modalPage: ui.modalPage,
-  modalContent: ui.modalContent,
-  modalHeader: {
-    ...ui.modalHeader,
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-  },
-  label: { fontSize: 14, fontWeight: '600', color: colors.text },
-  chipRow: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.s2 },
-  chip: {
-    minHeight: 44,
-    paddingHorizontal: spacing.s3,
-    borderRadius: radius.sm,
-    borderWidth: 1,
-    borderColor: colors.border,
-    justifyContent: 'center',
-  },
-  chipActive: { backgroundColor: colors.green600, borderColor: colors.green600 },
-  chipText: { color: colors.text, fontWeight: '600' },
-  chipTextActive: { color: '#fff', fontWeight: '700' },
-});
+const makeStyles = ({ colors, ui, bottomInset }: AppTheme) =>
+  StyleSheet.create({
+    page: ui.page,
+    content: { ...ui.content },
+    metrics: { ...ui.metrics, flexDirection: 'row', flexWrap: 'wrap', gap: spacing.s3 },
+    metricCard: { ...ui.metricCard, flexBasis: '31%', flexGrow: 1 },
+    metricLabel: ui.metricLabel,
+    metricValue: ui.metricValue,
+    financeCard: { gap: spacing.s1 },
+    financeHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+    financeCategory: { fontSize: 15, fontWeight: '700', color: colors.text },
+    financeAmount: { fontSize: 15, fontWeight: '700' },
+    financeMeta: { fontSize: 13, color: colors.muted },
+    emptyText: { color: colors.muted, textAlign: 'center', marginTop: spacing.s5, fontSize: 14 },
+    fabWrap: {
+      position: 'absolute',
+      bottom: spacing.s4 + bottomInset,
+      left: spacing.s4,
+      right: spacing.s4,
+    },
+    modalPage: ui.modalPage,
+    modalContent: ui.modalContent,
+    modalHeader: {
+      ...ui.modalHeader,
+      flexDirection: 'row',
+      justifyContent: 'space-between',
+      alignItems: 'center',
+    },
+    label: { fontSize: 14, fontWeight: '600', color: colors.text },
+    chipRow: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.s2 },
+    chip: {
+      minHeight: 44,
+      paddingHorizontal: spacing.s3,
+      borderRadius: radius.sm,
+      borderWidth: 1,
+      borderColor: colors.border,
+      justifyContent: 'center',
+    },
+    chipActive: { backgroundColor: colors.green600, borderColor: colors.green600 },
+    chipText: { color: colors.text, fontWeight: '600' },
+    chipTextActive: { color: colors.onPrimary, fontWeight: '700' },
+  });

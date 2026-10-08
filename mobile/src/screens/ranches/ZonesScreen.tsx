@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Modal, Pressable, ScrollView, Text, View, StyleSheet } from 'react-native';
-import { X } from 'lucide-react-native';
+import { X, Pencil } from 'lucide-react-native';
 import { useOwnerData } from '../../context/OwnerDataContext';
 import { useAuth } from '../../context/AuthContext';
 import { zonesApi, type ZoneInput, type ZoneType } from '../../services/owner/zones.api';
@@ -11,9 +11,10 @@ import { TextField } from '../../components/ui/TextField';
 import { Notice } from '../../components/ui/Notice';
 import { AsyncState } from '../../components/ui/AsyncState';
 import { text, num } from '../../utils/format';
-import { colors, spacing, radius } from '../../theme/tokens';
-import { ui } from '../../theme/ui';
-import { typography } from '../../theme/typography';
+import { spacing, radius } from '../../theme/tokens';
+
+import { useTheme, useThemedStyles, type AppTheme } from '../../theme/ThemeContext';
+import { SelectField } from '../../components/ui/SelectField';
 
 const zoneTypes: Array<{ value: ZoneType; label: string }> = [
   { value: 'GRAZING', label: 'Pastoreo' },
@@ -29,15 +30,15 @@ type FormState = { name: string; zoneType: ZoneType; capacity: string; descripti
 const emptyForm: FormState = { name: '', zoneType: 'GRAZING', capacity: '', description: '' };
 
 export function ZonesScreen() {
+  const { colors, typography } = useTheme();
+  const styles = useThemedStyles(makeStyles);
   const { data, loading, error, reload } = useOwnerData();
   const { user, token } = useAuth();
   const [modalOpen, setModalOpen] = useState(false);
   const [editingId, setEditingId] = useState<number | null>(null);
   const [form, setForm] = useState<FormState>(emptyForm);
   const [saving, setSaving] = useState(false);
-  const [notice, setNotice] = useState<{ kind: 'success' | 'error'; message: string } | null>(
-    null,
-  );
+  const [notice, setNotice] = useState<{ kind: 'success' | 'error'; message: string } | null>(null);
 
   const canManage = !!user && ['RANCH_OWNER', 'CO_OWNER'].includes(user.role);
   const ranchId = data ? num(data.context?.ranchId) : 0;
@@ -139,7 +140,8 @@ export function ZonesScreen() {
                     {canManage && (
                       <Button
                         label="Editar zona"
-                        variant="secondary"
+                        variant="soft"
+                        icon={Pencil}
                         onPress={() => openEdit(zone)}
                       />
                     )}
@@ -177,24 +179,12 @@ export function ZonesScreen() {
             placeholder="Ej. Potrero Norte"
             maxLength={150}
           />
-          <View style={{ gap: spacing.s1 }}>
-            <Text style={styles.label}>Tipo</Text>
-            <View style={styles.chipRow}>
-              {zoneTypes.map((item) => (
-                <Pressable
-                  key={item.value}
-                  onPress={() => setForm((f) => ({ ...f, zoneType: item.value }))}
-                  style={[styles.chip, form.zoneType === item.value && styles.chipActive]}
-                >
-                  <Text
-                    style={form.zoneType === item.value ? styles.chipTextActive : styles.chipText}
-                  >
-                    {item.label}
-                  </Text>
-                </Pressable>
-              ))}
-            </View>
-          </View>
+          <SelectField
+            label="Tipo"
+            value={form.zoneType}
+            options={zoneTypes}
+            onChange={(zoneType) => setForm((f) => ({ ...f, zoneType: zoneType as ZoneType }))}
+          />
           <TextField
             label="Capacidad de animales"
             value={form.capacity}
@@ -210,7 +200,11 @@ export function ZonesScreen() {
             multiline
             maxLength={1000}
           />
-          <Button label={saving ? 'Guardando…' : 'Guardar zona'} onPress={submit} disabled={saving} />
+          <Button
+            label={saving ? 'Guardando…' : 'Guardar zona'}
+            onPress={submit}
+            disabled={saving}
+          />
         </ScrollView>
       </Modal>
     </View>
@@ -218,6 +212,7 @@ export function ZonesScreen() {
 }
 
 function MetricTile({ label, value }: { label: string; value: string }) {
+  const styles = useThemedStyles(makeStyles);
   return (
     <Card style={styles.metricCard}>
       <Text style={styles.metricLabel}>{label}</Text>
@@ -226,36 +221,58 @@ function MetricTile({ label, value }: { label: string; value: string }) {
   );
 }
 
-const styles = StyleSheet.create({
-  page: ui.page,
-  content: { ...ui.content },
-  metrics: { ...ui.metrics, flexDirection: 'row', flexWrap: 'wrap', gap: spacing.s3, marginBottom: spacing.s2 },
-  metricCard: { ...ui.metricCard, flexBasis: '31%', flexGrow: 1 },
-  metricLabel: ui.metricLabel,
-  metricValue: ui.metricValue,
-  zoneCard: { gap: spacing.s2 },
-  zoneHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start' },
-  zoneName: { fontSize: 16, fontWeight: '700', color: colors.text },
-  zoneMeta: { fontSize: 13, color: colors.muted },
-  zoneOccupancy: { fontSize: 15, fontWeight: '700', color: colors.text },
-  track: { height: 8, borderRadius: 99, backgroundColor: colors.surfaceMuted, overflow: 'hidden' },
-  trackFill: { height: '100%', backgroundColor: colors.green600 },
-  emptyText: { color: colors.muted, textAlign: 'center', marginTop: spacing.s5, fontSize: 14 },
-  fabWrap: { position: 'absolute', bottom: spacing.s4, left: spacing.s4, right: spacing.s4 },
-  modalPage: ui.modalPage,
-  modalContent: ui.modalContent,
-  modalHeader: { ...ui.modalHeader, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  label: { fontSize: 14, fontWeight: '600', color: colors.text },
-  chipRow: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.s2 },
-  chip: {
-    minHeight: 44,
-    paddingHorizontal: spacing.s3,
-    borderRadius: radius.sm,
-    borderWidth: 1,
-    borderColor: colors.border,
-    justifyContent: 'center',
-  },
-  chipActive: { backgroundColor: colors.green600, borderColor: colors.green600 },
-  chipText: { color: colors.text, fontWeight: '600' },
-  chipTextActive: { color: '#fff', fontWeight: '700' },
-});
+const makeStyles = ({ colors, ui, bottomInset }: AppTheme) =>
+  StyleSheet.create({
+    page: ui.page,
+    content: { ...ui.content },
+    metrics: {
+      ...ui.metrics,
+      flexDirection: 'row',
+      flexWrap: 'wrap',
+      gap: spacing.s3,
+      marginBottom: spacing.s2,
+    },
+    metricCard: { ...ui.metricCard, flexBasis: '31%', flexGrow: 1 },
+    metricLabel: ui.metricLabel,
+    metricValue: ui.metricValue,
+    zoneCard: { gap: spacing.s2 },
+    zoneHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start' },
+    zoneName: { fontSize: 16, fontWeight: '700', color: colors.text },
+    zoneMeta: { fontSize: 13, color: colors.muted },
+    zoneOccupancy: { fontSize: 15, fontWeight: '700', color: colors.text },
+    track: {
+      height: 8,
+      borderRadius: 99,
+      backgroundColor: colors.surfaceMuted,
+      overflow: 'hidden',
+    },
+    trackFill: { height: '100%', backgroundColor: colors.green600 },
+    emptyText: { color: colors.muted, textAlign: 'center', marginTop: spacing.s5, fontSize: 14 },
+    fabWrap: {
+      position: 'absolute',
+      bottom: spacing.s4 + bottomInset,
+      left: spacing.s4,
+      right: spacing.s4,
+    },
+    modalPage: ui.modalPage,
+    modalContent: ui.modalContent,
+    modalHeader: {
+      ...ui.modalHeader,
+      flexDirection: 'row',
+      justifyContent: 'space-between',
+      alignItems: 'center',
+    },
+    label: { fontSize: 14, fontWeight: '600', color: colors.text },
+    chipRow: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.s2 },
+    chip: {
+      minHeight: 44,
+      paddingHorizontal: spacing.s3,
+      borderRadius: radius.sm,
+      borderWidth: 1,
+      borderColor: colors.border,
+      justifyContent: 'center',
+    },
+    chipActive: { backgroundColor: colors.green600, borderColor: colors.green600 },
+    chipText: { color: colors.text, fontWeight: '600' },
+    chipTextActive: { color: colors.onPrimary, fontWeight: '700' },
+  });

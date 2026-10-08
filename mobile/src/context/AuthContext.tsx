@@ -11,7 +11,7 @@ type AuthContextValue = {
   user: AuthUser | null;
   loading: boolean;
   /** Pantalla con la que abre el flujo público: la landing o, tras salir del pago, el login. */
-  authEntry: 'Landing' | 'Login';
+  //authEntry: 'Landing' | 'Login';
   login: (token: string, user: AuthUser) => Promise<void>;
   updateUser: (user: AuthUser) => Promise<void>;
   logout: (options?: LogoutOptions) => Promise<void>;
@@ -26,7 +26,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [token, setToken] = useState<string | null>(null);
   const [user, setUser] = useState<AuthUser | null>(null);
   const [loading, setLoading] = useState(true);
-  const [authEntry, setAuthEntry] = useState<'Landing' | 'Login'>('Landing');
   const [loginNotice, setLoginNotice] = useState('');
 
   useEffect(() => {
@@ -57,7 +56,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   };
   const logout = async (options: LogoutOptions = {}) => {
     await persistentSession.clear();
-    setAuthEntry(options.toLogin ? 'Login' : 'Landing');
     setLoginNotice(options.notice ?? '');
     setToken(null);
     setUser(null);
@@ -85,7 +83,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         token,
         user,
         loading,
-        authEntry,
+        // authEntry,
         login,
         updateUser,
         logout,

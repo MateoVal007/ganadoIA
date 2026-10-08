@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Image, Pressable, ScrollView, Text, View, StyleSheet } from 'react-native';
-import * as ImagePicker from 'expo-image-picker';
+import { pickImage } from '../../utils/pick-image';
 import { Camera } from 'lucide-react-native';
 import { useOwnerData } from '../../context/OwnerDataContext';
 import { useAuth } from '../../context/AuthContext';
@@ -12,38 +12,28 @@ import { TextField } from '../../components/ui/TextField';
 import { Notice } from '../../components/ui/Notice';
 import { AsyncState } from '../../components/ui/AsyncState';
 import { text, num, formatDate } from '../../utils/format';
-import { colors, spacing, radius } from '../../theme/tokens';
-import { ui } from '../../theme/ui';
-import { typography } from '../../theme/typography';
+import { spacing, radius } from '../../theme/tokens';
+
+import { useTheme, useThemedStyles, type AppTheme } from '../../theme/ThemeContext';
 
 export function FieldReportsScreen() {
+  const { colors, typography } = useTheme();
+  const styles = useThemedStyles(makeStyles);
   const { data, loading, error, reload } = useOwnerData();
   const { user, token } = useAuth();
   const [description, setDescription] = useState('');
   const [imageData, setImageData] = useState<string | undefined>();
   const [saving, setSaving] = useState(false);
-  const [notice, setNotice] = useState<{ kind: 'success' | 'error'; message: string } | null>(
-    null,
-  );
+  const [notice, setNotice] = useState<{ kind: 'success' | 'error'; message: string } | null>(null);
 
   const canWrite = user?.role === 'FIELD_COLLABORATOR';
   const ranchId = data ? num(data.context?.ranchId) : 0;
 
-  const pickImage = async () => {
-    const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
-    if (!permission.granted) {
-      setNotice({ kind: 'error', message: 'Necesitamos permiso para acceder a tus fotos.' });
-      return;
-    }
-    const result = await ImagePicker.launchImageLibraryAsync({
-      mediaTypes: ImagePicker.MediaTypeOptions.Images,
-      base64: true,
-      quality: 0.6,
-    });
-    if (result.canceled || !result.assets[0]?.base64) return;
-    const asset = result.assets[0];
-    const mime = asset.mimeType ?? 'image/jpeg';
-    setImageData(`data:${mime};base64,${asset.base64}`);
+  const pickReportImage = async () => {
+    const picked = await pickImage();
+    if (!picked) return;
+    if ('error' in picked) setNotice({ kind: 'error', message: picked.error });
+    else setImageData(picked.dataUrl);
   };
 
   const submit = async () => {
@@ -90,7 +80,7 @@ export function FieldReportsScreen() {
                   multiline
                   numberOfLines={5}
                 />
-                <Pressable style={styles.photoButton} onPress={pickImage}>
+                <Pressable style={styles.photoButton} onPress={pickReportImage}>
                   <Camera size={18} color={colors.green700} />
                   <Text style={styles.photoButtonText}>
                     {imageData ? 'Cambiar fotografía' : 'Agregar fotografía'}
@@ -135,35 +125,36 @@ export function FieldReportsScreen() {
   );
 }
 
-const styles = StyleSheet.create({
-  page: ui.page,
-  content: { ...ui.content },
-  photoButton: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.s2,
-    minHeight: 48,
-    borderWidth: 1,
-    borderColor: colors.border,
-    borderRadius: radius.sm,
-    paddingHorizontal: spacing.s3,
-    justifyContent: 'center',
-  },
-  photoButtonText: { color: colors.green700, fontWeight: '700' },
-  preview: {
-    width: '100%',
-    height: 180,
-    borderRadius: radius.sm,
-    backgroundColor: colors.surfaceMuted,
-  },
-  reportItem: {
-    gap: spacing.s1,
-    paddingTop: spacing.s2,
-    borderTopWidth: 1,
-    borderTopColor: colors.border,
-  },
-  reportAuthor: { fontSize: 14, fontWeight: '700', color: colors.text },
-  reportMeta: { fontSize: 12, color: colors.muted },
-  reportBody: { fontSize: 14, color: colors.text },
-  emptyText: { color: colors.muted, fontSize: 14 },
-});
+const makeStyles = ({ colors, ui }: AppTheme) =>
+  StyleSheet.create({
+    page: ui.page,
+    content: { ...ui.content },
+    photoButton: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: spacing.s2,
+      minHeight: 48,
+      borderWidth: 1,
+      borderColor: colors.border,
+      borderRadius: radius.sm,
+      paddingHorizontal: spacing.s3,
+      justifyContent: 'center',
+    },
+    photoButtonText: { color: colors.green700, fontWeight: '700' },
+    preview: {
+      width: '100%',
+      height: 180,
+      borderRadius: radius.sm,
+      backgroundColor: colors.surfaceMuted,
+    },
+    reportItem: {
+      gap: spacing.s1,
+      paddingTop: spacing.s2,
+      borderTopWidth: 1,
+      borderTopColor: colors.border,
+    },
+    reportAuthor: { fontSize: 14, fontWeight: '700', color: colors.text },
+    reportMeta: { fontSize: 12, color: colors.muted },
+    reportBody: { fontSize: 14, color: colors.text },
+    emptyText: { color: colors.muted, fontSize: 14 },
+  });

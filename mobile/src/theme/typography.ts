@@ -1,4 +1,4 @@
-import { colors } from './tokens';
+import type { Palette } from './tokens';
 
 // Serif de la marca para títulos (igual que la web) y la fuente del sistema para el resto,
 // que en móvil se lee mejor y respeta el tamaño de texto del usuario.
@@ -6,7 +6,7 @@ export const fonts = {
   display: 'SourceSerif4_600SemiBold',
 } as const;
 
-export const typography = {
+export const makeTypography = (colors: Palette) => ({
   display: {
     fontFamily: fonts.display,
     fontSize: 30,
@@ -35,4 +35,6 @@ export const typography = {
     textTransform: 'uppercase' as const,
     color: colors.muted,
   },
-};
+});
+
+export type Typography = ReturnType<typeof makeTypography>;

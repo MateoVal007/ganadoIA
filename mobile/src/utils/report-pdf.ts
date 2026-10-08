@@ -1,3 +1,5 @@
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { Platform } from 'react-native';
 import * as Print from 'expo-print';
 import * as Sharing from 'expo-sharing';
 import * as FileSystem from 'expo-file-system/legacy';
@@ -59,21 +61,62 @@ export async function previewReport(title: string, ranch: string, sections: Repo
   await Print.printAsync({ html });
 }
 
-export async function downloadReport(title: string, ranch: string, sections: ReportSection[]) {
+const FOLDER_KEY = 'ganadoia-reports-folder';
+
+export type DownloadResult = 'saved' | 'shared' | 'cancelled';
+
+/** Olvida la carpeta elegida: la próxima descarga volverá a preguntar dónde guardar. */
+export async function resetReportFolder() {
+  await AsyncStorage.removeItem(FOLDER_KEY);
+}
+
+// Android: guarda el PDF directamente en una carpeta que el usuario elige una sola vez.
+async function saveToFolder(name: string, base64: string): Promise<DownloadResult> {
+  const { StorageAccessFramework: saf } = FileSystem;
+  const write = async (folder: string) => {
+    const file = await saf.createFileAsync(folder, name, 'application/pdf');
+    await FileSystem.writeAsStringAsync(file, base64, { encoding: FileSystem.EncodingType.Base64 });
+  };
+  const remembered = await AsyncStorage.getItem(FOLDER_KEY);
+  if (remembered) {
+    try {
+      await write(remembered);
+      return 'saved';
+    } catch {
+      // La carpeta ya no existe o se revocó el permiso: se pide otra.
+      await resetReportFolder();
+    }
+  }
+  const permission = await saf.requestDirectoryPermissionsAsync();
+  if (!permission.granted) return 'cancelled';
+  await AsyncStorage.setItem(FOLDER_KEY, permission.directoryUri);
+  await write(permission.directoryUri);
+  return 'saved';
+}
+
+export async function downloadReport(
+  title: string,
+  ranch: string,
+  sections: ReportSection[],
+): Promise<DownloadResult> {
   const html = buildReportHtml(title, ranch, sections);
   const { base64 } = await Print.printToFileAsync({ html, base64: true });
   if (!base64) throw new Error('No se pudo generar el PDF.');
-  const filename = title
-    .toLowerCase()
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .replace(/[^a-z0-9]+/g, '-')
-    .replace(/^-|-$/g, '');
-  const destination = `${FileSystem.documentDirectory}${filename || 'reporte'}.pdf`;
+  const filename =
+    title
+      .toLowerCase()
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/^-|-$/g, '') || 'reporte';
+  if (Platform.OS === 'android') return saveToFolder(filename, base64);
+
+  // iOS no tiene carpeta de descargas: ahí el menú de compartir es la forma de guardar el archivo.
+  const destination = `${FileSystem.documentDirectory}${filename}.pdf`;
   await FileSystem.writeAsStringAsync(destination, base64, {
     encoding: FileSystem.EncodingType.Base64,
   });
-  if (await Sharing.isAvailableAsync()) {
-    await Sharing.shareAsync(destination, { mimeType: 'application/pdf', dialogTitle: title });
-  }
+  if (!(await Sharing.isAvailableAsync())) return 'cancelled';
+  await Sharing.shareAsync(destination, { mimeType: 'application/pdf', dialogTitle: title });
+  return 'shared';
 }
