@@ -5,6 +5,11 @@ import { Card } from '../../components/ui/Card';
 import { Badge } from '../../components/ui/Badge';
 import { TextField } from '../../components/ui/TextField';
 import { AsyncState } from '../../components/ui/AsyncState';
+import { Button } from '../../components/ui/Button';
+import { Alert } from '../../components/ui/AppAlert';
+import { Download } from 'lucide-react-native';
+import * as XLSX from 'xlsx';
+import { saveGeneratedFile } from '../../utils/report-pdf';
 import { text, num, money } from '../../utils/format';
 import { spacing } from '../../theme/tokens';
 
@@ -25,6 +30,47 @@ export function AdminClientsScreen() {
     );
   }, [data, query]);
 
+  // Mismas columnas que el botón "Exportar" de la web (clientes-ganadoia.csv).
+  const exportCsv = async () => {
+    const rows = [
+      [
+        'Propietario',
+        'Correo',
+        'Organización',
+        'País',
+        'Plan',
+        'Ranchos',
+        'Animales',
+        'Colaboradores',
+        'Ingresos (USD)',
+        'Gastos (USD)',
+        'Ganancia (USD)',
+      ],
+      ...clients.map((c) => [
+        text(c.owner),
+        text(c.email),
+        text(c.organization),
+        text(c.country),
+        text(c.plan),
+        text(c.ranches),
+        text(c.animals),
+        `${text(c.membersUsed)}/${text(c.memberLimit)}`,
+        num(c.incomeUsd).toFixed(2),
+        num(c.expenseUsd).toFixed(2),
+        num(c.profitUsd).toFixed(2),
+      ]),
+    ];
+    try {
+      const book = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(book, XLSX.utils.aoa_to_sheet(rows), 'Clientes');
+      const base64 = XLSX.write(book, { type: 'base64', bookType: 'csv' }) as string;
+      const result = await saveGeneratedFile('clientes-ganadoia', 'csv', base64, 'text/csv');
+      if (result === 'saved') Alert.alert('Listo', 'Se guardó clientes-ganadoia.csv.');
+    } catch (caught) {
+      Alert.alert('Error', caught instanceof Error ? caught.message : 'No se pudo exportar.');
+    }
+  };
+
   return (
     <View style={styles.page}>
       <AsyncState status={status} errorMessage={error ?? undefined} onRetry={reload}>
@@ -33,7 +79,14 @@ export function AdminClientsScreen() {
             label="Buscar"
             value={query}
             onChangeText={setQuery}
-            placeholder="Propietario, organización o correo"
+            placeholder="Buscar por propietario, organización o correo"
+          />
+          <Button
+            size="sm"
+            variant="secondary"
+            icon={Download}
+            label="Exportar"
+            onPress={() => void exportCsv()}
           />
         </View>
         <FlatList

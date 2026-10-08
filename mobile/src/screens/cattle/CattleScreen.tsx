@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { FlatList, Modal, Pressable, ScrollView, Text, View, StyleSheet } from 'react-native';
-import { FileSpreadsheet, X } from 'lucide-react-native';
+import { Beef, Download, Eye, FileDown, FileUp, X } from 'lucide-react-native';
 import { useOwnerData } from '../../context/OwnerDataContext';
 import { useAuth } from '../../context/AuthContext';
 import { ownerApi, type AnimalInput } from '../../services/owner/owner.api';
@@ -14,7 +14,8 @@ import { AsyncState } from '../../components/ui/AsyncState';
 import { text, num, money } from '../../utils/format';
 import { spacing, radius } from '../../theme/tokens';
 
-import { pickCattleExcel } from '../../utils/cattle-excel';
+import { pickCattleExcel, saveCattleWorkbook } from '../../utils/cattle-excel';
+import { AnimalDetailModal } from './AnimalDetailModal';
 import { useTheme, useThemedStyles, type AppTheme } from '../../theme/ThemeContext';
 import { Alert } from '../../components/ui/AppAlert';
 import { SelectField } from '../../components/ui/SelectField';
@@ -48,6 +49,8 @@ export function CattleScreen() {
   const { user, token } = useAuth();
   const [query, setQuery] = useState('');
   const [sexFilter, setSexFilter] = useState<'ALL' | 'MALE' | 'FEMALE'>('ALL');
+  const [breedFilter, setBreedFilter] = useState('ALL');
+  const [detail, setDetail] = useState<Record<string, unknown> | null>(null);
   const [modalOpen, setModalOpen] = useState(false);
   const [editingId, setEditingId] = useState<number | null>(null);
   const [form, setForm] = useState<FormState>(emptyForm);
@@ -62,10 +65,60 @@ export function CattleScreen() {
     if (!data) return [];
     return data.animals.filter((a) => {
       const matchesSex = sexFilter === 'ALL' || a.sex === sexFilter;
+      const matchesBreed = breedFilter === 'ALL' || a.breed === breedFilter;
       const matchesQuery = Object.values(a).join(' ').toLowerCase().includes(query.toLowerCase());
-      return matchesSex && matchesQuery;
+      return matchesSex && matchesBreed && matchesQuery;
     });
-  }, [data, sexFilter, query]);
+  }, [data, sexFilter, breedFilter, query]);
+  const breeds = (data?.breeds ?? []).map((item) => text(item.name, '')).filter(Boolean);
+
+  const saveWorkbook = async (rows: Record<string, unknown>[], filename: string) => {
+    try {
+      const result = await saveCattleWorkbook(rows, filename);
+      if (result === 'saved')
+        Alert.alert('Listo', `Se guardó ${filename}.xlsx en la carpeta elegida.`);
+    } catch (caught) {
+      Alert.alert(
+        'Error',
+        caught instanceof Error ? caught.message : 'No se pudo generar el archivo Excel.',
+      );
+    }
+  };
+  const downloadTemplate = () =>
+    saveWorkbook(
+      [
+        {
+          Código: '0013',
+          Caravana: 'CAR-0013',
+          Sexo: 'Macho',
+          Raza: 'Angus',
+          FechaNacimiento: '2023-01-15',
+          PesoInicial: 350,
+          Zona: text(data?.zones[0]?.name, ''),
+          ValorEstimado: 0,
+        },
+      ],
+      'plantilla-ganado',
+    );
+  const exportExcel = () =>
+    saveWorkbook(
+      list.map((a) => ({
+        Código: a.code,
+        Caravana: a.earTag,
+        Sexo: a.sex === 'MALE' ? 'Macho' : 'Hembra',
+        Raza: a.breed,
+        FechaNacimiento: a.birthDate,
+        PesoInicial: a.weight,
+        Zona: a.zone,
+        ValorEstimado: a.estimatedValue,
+      })),
+      'ganado-exportado',
+    );
+  const ageOf = (birthDate: unknown) => {
+    const birth = new Date(String(birthDate ?? ''));
+    if (Number.isNaN(birth.getTime())) return null;
+    return Math.max(0, Math.floor((Date.now() - birth.getTime()) / (365.25 * 86_400_000)));
+  };
 
   const openCreate = () => {
     setEditingId(null);
@@ -192,11 +245,51 @@ export function CattleScreen() {
     <View style={styles.page}>
       <AsyncState status={status} errorMessage={error ?? undefined} onRetry={reload}>
         <View style={styles.toolbar}>
+          <View style={styles.actions}>
+            {canWrite && (
+              <Button
+                size="sm"
+                variant="secondary"
+                icon={FileDown}
+                label="Descargar plantilla"
+                onPress={() => void downloadTemplate()}
+                style={styles.action}
+              />
+            )}
+            {canWrite && (
+              <Button
+                size="sm"
+                variant="secondary"
+                icon={FileUp}
+                label={importing ? 'Importando…' : 'Importar Excel'}
+                loading={importing}
+                onPress={importExcel}
+                style={styles.action}
+              />
+            )}
+            <Button
+              size="sm"
+              variant="secondary"
+              icon={Download}
+              label="Exportar Excel"
+              onPress={() => void exportExcel()}
+              style={styles.action}
+            />
+            {canWrite && (
+              <Button
+                size="sm"
+                icon={Beef}
+                label="Registrar animal"
+                onPress={openCreate}
+                style={styles.action}
+              />
+            )}
+          </View>
           <TextField
             label="Buscar"
             value={query}
             onChangeText={setQuery}
-            placeholder="Código, caravana o raza"
+            placeholder="Buscar por código, caravana o raza"
           />
           <View style={styles.chipRow}>
             {(['ALL', 'MALE', 'FEMALE'] as const).map((value) => (
@@ -206,11 +299,20 @@ export function CattleScreen() {
                 style={[styles.chip, sexFilter === value && styles.chipActive]}
               >
                 <Text style={sexFilter === value ? styles.chipTextActive : styles.chipText}>
-                  {value === 'ALL' ? 'Todos' : value === 'MALE' ? 'Machos' : 'Hembras'}
+                  {value === 'ALL' ? 'Todos los sexos' : value === 'MALE' ? 'Machos' : 'Hembras'}
                 </Text>
               </Pressable>
             ))}
           </View>
+          <SelectField
+            label="Raza"
+            value={breedFilter}
+            options={[
+              { value: 'ALL', label: 'Todas las razas' },
+              ...breeds.map((item) => ({ value: item, label: item })),
+            ]}
+            onChange={setBreedFilter}
+          />
         </View>
 
         <FlatList
@@ -220,55 +322,63 @@ export function CattleScreen() {
           ListEmptyComponent={
             <Text style={styles.emptyText}>No hay animales que coincidan con los filtros.</Text>
           }
-          renderItem={({ item: a }) => (
-            <Card style={styles.animalCard}>
-              <View style={styles.animalHeader}>
-                <View style={{ flex: 1, marginRight: spacing.s2 }}>
-                  <Text style={styles.animalCode}>{text(a.code)}</Text>
-                  <Text style={styles.animalMeta}>{text(a.earTag)}</Text>
+          renderItem={({ item: a }) => {
+            const age = ageOf(a.birthDate);
+            return (
+              <Card style={styles.animalCard}>
+                <View style={styles.animalHeader}>
+                  <Pressable
+                    style={{ flex: 1, marginRight: spacing.s2 }}
+                    onPress={() => setDetail(a)}
+                    accessibilityRole="button"
+                    accessibilityLabel={`Ver detalle del animal ${text(a.code)}`}
+                  >
+                    <Text style={[styles.animalCode, styles.link]}>{text(a.code)}</Text>
+                    <Text style={styles.animalMeta}>Caravana {text(a.earTag)}</Text>
+                  </Pressable>
+                  <Badge>{text(a.healthStatus, 'ACTIVE')}</Badge>
                 </View>
-                <Badge>{text(a.healthStatus, 'ACTIVE')}</Badge>
-              </View>
-              <Text style={styles.animalMeta}>
-                {a.sex === 'MALE' ? 'Macho' : 'Hembra'} · {text(a.breed)}
-              </Text>
-              <Text style={styles.animalMeta}>
-                {text(a.weight, '0')} kg · {text(a.zone)}
-              </Text>
-              <Text style={styles.animalMeta}>{money(a.estimatedValue)}</Text>
-              {canWrite && (
+                <Text style={styles.animalMeta}>
+                  {a.sex === 'MALE' ? 'Macho' : 'Hembra'} · {text(a.breed)} ·{' '}
+                  {age === null ? '—' : `${age} años`}
+                </Text>
+                <Text style={styles.animalMeta}>
+                  {text(a.weight, '0')} kg · {text(a.zone)}
+                </Text>
+                <Text style={styles.animalMeta}>
+                  Alimentación: {text(a.feedingPlan, 'Sin plan')} · {money(a.estimatedValue)}
+                </Text>
                 <View style={styles.animalActions}>
-                  <Button label="Editar" variant="secondary" onPress={() => openEdit(a)} />
-                  {canManage && (
+                  <Button
+                    size="sm"
+                    label="Ver detalle"
+                    variant="secondary"
+                    icon={Eye}
+                    onPress={() => setDetail(a)}
+                  />
+                  {canWrite && (
                     <Button
+                      size="sm"
+                      label="Editar"
+                      variant="secondary"
+                      onPress={() => openEdit(a)}
+                    />
+                  )}
+                  {canWrite && canManage && (
+                    <Button
+                      size="sm"
                       label="Eliminar / Vendido"
                       variant="secondary"
                       onPress={() => confirmRemove(a)}
                     />
                   )}
                 </View>
-              )}
-            </Card>
-          )}
+              </Card>
+            );
+          }}
         />
-
-        {canWrite && (
-          <View style={[styles.fabWrap, styles.fabRow]}>
-            <View style={{ flex: 1 }}>
-              <Button
-                label={importing ? 'Importando…' : 'Importar Excel'}
-                variant="secondary"
-                icon={FileSpreadsheet}
-                loading={importing}
-                onPress={importExcel}
-              />
-            </View>
-            <View style={{ flex: 1 }}>
-              <Button label="Registrar animal" onPress={openCreate} />
-            </View>
-          </View>
-        )}
       </AsyncState>
+      {data && <AnimalDetailModal data={data} animal={detail} onClose={() => setDetail(null)} />}
 
       <Modal visible={modalOpen} animationType="slide" onRequestClose={() => setModalOpen(false)}>
         <ScrollView style={styles.modalPage} contentContainerStyle={styles.modalContent}>
@@ -360,6 +470,9 @@ const makeStyles = ({ colors, ui, bottomInset }: AppTheme) =>
   StyleSheet.create({
     page: ui.page,
     toolbar: { padding: spacing.s4, gap: spacing.s3 },
+    actions: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.s2 },
+    action: { flexGrow: 1, flexBasis: '46%' },
+    link: { color: colors.green700, textDecorationLine: 'underline' },
     chipRow: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.s2 },
     chip: {
       minHeight: 44,
@@ -372,7 +485,11 @@ const makeStyles = ({ colors, ui, bottomInset }: AppTheme) =>
     chipActive: { backgroundColor: colors.green600, borderColor: colors.green600 },
     chipText: { color: colors.text, fontWeight: '600' },
     chipTextActive: { color: colors.onPrimary, fontWeight: '700' },
-    list: { paddingHorizontal: spacing.s4, paddingBottom: 100 + bottomInset, gap: spacing.s3 },
+    list: {
+      paddingHorizontal: spacing.s4,
+      paddingBottom: spacing.s5 + bottomInset,
+      gap: spacing.s3,
+    },
     emptyText: { color: colors.muted, textAlign: 'center', marginTop: spacing.s5, fontSize: 14 },
     animalCard: { gap: spacing.s1 },
     animalHeader: {
@@ -382,7 +499,12 @@ const makeStyles = ({ colors, ui, bottomInset }: AppTheme) =>
     },
     animalCode: { fontSize: 17, fontWeight: '700', color: colors.text },
     animalMeta: { fontSize: 13, color: colors.muted },
-    animalActions: { flexDirection: 'row', gap: spacing.s2, marginTop: spacing.s2 },
+    animalActions: {
+      flexDirection: 'row',
+      flexWrap: 'wrap',
+      gap: spacing.s2,
+      marginTop: spacing.s2,
+    },
     fabWrap: {
       position: 'absolute',
       bottom: spacing.s4 + bottomInset,

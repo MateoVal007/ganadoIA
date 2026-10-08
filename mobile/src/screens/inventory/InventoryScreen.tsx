@@ -20,6 +20,7 @@ import { spacing, radius } from '../../theme/tokens';
 
 import { useTheme, useThemedStyles, type AppTheme } from '../../theme/ThemeContext';
 import { SelectField } from '../../components/ui/SelectField';
+import { dailyConsumptionByItem, quantity } from '../../utils/feeding';
 
 const categories: Array<{ value: InventoryCategory; label: string }> = [
   { value: 'FOOD', label: 'Alimento' },
@@ -60,6 +61,7 @@ type FormState = {
   quantity: string;
   minimumStock: string;
   unitCost: string;
+  totalPrice: string;
   description: string;
 };
 const emptyForm: FormState = {
@@ -71,6 +73,7 @@ const emptyForm: FormState = {
   quantity: '',
   minimumStock: '',
   unitCost: '',
+  totalPrice: '',
   description: '',
 };
 
@@ -87,6 +90,7 @@ export function InventoryScreen() {
 
   const canWrite = user?.role === 'FIELD_COLLABORATOR';
   const ranchId = data ? num(data.context?.ranchId) : 0;
+  const consumption = data ? dailyConsumptionByItem(data) : new Map<number, number>();
   const lowStockCount = data
     ? data.inventory.filter((i) => num(i.quantity) < num(i.minimumStock)).length
     : 0;
@@ -109,6 +113,7 @@ export function InventoryScreen() {
       quantity: text(item.quantity, '0'),
       minimumStock: text(item.minimumStock, '0'),
       unitCost: text(item.unitCost, '0'),
+      totalPrice: '',
       description: text(item.description, ''),
     });
     setNotice(null);
@@ -131,7 +136,14 @@ export function InventoryScreen() {
       unit: form.unit,
       quantity: Number(form.quantity),
       minimumStock: form.minimumStock ? Number(form.minimumStock) : undefined,
-      unitCost: form.unitCost ? Number(form.unitCost) : undefined,
+      // Igual que la web: al registrar se pide el precio total y se calcula el costo unitario.
+      unitCost: editingId
+        ? form.unitCost
+          ? Number(form.unitCost)
+          : undefined
+        : form.totalPrice && Number(form.quantity)
+          ? Math.round((Number(form.totalPrice) / Number(form.quantity)) * 100) / 100
+          : undefined,
       description: form.description.trim() || undefined,
     };
     try {
@@ -187,7 +199,16 @@ export function InventoryScreen() {
                       {text(item.quantity)} {text(item.unit, '')} · mínimo{' '}
                       {text(item.minimumStock, '0')}
                     </Text>
-                    <Text style={styles.itemMeta}>{money(item.unitCost)}</Text>
+                    <Text style={styles.itemMeta}>Costo {money(item.unitCost)}</Text>
+                    {(() => {
+                      const perDay = consumption.get(num(item.id));
+                      return perDay ? (
+                        <Text style={styles.itemMeta}>
+                          Consumo/día {quantity(perDay, text(item.unit, ''))} · Alcanza{' '}
+                          {Math.floor(num(item.quantity) / perDay)} día(s)
+                        </Text>
+                      ) : null;
+                    })()}
                     {canWrite && num(item.createdBy) === user?.id && (
                       <Button
                         label="Editar producto"
@@ -255,7 +276,7 @@ export function InventoryScreen() {
             onChange={(unit) => setForm((f) => ({ ...f, unit }))}
           />
           <TextField
-            label="Cantidad"
+            label={editingId ? 'Cantidad actual' : 'Cantidad'}
             value={form.quantity}
             onChangeText={(v) => setForm((f) => ({ ...f, quantity: v }))}
             keyboardType="numeric"
@@ -266,18 +287,29 @@ export function InventoryScreen() {
             onChangeText={(v) => setForm((f) => ({ ...f, minimumStock: v }))}
             keyboardType="numeric"
           />
-          <TextField
-            label="Costo unitario"
-            value={form.unitCost}
-            onChangeText={(v) => setForm((f) => ({ ...f, unitCost: v }))}
-            keyboardType="numeric"
-          />
-          <TextField
-            label="Descripción"
-            value={form.description}
-            onChangeText={(v) => setForm((f) => ({ ...f, description: v }))}
-            multiline
-          />
+          {editingId ? (
+            <>
+              <TextField
+                label="Costo unitario"
+                value={form.unitCost}
+                onChangeText={(v) => setForm((f) => ({ ...f, unitCost: v }))}
+                keyboardType="numeric"
+              />
+              <TextField
+                label="Descripción"
+                value={form.description}
+                onChangeText={(v) => setForm((f) => ({ ...f, description: v }))}
+                multiline
+              />
+            </>
+          ) : (
+            <TextField
+              label="Precio total de la compra"
+              value={form.totalPrice}
+              onChangeText={(v) => setForm((f) => ({ ...f, totalPrice: v }))}
+              keyboardType="numeric"
+            />
+          )}
           <Button
             label={saving ? 'Guardando…' : 'Guardar producto'}
             onPress={submit}

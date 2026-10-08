@@ -9,10 +9,9 @@ import { AppNavigator } from './AppNavigator';
 import { FirstAccessScreen } from '../screens/auth/FirstAccessScreen';
 import { OnboardingScreen } from '../screens/auth/OnboardingScreen';
 import { AdminNavigator } from './AdminNavigator';
-import { UnsupportedRoleScreen } from '../screens/auth/UnsupportedRoleScreen';
+import { SupportNavigator } from './SupportNavigator';
 import { ExpiredSubscriptionScreen } from '../screens/subscription/ExpiredSubscriptionScreen';
 
-const UNSUPPORTED_ROLES = ['SUPPORT'];
 const Stack = createNativeStackNavigator();
 
 export function RootNavigator() {
@@ -36,7 +35,7 @@ export function RootNavigator() {
   const { user, token, loading } = useAuth();
   if (loading) return null;
   const isAdmin = !!user && user.role === 'PLATFORM_ADMIN';
-  const isUnsupportedRole = !!user && UNSUPPORTED_ROLES.includes(user.role);
+  const isSupport = !!user && user.role === 'SUPPORT';
   const needsFirstAccess = !!token && !!user && (user.mustChangePassword || !user.emailVerified);
   const needsOnboarding =
     !!token &&
@@ -50,12 +49,13 @@ export function RootNavigator() {
       <Stack.Navigator screenOptions={{ headerShown: false }}>
         {!token || !user ? (
           <Stack.Screen name="Auth" component={AuthNavigator} />
-        ) : isUnsupportedRole ? (
-          <Stack.Screen name="UnsupportedRole" component={UnsupportedRoleScreen} />
         ) : isAdmin ? (
           <Stack.Screen name="Admin" component={AdminNavigator} />
         ) : needsFirstAccess ? (
+          // Las cuentas de soporte nacen con contraseña temporal: primero se cambia, como en la web.
           <Stack.Screen name="FirstAccess" component={FirstAccessScreen} />
+        ) : isSupport ? (
+          <Stack.Screen name="Support" component={SupportNavigator} />
         ) : needsOnboarding ? (
           <Stack.Screen name="Onboarding" component={OnboardingScreen} />
         ) : user.subscriptionLocked ? (

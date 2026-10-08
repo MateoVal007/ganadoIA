@@ -1,0 +1,503 @@
+import { useMemo, useState } from 'react';
+import { Pressable, StyleSheet, Text, View, type LayoutChangeEvent } from 'react-native';
+import Svg, {
+  Circle,
+  Defs,
+  Line,
+  LinearGradient,
+  Path,
+  Polyline,
+  Stop,
+  Text as SvgText,
+} from 'react-native-svg';
+import type { OwnerData } from '../../services/owner/owner.api';
+import { Card } from '../ui/Card';
+import { radius, spacing } from '../../theme/tokens';
+import { useTheme, useThemedStyles, type AppTheme } from '../../theme/ThemeContext';
+
+type Series = { id: string; label: string; color: string; values: number[] };
+type Month = { key: string; label: string; long: string };
+
+// Nombres fijos en español: el motor de JavaScript del teléfono no siempre trae todos los idiomas.
+const SHORT = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sept', 'oct', 'nov', 'dic'];
+const LONG = [
+  'enero',
+  'febrero',
+  'marzo',
+  'abril',
+  'mayo',
+  'junio',
+  'julio',
+  'agosto',
+  'septiembre',
+  'octubre',
+  'noviembre',
+  'diciembre',
+];
+
+const num = (value: unknown) => Number(value ?? 0) || 0;
+const monthKey = (value: unknown) => {
+  const parsed = new Date(String(value ?? ''));
+  return Number.isNaN(parsed.getTime())
+    ? ''
+    : `${parsed.getFullYear()}-${String(parsed.getMonth() + 1).padStart(2, '0')}`;
+};
+const niceCeiling = (value: number) => {
+  if (value <= 0) return 1;
+  const exponent = 10 ** Math.floor(Math.log10(value));
+  const fraction = value / exponent;
+  const step =
+    fraction <= 1 ? 1 : fraction <= 2 ? 2 : fraction <= 2.5 ? 2.5 : fraction <= 5 ? 5 : 10;
+  return step * exponent;
+};
+const grouped = (value: number, decimals = 0) => {
+  const fixed = Math.abs(value).toFixed(decimals);
+  const [whole, fraction] = fixed.split('.');
+  const withDots = (whole ?? '0').replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+  const trimmed = fraction?.replace(/0+$/, '');
+  return `${value < 0 ? '-' : ''}${withDots}${trimmed ? `,${trimmed}` : ''}`;
+};
+const compact = (value: number) =>
+  value >= 1_000_000
+    ? `${grouped(value / 1_000_000, 1)} M`
+    : value >= 1_000
+      ? `${grouped(value / 1_000, 1)} mil`
+      : grouped(value, 1);
+
+const FINANCE = new Set(['income', 'expenses']);
+
+/** Mismo gráfico "Evolución del rancho" del panel web, adaptado al ancho del teléfono. */
+export function RanchEvolutionChart({ data, role }: { data: OwnerData; role: string }) {
+  const styles = useThemedStyles(makeStyles);
+  const { colors } = useTheme();
+
+  const months = useMemo<Month[]>(
+    () =>
+      Array.from({ length: 6 }, (_, index) => {
+        const month = new Date();
+        month.setDate(1);
+        month.setMonth(month.getMonth() - (5 - index));
+        return {
+          key: `${month.getFullYear()}-${String(month.getMonth() + 1).padStart(2, '0')}`,
+          label: SHORT[month.getMonth()] ?? '',
+          long: `${LONG[month.getMonth()] ?? ''} de ${month.getFullYear()}`,
+        };
+      }),
+    [],
+  );
+
+  const available = useMemo(() => {
+    const sumByMonth = (
+      rows: Array<Record<string, unknown>>,
+      dateField: string,
+      valueField?: string,
+    ) =>
+      months.map(({ key }) =>
+        rows
+          .filter((row) => monthKey(row[dateField]) === key)
+          .reduce((sum, row) => sum + (valueField ? num(row[valueField]) : 1), 0),
+      );
+    const list: Series[] = [];
+    if (['RANCH_OWNER', 'CO_OWNER', 'PARTNER'].includes(role))
+      list.push(
+        {
+          id: 'income',
+          label: 'Ingresos',
+          color: '#188754',
+          values: sumByMonth(
+            data.finances.filter((item) => item.type === 'INCOME'),
+            'transactionDate',
+            'amount',
+          ),
+        },
+        {
+          id: 'expenses',
+          label: 'Gastos',
+          color: '#d14343',
+          values: sumByMonth(
+            data.finances.filter((item) => item.type === 'EXPENSE'),
+            'transactionDate',
+            'amount',
+          ),
+        },
+      );
+    if (['RANCH_OWNER', 'CO_OWNER', 'VETERINARIAN'].includes(role))
+      list.push(
+        {
+          id: 'weights',
+          label: 'Peso promedio (kg)',
+          color: '#2878c8',
+          values: months.map(({ key }) => {
+            const values = data.weights
+              .filter((item) => monthKey(item.weighingDate) === key)
+              .map((item) => num(item.weight));
+            return values.length
+              ? values.reduce((sum, value) => sum + value, 0) / values.length
+              : 0;
+          }),
+        },
+        {
+          id: 'vaccinations',
+          label: 'Vacunaciones',
+          color: '#00a7a7',
+          values: sumByMonth(data.vaccinations, 'applicationDate'),
+        },
+        {
+          id: 'treatments',
+          label: 'Tratamientos',
+          color: '#8b5fc7',
+          values: sumByMonth(data.treatments, 'startDate'),
+        },
+      );
+    if (['RANCH_OWNER', 'CO_OWNER', 'FIELD_COLLABORATOR'].includes(role))
+      list.push({
+        id: 'feeding',
+        label: 'Planes de alimentación',
+        color: '#c57a19',
+        values: sumByMonth(data.feedingPlans, 'startDate'),
+      });
+    return list;
+  }, [data, role, months]);
+
+  const [selectedIds, setSelectedIds] = useState<string[]>(() =>
+    available
+      .slice(0, ['RANCH_OWNER', 'CO_OWNER', 'PARTNER'].includes(role) ? 2 : 1)
+      .map((series) => series.id),
+  );
+
+  if (!available.length) return null;
+  const selected = available.filter((series) => selectedIds.includes(series.id));
+  const toggle = (id: string) =>
+    setSelectedIds((current) =>
+      current.includes(id)
+        ? current.length === 1
+          ? current
+          : current.filter((item) => item !== id)
+        : [...current, id],
+    );
+  const financeOnly = selected.every((series) => FINANCE.has(series.id));
+  const maximum = Math.max(1, ...selected.flatMap((series) => series.values));
+  const format = (series: Series, value: number) =>
+    FINANCE.has(series.id)
+      ? `Bs ${grouped(value, 2)}`
+      : series.id === 'weights'
+        ? `${grouped(value, 1)} kg`
+        : grouped(value);
+
+  return (
+    <Card>
+      <View style={{ gap: 4 }}>
+        <Text style={styles.title}>Evolución del rancho</Text>
+        <Text style={styles.muted}>
+          {financeOnly
+            ? 'Compara valores mensuales en una misma escala.'
+            : 'Compara la evolución relativa de indicadores con distintas unidades.'}
+        </Text>
+      </View>
+
+      <View>
+        <Text style={styles.selectorLabel}>Indicadores ({selected.length})</Text>
+        <View style={styles.chips}>
+          {available.map((series) => {
+            const active = selectedIds.includes(series.id);
+            return (
+              <Pressable
+                key={series.id}
+                accessibilityRole="checkbox"
+                accessibilityState={{ checked: active }}
+                onPress={() => toggle(series.id)}
+                style={({ pressed }) => [
+                  styles.chip,
+                  active && { borderColor: series.color, backgroundColor: colors.surfaceMuted },
+                  pressed && styles.pressed,
+                ]}
+              >
+                <View
+                  style={[
+                    styles.dot,
+                    { backgroundColor: series.color, opacity: active ? 1 : 0.35 },
+                  ]}
+                />
+                <Text style={[styles.chipText, !active && { color: colors.muted }]}>
+                  {series.label}
+                </Text>
+              </Pressable>
+            );
+          })}
+        </View>
+      </View>
+
+      <View style={styles.stats}>
+        {selected.map((series) => {
+          const current = series.values.at(-1) ?? 0;
+          const previous = series.values.at(-2) ?? 0;
+          const change = previous ? ((current - previous) / previous) * 100 : 0;
+          // En gastos y tratamientos, subir no es una buena noticia.
+          const upIsBad = series.id === 'expenses' || series.id === 'treatments';
+          const tone =
+            change === 0
+              ? colors.muted
+              : change > 0 !== upIsBad
+                ? colors.successText
+                : colors.danger;
+          const peak = Math.max(1, ...series.values);
+          const spark = series.values
+            .map((value, index) => {
+              const x = (index / Math.max(1, series.values.length - 1)) * 100;
+              const y = 26 - (Math.max(0, value) / peak) * 22;
+              return `${x.toFixed(1)},${y.toFixed(1)}`;
+            })
+            .join(' ');
+          return (
+            <View key={series.id} style={styles.stat}>
+              <View style={styles.statLabelRow}>
+                <View style={[styles.dot, { backgroundColor: series.color }]} />
+                <Text style={styles.statLabel} numberOfLines={1}>
+                  {series.label}
+                </Text>
+              </View>
+              <Text style={styles.statValue} numberOfLines={1} adjustsFontSizeToFit>
+                {format(series, current)}
+              </Text>
+              <Text style={[styles.statChange, { color: tone }]}>
+                {change > 0 ? '▲' : change < 0 ? '▼' : '•'} {grouped(Math.abs(change), 1)}% frente
+                al mes anterior
+              </Text>
+              <Svg width="100%" height={30} viewBox="0 0 100 30" preserveAspectRatio="none">
+                <Polyline points={spark} fill="none" stroke={series.color} strokeWidth={2} />
+              </Svg>
+            </View>
+          );
+        })}
+      </View>
+
+      {selected.map((series) => (
+        <LinePanel
+          key={series.id}
+          series={series}
+          months={months}
+          maximum={financeOnly ? maximum : Math.max(1, ...series.values)}
+          format={(value) => format(series, value)}
+        />
+      ))}
+    </Card>
+  );
+}
+
+function LinePanel({
+  series,
+  months,
+  maximum,
+  format,
+}: {
+  series: Series;
+  months: Month[];
+  maximum: number;
+  format: (value: number) => string;
+}) {
+  const styles = useThemedStyles(makeStyles);
+  const { colors } = useTheme();
+  const [width, setWidth] = useState(0);
+  const [active, setActive] = useState<number | null>(null);
+  const height = 200;
+  const left = 44;
+  const right = 14;
+  const top = 16;
+  const bottom = 28;
+  const innerWidth = Math.max(1, width - left - right);
+  const innerHeight = height - top - bottom;
+  const ceiling = niceCeiling(maximum);
+  const last = Math.max(1, series.values.length - 1);
+  const points = series.values.map((value, index) => ({
+    x: left + (innerWidth * index) / last,
+    y: top + innerHeight - (Math.max(0, value) / ceiling) * innerHeight,
+    value,
+  }));
+  const path = points.reduce((result, point, index) => {
+    if (index === 0) return `M ${point.x} ${point.y}`;
+    const previous = points[index - 1] ?? point;
+    const middle = (previous.x + point.x) / 2;
+    return `${result} C ${middle} ${previous.y}, ${middle} ${point.y}, ${point.x} ${point.y}`;
+  }, '');
+  const baseline = top + innerHeight;
+  const area = `${path} L ${points.at(-1)?.x ?? left} ${baseline} L ${left} ${baseline} Z`;
+  const shown = active ?? last;
+  const point = points[shown];
+  const previous = shown > 0 ? (points[shown - 1]?.value ?? null) : null;
+  const change =
+    point && previous !== null && previous
+      ? ((point.value - previous) / Math.abs(previous)) * 100
+      : null;
+  const gradientId = `fill-${series.id}`;
+
+  const onLayout = (event: LayoutChangeEvent) => setWidth(event.nativeEvent.layout.width);
+  const pick = (x: number) =>
+    setActive(Math.min(last, Math.max(0, Math.round(((x - left) / innerWidth) * last))));
+
+  return (
+    <View style={styles.panel}>
+      <View style={styles.panelHeader}>
+        <View style={styles.statLabelRow}>
+          <View style={[styles.dot, { backgroundColor: series.color }]} />
+          <Text style={styles.panelLabel}>{series.label}</Text>
+        </View>
+        <Text style={styles.panelValue}>{format(series.values.at(-1) ?? 0)}</Text>
+      </View>
+
+      {point && (
+        <View style={styles.tooltip} accessibilityLiveRegion="polite">
+          <Text style={styles.tooltipValue}>{format(point.value)}</Text>
+          <Text style={styles.tooltipMonth}>{months[shown]?.long}</Text>
+          {change !== null && (
+            <Text style={styles.tooltipChange}>
+              {change > 0 ? '▲' : change < 0 ? '▼' : '•'} {grouped(Math.abs(change), 1)}% vs. mes
+              anterior
+            </Text>
+          )}
+        </View>
+      )}
+
+      <View
+        onLayout={onLayout}
+        onStartShouldSetResponder={() => true}
+        onMoveShouldSetResponder={() => true}
+        onResponderGrant={(event) => pick(event.nativeEvent.locationX)}
+        onResponderMove={(event) => pick(event.nativeEvent.locationX)}
+        accessibilityLabel={`${series.label} de los últimos ${months.length} meses`}
+      >
+        {width > 0 && (
+          <Svg width={width} height={height}>
+            <Defs>
+              <LinearGradient id={gradientId} x1="0" y1="0" x2="0" y2="1">
+                <Stop offset="0%" stopColor={series.color} stopOpacity={0.16} />
+                <Stop offset="100%" stopColor={series.color} stopOpacity={0} />
+              </LinearGradient>
+            </Defs>
+            {[0, 0.25, 0.5, 0.75, 1].map((ratio) => (
+              <Line
+                key={`grid-${ratio}`}
+                x1={left}
+                x2={width - right}
+                y1={top + innerHeight * ratio}
+                y2={top + innerHeight * ratio}
+                stroke={colors.border}
+                strokeWidth={1}
+              />
+            ))}
+            {[0, 0.5, 1].map((ratio) => (
+              <SvgText
+                key={`tick-${ratio}`}
+                x={left - 8}
+                y={top + innerHeight * ratio + 4}
+                fontSize={10}
+                fill={colors.muted}
+                textAnchor="end"
+              >
+                {compact(ceiling * (1 - ratio))}
+              </SvgText>
+            ))}
+            {months.map((month, index) => (
+              <SvgText
+                key={month.key}
+                x={left + (innerWidth * index) / last}
+                y={height - 8}
+                fontSize={10}
+                fontWeight={index === shown ? '700' : '400'}
+                fill={index === shown ? colors.text : colors.muted}
+                textAnchor="middle"
+              >
+                {month.label}
+              </SvgText>
+            ))}
+            <Path d={area} fill={`url(#${gradientId})`} />
+            {point && (
+              <Line
+                x1={point.x}
+                x2={point.x}
+                y1={top}
+                y2={baseline}
+                stroke={colors.inputBorder}
+                strokeDasharray="4 4"
+              />
+            )}
+            <Path d={path} fill="none" stroke={series.color} strokeWidth={2.5} />
+            {points.map((item, index) => (
+              <Circle
+                key={index}
+                cx={item.x}
+                cy={item.y}
+                r={index === shown ? 6 : 4}
+                fill={colors.surface}
+                stroke={series.color}
+                strokeWidth={2}
+              />
+            ))}
+          </Svg>
+        )}
+      </View>
+    </View>
+  );
+}
+
+const makeStyles = ({ colors }: AppTheme) =>
+  StyleSheet.create({
+    title: { fontSize: 17, fontWeight: '700', letterSpacing: -0.2, color: colors.text },
+    muted: { fontSize: 13, color: colors.muted, lineHeight: 18 },
+    selectorLabel: {
+      fontSize: 12,
+      fontWeight: '700',
+      color: colors.muted,
+      marginBottom: spacing.s2,
+    },
+    chips: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.s2 },
+    chip: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 6,
+      minHeight: 36,
+      paddingHorizontal: spacing.s3,
+      borderRadius: radius.pill,
+      borderWidth: 1,
+      borderColor: colors.border,
+      backgroundColor: colors.surface,
+    },
+    chipText: { fontSize: 13, fontWeight: '600', color: colors.text },
+    pressed: { transform: [{ scale: 0.97 }] },
+    dot: { width: 10, height: 10, borderRadius: 5 },
+    stats: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.s2 },
+    stat: {
+      flexGrow: 1,
+      flexBasis: '45%',
+      gap: 2,
+      padding: spacing.s3,
+      borderRadius: radius.md,
+      borderWidth: 1,
+      borderColor: colors.border,
+      backgroundColor: colors.surfaceMuted,
+    },
+    statLabelRow: { flexDirection: 'row', alignItems: 'center', gap: 6, flexShrink: 1 },
+    statLabel: { fontSize: 12, fontWeight: '600', color: colors.muted, flexShrink: 1 },
+    statValue: { fontSize: 18, fontWeight: '800', color: colors.text },
+    statChange: { fontSize: 11, fontWeight: '600' },
+    panel: {
+      gap: spacing.s2,
+      paddingTop: spacing.s3,
+      borderTopWidth: 1,
+      borderTopColor: colors.border,
+    },
+    panelHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+    panelLabel: { fontSize: 14, fontWeight: '700', color: colors.text },
+    panelValue: { fontSize: 15, fontWeight: '800', color: colors.text },
+    tooltip: {
+      alignSelf: 'flex-start',
+      paddingHorizontal: spacing.s3,
+      paddingVertical: spacing.s2,
+      borderRadius: radius.sm,
+      backgroundColor: colors.surfaceMuted,
+      borderWidth: 1,
+      borderColor: colors.border,
+    },
+    tooltipValue: { fontSize: 15, fontWeight: '800', color: colors.text },
+    tooltipMonth: { fontSize: 12, color: colors.muted, textTransform: 'capitalize' },
+    tooltipChange: { fontSize: 11, color: colors.muted, fontWeight: '600' },
+  });

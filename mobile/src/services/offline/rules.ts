@@ -45,6 +45,11 @@ const rules: Array<{
   { method: 'PUT', pattern: /^\/owner\/weights\/-?\d+$/, label: () => 'Edición de pesaje' },
   {
     method: 'PUT',
+    pattern: /^\/owner\/feeding-plans\/-?\d+$/,
+    label: () => 'Edición de plan de alimentación',
+  },
+  {
+    method: 'PUT',
     pattern: /^\/owner\/records\/(\w+)\/-?\d+$/,
     label: () => 'Edición de registro',
   },

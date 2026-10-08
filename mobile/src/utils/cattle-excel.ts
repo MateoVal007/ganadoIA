@@ -2,6 +2,32 @@ import * as DocumentPicker from 'expo-document-picker';
 import * as FileSystem from 'expo-file-system/legacy';
 import * as XLSX from 'xlsx';
 import type { AnimalInput } from '../services/owner/owner.api';
+import { saveGeneratedFile } from './report-pdf';
+
+const excelHeaders = [
+  'Código',
+  'Caravana',
+  'Sexo',
+  'Raza',
+  'FechaNacimiento',
+  'PesoInicial',
+  'Zona',
+  'ValorEstimado',
+];
+
+/** Igual que en la web: genera el .xlsx y lo guarda en el teléfono. */
+export function saveCattleWorkbook(rows: Record<string, unknown>[], filename: string) {
+  const sheet = XLSX.utils.json_to_sheet(rows, { header: excelHeaders });
+  const book = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(book, sheet, 'Ganado');
+  const base64 = XLSX.write(book, { type: 'base64', bookType: 'xlsx' }) as string;
+  return saveGeneratedFile(
+    filename,
+    'xlsx',
+    base64,
+    'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+  );
+}
 
 /**
  * Lee la plantilla de ganado de Excel (la misma de la web: Código, Caravana, Sexo, Raza,

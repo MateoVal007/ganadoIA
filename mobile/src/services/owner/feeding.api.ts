@@ -10,6 +10,10 @@ export type FeedingPlanInput = {
   startDate?: string;
   endDate?: string;
   description?: string;
+  status?: string;
+  /** Alimentos del inventario con su consumo diario por corral, igual que en la web. */
+  items: Array<{ inventoryItemId: number; dailyQuantity: number }>;
+  zoneIds: number[];
 };
 
 export const feedingApi = {
@@ -20,7 +24,7 @@ export const feedingApi = {
       token,
     }),
   update: (token: string, id: number, input: FeedingPlanInput) =>
-    apiRequest<{ message: string }>(`/owner/records/feeding/${id}`, {
+    apiRequest<{ message: string }>(`/owner/feeding-plans/${id}`, {
       method: 'PUT',
       body: input,
       token,

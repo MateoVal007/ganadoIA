@@ -198,6 +198,17 @@ function apply(snapshot: OwnerSnapshot, item: OutboxItem, userId: number) {
     ];
     return;
   }
+  if (item.method === 'PUT' && /^\/owner\/feeding-plans\/-?\d+$/.test(path)) {
+    mergeById(snapshot, 'feedingPlans', pathId(path), {
+      name: body.name,
+      description: body.description ?? null,
+      objective: body.objective,
+      startDate: body.startDate ?? null,
+      endDate: body.endDate ?? null,
+      status: body.status,
+    });
+    return;
+  }
   if (item.method === 'POST' && path === '/owner/notifications/read') {
     snapshot.notifications = list(snapshot, 'notifications').map((row) => ({ ...row, isRead: 1 }));
     return;

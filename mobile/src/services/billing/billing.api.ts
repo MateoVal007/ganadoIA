@@ -19,7 +19,26 @@ export type SubscriptionAccess = {
   paymentsEnabled?: boolean;
 };
 
+export type BillingStatus = {
+  enabled: boolean;
+  planCode?: string | null;
+  localStatus?: string | null;
+  endDate?: string | null;
+  status?: string | null;
+  cancelAtPeriodEnd?: boolean;
+  hasPaymentMethod?: boolean;
+  card?: { brand: string; last4: string } | null;
+  hasCustomer?: boolean;
+};
+
 export const billingApi = {
+  /** Método de pago y renovación del propietario (panel "Método de pago" de la web). */
+  status: (token: string) => apiRequest<BillingStatus>('/billing/status', { token }),
+  /** Portal de Stripe para administrar pagos y facturas. */
+  portal: (token: string) =>
+    apiRequest<{ url: string }>('/billing/portal', { method: 'POST', body: {}, token }),
+  /** testMode indica que Stripe usa claves de prueba (se aceptan tarjetas de prueba). */
+  config: () => apiRequest<{ enabled: boolean; testMode: boolean }>('/billing/config'),
   changePlanLink: (token: string, planCode: string, billingPeriod: BillingPeriod) =>
     apiRequest<
       | { status: 'updated'; message: string }

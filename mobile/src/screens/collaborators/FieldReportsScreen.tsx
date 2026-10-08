@@ -1,7 +1,8 @@
 import { useState } from 'react';
 import { Image, Pressable, ScrollView, Text, View, StyleSheet } from 'react-native';
 import { pickImage } from '../../utils/pick-image';
-import { Camera } from 'lucide-react-native';
+import { Camera, Pencil } from 'lucide-react-native';
+import { RecordEditModal } from '../../components/forms/RecordEditModal';
 import { useOwnerData } from '../../context/OwnerDataContext';
 import { useAuth } from '../../context/AuthContext';
 import { fieldReportsApi } from '../../services/owner/field-reports.api';
@@ -24,6 +25,7 @@ export function FieldReportsScreen() {
   const [description, setDescription] = useState('');
   const [imageData, setImageData] = useState<string | undefined>();
   const [saving, setSaving] = useState(false);
+  const [editingReport, setEditingReport] = useState<Record<string, unknown> | null>(null);
   const [notice, setNotice] = useState<{ kind: 'success' | 'error'; message: string } | null>(null);
 
   const canWrite = user?.role === 'FIELD_COLLABORATOR';
@@ -112,6 +114,15 @@ export function FieldReportsScreen() {
                     <Text style={styles.reportAuthor}>{text(report.author)}</Text>
                     <Text style={styles.reportMeta}>{formatDate(report.createdAt)}</Text>
                     <Text style={styles.reportBody}>{text(report.description)}</Text>
+                    {canWrite && num(report.createdBy) === user?.id && (
+                      <Button
+                        size="sm"
+                        variant="secondary"
+                        icon={Pencil}
+                        label="Editar reporte"
+                        onPress={() => setEditingReport(report)}
+                      />
+                    )}
                   </View>
                 ))
               ) : (
@@ -121,6 +132,23 @@ export function FieldReportsScreen() {
           </ScrollView>
         )}
       </AsyncState>
+      <RecordEditModal
+        visible={Boolean(editingReport)}
+        title="Editar reporte"
+        path={`records/fieldReports/${text(editingReport?.id)}`}
+        ranchId={num(data?.context?.ranchId)}
+        fields={[
+          {
+            name: 'description',
+            label: 'Descripción',
+            required: true,
+            type: 'multiline',
+            value: text(editingReport?.description, ''),
+          },
+        ]}
+        onClose={() => setEditingReport(null)}
+        onSaved={reload}
+      />
     </View>
   );
 }

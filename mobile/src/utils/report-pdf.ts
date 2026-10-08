@@ -70,11 +70,15 @@ export async function resetReportFolder() {
   await AsyncStorage.removeItem(FOLDER_KEY);
 }
 
-// Android: guarda el PDF directamente en una carpeta que el usuario elige una sola vez.
-async function saveToFolder(name: string, base64: string): Promise<DownloadResult> {
+// Android: guarda el archivo directamente en una carpeta que el usuario elige una sola vez.
+async function saveToFolder(
+  name: string,
+  base64: string,
+  mimeType = 'application/pdf',
+): Promise<DownloadResult> {
   const { StorageAccessFramework: saf } = FileSystem;
   const write = async (folder: string) => {
-    const file = await saf.createFileAsync(folder, name, 'application/pdf');
+    const file = await saf.createFileAsync(folder, name, mimeType);
     await FileSystem.writeAsStringAsync(file, base64, { encoding: FileSystem.EncodingType.Base64 });
   };
   const remembered = await AsyncStorage.getItem(FOLDER_KEY);
@@ -92,6 +96,23 @@ async function saveToFolder(name: string, base64: string): Promise<DownloadResul
   await AsyncStorage.setItem(FOLDER_KEY, permission.directoryUri);
   await write(permission.directoryUri);
   return 'saved';
+}
+
+/** Guarda cualquier archivo generado en el teléfono (Android: carpeta elegida; iOS: compartir). */
+export async function saveGeneratedFile(
+  filename: string,
+  extension: string,
+  base64: string,
+  mimeType: string,
+): Promise<DownloadResult> {
+  if (Platform.OS === 'android') return saveToFolder(filename, base64, mimeType);
+  const destination = `${FileSystem.documentDirectory}${filename}.${extension}`;
+  await FileSystem.writeAsStringAsync(destination, base64, {
+    encoding: FileSystem.EncodingType.Base64,
+  });
+  if (!(await Sharing.isAvailableAsync())) return 'cancelled';
+  await Sharing.shareAsync(destination, { mimeType, dialogTitle: filename });
+  return 'shared';
 }
 
 export async function downloadReport(

@@ -44,6 +44,29 @@ export const ownerNavigation: NavItem[] = [
   { id: 'perfil', label: 'Mi perfil', group: 'CONFIGURACIÓN' },
 ];
 
+/** Título y subtítulo de cada sección, los mismos que el encabezado del panel web. */
+export const sectionTitles: Record<string, [string, string]> = {
+  dashboard: ['Panel principal', 'Resumen general de tu operación ganadera'],
+  ganado: ['Gestión de Ganado', 'Animales registrados en el rancho activo'],
+  movimientos: ['Movimientos y Ubicación', 'Historial de traslados entre zonas y ranchos'],
+  zonas: ['Zonas y corrales', 'Administra los espacios y capacidades del rancho'],
+  pesajes: ['Control de Pesajes', 'Seguimiento de peso por animal'],
+  veterinaria: ['Módulo Veterinario', 'Vacunas y tratamientos registrados'],
+  alimentacion: ['Alimentación', 'Planes y registros de alimentación'],
+  inventario: ['Inventario', 'Alimentos, medicamentos, vacunas e insumos'],
+  finanzas: ['Finanzas', 'Ingresos, gastos y resultados por rancho'],
+  reportes: ['Reportes', 'Información consolidada de los módulos'],
+  chat: ['Chat de Consultas IA', 'Consulta los datos disponibles de tu rancho'],
+  mensajes: ['Chat del rancho', 'Conversa con los integrantes del rancho activo'],
+  notificaciones: ['Notificaciones', 'Avisos importantes de tu rancho'],
+  colaboradores: ['Colaboradores y Socios', 'Usuarios vinculados a tu organización'],
+  campo: ['Reportes de campo', 'Novedades enviadas desde el rancho'],
+  suscripcion: ['Mi Suscripción', 'Plan activo y límites contratados'],
+  ranchos: ['Mis ranchos', 'Administra los ranchos permitidos por tu plan'],
+  perfil: ['Configuración del perfil', 'Administra tus datos personales y preferencias'],
+  soporte: ['Centro de soporte', 'Abre consultas y conversa con nuestro equipo'],
+};
+
 export type OwnerRole =
   'RANCH_OWNER' | 'CO_OWNER' | 'VETERINARIAN' | 'FIELD_COLLABORATOR' | 'PARTNER';
 

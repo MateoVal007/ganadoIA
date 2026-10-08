@@ -1,6 +1,11 @@
 import { useState } from 'react';
 import { Modal, Pressable, ScrollView, Text, View, StyleSheet } from 'react-native';
-import { X } from 'lucide-react-native';
+import { CheckCircle2, Eye, Pencil, X } from 'lucide-react-native';
+import {
+  RecordEditModal,
+  datetimeLocal,
+  type EditField,
+} from '../../components/forms/RecordEditModal';
 import { useOwnerData } from '../../context/OwnerDataContext';
 import { useAuth } from '../../context/AuthContext';
 import { veterinaryApi } from '../../services/owner/veterinary.api';
@@ -116,6 +121,16 @@ export function VeterinaryScreen() {
   const [saving, setSaving] = useState(false);
   const [completing, setCompleting] = useState<string | null>(null);
   const [notice, setNotice] = useState<{ kind: 'success' | 'error'; message: string } | null>(null);
+  const [editing, setEditing] = useState<{
+    title: string;
+    path: string;
+    fields: EditField[];
+  } | null>(null);
+  const [viewingTreatment, setViewingTreatment] = useState<Record<string, unknown> | null>(null);
+  const now = new Date();
+  const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(
+    now.getDate(),
+  ).padStart(2, '0')}`;
 
   const canWrite = user?.role === 'VETERINARIAN';
   const ranchId = data ? num(data.context?.ranchId) : 0;
@@ -280,11 +295,11 @@ export function VeterinaryScreen() {
                 data.vaccinations.map((v) => {
                   const completed = text(v.completionStatus).toUpperCase() === 'COMPLETED';
                   const nextDose = String(v.nextDoseDate ?? '').slice(0, 10);
-                  const overdue =
-                    !completed &&
-                    Boolean(nextDose) &&
-                    nextDose < new Date().toISOString().slice(0, 10);
+                  const overdue = !completed && Boolean(nextDose) && nextDose < today;
                   const own = num(v.createdBy) === user?.id;
+                  // Mismas reglas que la web: se edita antes de la próxima dosis y se completa al llegar.
+                  const canEdit = !completed && (!nextDose || nextDose > today);
+                  const canComplete = !completed && Boolean(nextDose) && nextDose <= today;
                   return (
                     <Card key={text(v.id)} style={styles.recordCard}>
                       <View style={styles.recordHeader}>
@@ -302,13 +317,79 @@ export function VeterinaryScreen() {
                       <Text style={styles.recordMeta}>
                         Próxima dosis: {formatDate(v.nextDoseDate)}
                       </Text>
-                      {canWrite && own && !completed && (
-                        <Button
-                          label="Completar vacunación"
-                          size="sm"
-                          loading={completing === `vaccination-${num(v.id)}`}
-                          onPress={() => void complete('vaccination', num(v.id))}
-                        />
+                      {canWrite && own && (canEdit || canComplete) && (
+                        <View style={styles.actions}>
+                          {canEdit && (
+                            <Button
+                              label="Editar vacunación"
+                              size="sm"
+                              variant="secondary"
+                              icon={Pencil}
+                              onPress={() =>
+                                setEditing({
+                                  title: 'Editar vacunación',
+                                  path: `records/vaccinations/${text(v.id)}`,
+                                  fields: [
+                                    {
+                                      name: 'vaccineName',
+                                      label: 'Vacuna',
+                                      required: true,
+                                      value: text(v.vaccine),
+                                      options: data.vaccineCatalog.map((item) => ({
+                                        value: text(item.name),
+                                        label: text(item.name),
+                                      })),
+                                    },
+                                    {
+                                      name: 'applicationDate',
+                                      label: 'Fecha de aplicación',
+                                      type: 'datetime',
+                                      required: true,
+                                      value: datetimeLocal(v.applicationDate),
+                                    },
+                                    {
+                                      name: 'dose',
+                                      label: 'Dosis (mL)',
+                                      type: 'number',
+                                      required: true,
+                                      value: text(v.dose),
+                                    },
+                                    {
+                                      name: 'nextDoseDate',
+                                      label: 'Próxima dosis',
+                                      type: 'date',
+                                      value: String(v.nextDoseDate ?? '').slice(0, 10),
+                                    },
+                                    {
+                                      name: 'route',
+                                      label: 'Vía',
+                                      value: text(v.route, ''),
+                                      options: routes.map((value) => ({ value, label: value })),
+                                    },
+                                    {
+                                      name: 'observations',
+                                      label: 'Observaciones',
+                                      value: text(v.observations, ''),
+                                    },
+                                  ],
+                                })
+                              }
+                            />
+                          )}
+                          {canComplete && (
+                            <Button
+                              label={
+                                completing === `vaccination-${num(v.id)}`
+                                  ? 'Completando…'
+                                  : 'Completar'
+                              }
+                              size="sm"
+                              icon={CheckCircle2}
+                              loading={completing === `vaccination-${num(v.id)}`}
+                              onPress={() => void complete('vaccination', num(v.id))}
+                            />
+                          )}
+                        </View>
                       )}
                     </Card>
                   );
@@ -319,6 +400,9 @@ export function VeterinaryScreen() {
             ) : data.treatments.length ? (
               data.treatments.map((t) => {
                 const closed = ['COMPLETED', 'CANCELLED'].includes(text(t.status).toUpperCase());
+                const completed = text(t.status).toUpperCase() === 'COMPLETED';
+                const endDate = String(t.expectedEndDate ?? '').slice(0, 10);
+                const editable = !closed && (!endDate || endDate > today);
                 const own = num(t.createdBy) === user?.id;
                 return (
                   <Card key={text(t.id)} style={styles.recordCard}>
@@ -331,12 +415,60 @@ export function VeterinaryScreen() {
                     <Text style={styles.recordMeta}>
                       {formatDate(t.startDate)} — {formatDate(t.expectedEndDate)}
                     </Text>
-                    {canWrite && own && !closed && (
+                    {canWrite && completed && (
                       <Button
-                        label="Completar tratamiento"
+                        label="Ver"
                         size="sm"
-                        loading={completing === `treatment-${num(t.id)}`}
-                        onPress={() => void complete('treatment', num(t.id))}
+                        icon={Eye}
+                        onPress={() => setViewingTreatment(t)}
+                      />
+                    )}
+                    {canWrite && !completed && own && editable && (
+                      <Button
+                        label="Editar tratamiento"
+                        size="sm"
+                        variant="secondary"
+                        icon={Pencil}
+                        onPress={() =>
+                          setEditing({
+                            title: 'Editar tratamiento',
+                            path: `records/treatments/${text(t.id)}`,
+                            fields: [
+                              {
+                                name: 'name',
+                                label: 'Tratamiento',
+                                required: true,
+                                value: text(t.name),
+                              },
+                              {
+                                name: 'startDate',
+                                label: 'Fecha inicial',
+                                type: 'date',
+                                required: true,
+                                value: String(t.startDate ?? '').slice(0, 10),
+                              },
+                              {
+                                name: 'endDate',
+                                label: 'Fecha final',
+                                type: 'date',
+                                value: String(t.expectedEndDate ?? '').slice(0, 10),
+                              },
+                              {
+                                name: 'status',
+                                label: 'Estado',
+                                required: true,
+                                value: text(t.status),
+                                options: statuses,
+                              },
+                              {
+                                name: 'description',
+                                label: 'Descripción',
+                                type: 'multiline',
+                                value: text(t.description, ''),
+                              },
+                            ],
+                          })
+                        }
                       />
                     )}
                   </Card>
@@ -357,6 +489,65 @@ export function VeterinaryScreen() {
           </View>
         )}
       </AsyncState>
+
+      <RecordEditModal
+        visible={Boolean(editing)}
+        title={editing?.title ?? ''}
+        path={editing?.path ?? ''}
+        ranchId={ranchId}
+        fields={editing?.fields ?? []}
+        onClose={() => setEditing(null)}
+        onSaved={reload}
+      />
+
+      <Modal
+        visible={Boolean(viewingTreatment)}
+        animationType="slide"
+        onRequestClose={() => setViewingTreatment(null)}
+      >
+        {viewingTreatment && (
+          <ScrollView style={styles.modalPage} contentContainerStyle={styles.modalContent}>
+            <View style={styles.modalHeader}>
+              <Text style={[typography.h1, { flex: 1 }]}>
+                Tratamiento de {text(viewingTreatment.code)}
+              </Text>
+              <Pressable
+                onPress={() => setViewingTreatment(null)}
+                hitSlop={8}
+                accessibilityLabel="Cerrar"
+              >
+                <X size={22} color={colors.text} />
+              </Pressable>
+            </View>
+            {(
+              [
+                ['Código', text(viewingTreatment.code)],
+                ['Caravana', text(viewingTreatment.earTag)],
+                ['Sexo', viewingTreatment.sex === 'MALE' ? 'Macho' : 'Hembra'],
+                ['Raza', text(viewingTreatment.breed)],
+                ['Nacimiento', formatDate(viewingTreatment.birthDate)],
+                ['Zona actual', text(viewingTreatment.zone, 'Sin zona')],
+                ['Tratamiento', text(viewingTreatment.name)],
+                ['Estado', null],
+                ['Fecha inicial', formatDate(viewingTreatment.startDate)],
+                ['Fecha prevista', formatDate(viewingTreatment.expectedEndDate)],
+                ['Fecha completada', formatDate(viewingTreatment.actualEndDate)],
+                ['Descripción', text(viewingTreatment.description)],
+                ['Observaciones', text(viewingTreatment.observations)],
+              ] as Array<[string, string | null]>
+            ).map(([label, value]) => (
+              <View key={label} style={styles.detailRow}>
+                <Text style={styles.recordMeta}>{label}</Text>
+                {value === null ? (
+                  <Badge>{text(viewingTreatment.status)}</Badge>
+                ) : (
+                  <Text style={styles.detailValue}>{value}</Text>
+                )}
+              </View>
+            ))}
+          </ScrollView>
+        )}
+      </Modal>
 
       <Modal visible={modalOpen} animationType="slide" onRequestClose={() => setModalOpen(false)}>
         <ScrollView style={styles.modalPage} contentContainerStyle={styles.modalContent}>
@@ -558,6 +749,14 @@ const makeStyles = ({ colors, ui, bottomInset }: AppTheme) =>
     },
     recordTitle: { fontSize: 15, fontWeight: '700', color: colors.text, flex: 1 },
     recordMeta: { fontSize: 13, color: colors.muted },
+    actions: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.s2 },
+    detailRow: {
+      gap: 2,
+      paddingVertical: spacing.s2,
+      borderBottomWidth: 1,
+      borderBottomColor: colors.border,
+    },
+    detailValue: { fontSize: 15, fontWeight: '600', color: colors.text },
     emptyText: { color: colors.muted, textAlign: 'center', marginTop: spacing.s5, fontSize: 14 },
     fabWrap: {
       position: 'absolute',

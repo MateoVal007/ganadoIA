@@ -6,6 +6,7 @@ import { Card } from '../../components/ui/Card';
 import { Button } from '../../components/ui/Button';
 import { AsyncState } from '../../components/ui/AsyncState';
 import { MetricTile } from '../../components/ui/MetricTile';
+import { RanchEvolutionChart } from '../../components/charts/RanchEvolutionChart';
 import { Bell, Map, Stethoscope, Tag } from 'lucide-react-native';
 import { text, num } from '../../utils/format';
 import { spacing, radius } from '../../theme/tokens';
@@ -56,7 +57,7 @@ export function DashboardScreen() {
                         onPress={() => respondInvitation(num(invitation.id), false)}
                       />
                       <Button
-                        label="Aceptar"
+                        label="Aceptar invitación"
                         onPress={() => respondInvitation(num(invitation.id), true)}
                       />
                     </View>
@@ -104,6 +105,8 @@ export function DashboardScreen() {
               />
             </View>
 
+            {user && <RanchEvolutionChart data={data} role={user.role} />}
+
             <Card>
               <Text style={typography.h2}>Animales recientes</Text>
               {data.animals.length ? (
@@ -114,6 +117,9 @@ export function DashboardScreen() {
                     </Text>
                     <Text style={styles.listSecondary}>
                       {text(a.breed)} · {text(a.weight, '0')} kg · {text(a.zone)}
+                    </Text>
+                    <Text style={styles.listSecondary}>
+                      Alimentación: {text(a.feedingPlan, 'Sin plan')}
                     </Text>
                   </View>
                 ))

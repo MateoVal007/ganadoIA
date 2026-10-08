@@ -99,6 +99,7 @@ export function WeightsScreen() {
               </Card>
             </View>
 
+            <Text style={typography.h2}>Historial de pesajes</Text>
             {data.weights.length ? (
               data.weights.map((w) => (
                 <Card key={text(w.id)} style={styles.weightCard}>

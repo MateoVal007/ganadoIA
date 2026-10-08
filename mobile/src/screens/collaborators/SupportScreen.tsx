@@ -9,7 +9,7 @@ import {
   View,
   StyleSheet,
 } from 'react-native';
-import { X, Send, Headphones } from 'lucide-react-native';
+import { CheckCircle2, X, Send, Headphones } from 'lucide-react-native';
 import { useOwnerData } from '../../context/OwnerDataContext';
 import { useAuth } from '../../context/AuthContext';
 import {
@@ -44,11 +44,21 @@ const priorities: Array<{ value: string; label: string }> = [
 ];
 const categories = ['Consulta general', 'Problema técnico', 'Cuenta y acceso', 'Facturación'];
 
+/** Centro de soporte del cliente (owner y colaboradores). */
 export function SupportScreen() {
+  const { data } = useOwnerData();
+  return <SupportCenter ranchId={data ? num(data.context?.ranchId) : 0} />;
+}
+
+/** Bandeja de casos del agente de soporte, igual que el panel de soporte de la web. */
+export function SupportInboxScreen() {
+  return <SupportCenter agent />;
+}
+
+function SupportCenter({ agent = false, ranchId = 0 }: { agent?: boolean; ranchId?: number }) {
   const { colors, typography } = useTheme();
   const styles = useThemedStyles(makeStyles);
   const keyboard = useKeyboardHeight();
-  const { data } = useOwnerData();
   const { token } = useAuth();
   const [tickets, setTickets] = useState<SupportTicket[]>([]);
   const [selected, setSelected] = useState<SupportTicket | null>(null);
@@ -87,6 +97,19 @@ export function SupportScreen() {
   }, [token, selected]);
 
   const closed = selected ? ['RESOLVED', 'CLOSED'].includes(selected.status) : false;
+  // El agente escribe y cierra solo los casos que aceptó.
+  const canReply = !!selected && (!agent || Boolean(selected.assignedAgentId));
+
+  const acceptTicket = async () => {
+    if (!token || !selected) return;
+    try {
+      const result = await supportApi.accept(token, selected.id);
+      Alert.alert('Listo', result.message);
+      load();
+    } catch (caught) {
+      Alert.alert('Error', getFormError(caught));
+    }
+  };
 
   const sendMessage = async () => {
     if (!token || !selected || !messageDraft.trim()) return;
@@ -147,18 +170,23 @@ export function SupportScreen() {
       <View style={[styles.page, { paddingBottom: keyboard }]}>
         <View style={styles.chatHeader}>
           <Pressable onPress={() => setSelected(null)} hitSlop={8}>
-            <Text style={styles.backLink}>← Mis consultas</Text>
+            <Text style={styles.backLink}>
+              {agent ? '← Bandeja de soporte' : '← Mis consultas'}
+            </Text>
           </Pressable>
           <Text style={typography.h2}>{selected.subject}</Text>
           <Text style={styles.chatMeta}>
-            Prioridad{' '}
-            {priorities.find((p) => p.value === selected.priority)?.label ?? selected.priority}
+            {agent
+              ? `${selected.customer} · ${selected.customerEmail}`
+              : `Prioridad ${priorities.find((p) => p.value === selected.priority)?.label ?? selected.priority}`}
           </Text>
-          {!closed ? (
-            <Button label="Cerrar caso" variant="secondary" onPress={closeTicket} />
-          ) : (
-            <Button label="Eliminar chat" variant="secondary" onPress={removeTicket} />
+          {agent && !selected.assignedAgentId && (
+            <Button label="Aceptar caso" icon={CheckCircle2} onPress={() => void acceptTicket()} />
           )}
+          {!closed && canReply && (
+            <Button label="Cerrar caso" variant="secondary" onPress={closeTicket} />
+          )}
+          {closed && <Button label="Eliminar chat" variant="secondary" onPress={removeTicket} />}
         </View>
         <FlatList
           data={messages}
@@ -184,7 +212,7 @@ export function SupportScreen() {
           <Text style={styles.closedNote}>
             Este caso está cerrado. Puedes abrir uno nuevo si necesitas más ayuda.
           </Text>
-        ) : (
+        ) : !canReply ? null : (
           <View style={styles.composer}>
             <TextInput
               style={styles.composerInput}
@@ -206,8 +234,13 @@ export function SupportScreen() {
     <View style={styles.page}>
       <ScrollView contentContainerStyle={styles.content}>
         <View style={styles.listHeader}>
-          <Text style={typography.h1}>Mis consultas</Text>
-          <Button label="Nueva consulta" onPress={() => setCreating(true)} />
+          <Text style={typography.h1}>{agent ? 'Bandeja de soporte' : 'Mis consultas'}</Text>
+          <Text style={styles.ticketMeta}>
+            {agent
+              ? 'Casos disponibles y asignados a ti.'
+              : 'Abre una consulta y conversa con soporte.'}
+          </Text>
+          {!agent && <Button label="Nueva consulta" onPress={() => setCreating(true)} />}
         </View>
         {tickets.length ? (
           tickets.map((t) => (
@@ -225,7 +258,11 @@ export function SupportScreen() {
           <Card style={styles.emptyCard}>
             <Headphones size={24} color={colors.muted} />
             <Text style={styles.emptyTitle}>No hay consultas</Text>
-            <Text style={styles.emptyText}>Cuando necesites ayuda, abre una nueva consulta.</Text>
+            <Text style={styles.emptyText}>
+              {agent
+                ? 'Los nuevos casos aparecerán aquí.'
+                : 'Cuando necesites ayuda, abre una nueva consulta.'}
+            </Text>
           </Card>
         )}
       </ScrollView>
@@ -233,7 +270,7 @@ export function SupportScreen() {
       <NewTicketModal
         visible={creating}
         onClose={() => setCreating(false)}
-        ranchId={data ? num(data.context?.ranchId) : 0}
+        ranchId={ranchId}
         token={token}
         onCreated={() => {
           setCreating(false);

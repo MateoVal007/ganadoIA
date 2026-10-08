@@ -246,7 +246,7 @@ export function FinancesScreen() {
             value={form.category}
             options={[
               ...categoryOptions.map((category) => ({ value: category, label: category })),
-              { value: '__OTHER__', label: 'Otra (escribir)' },
+              { value: '__OTHER__', label: 'Otros (escribir nueva categoría)' },
             ]}
             onChange={(category) => setForm((f) => ({ ...f, category }))}
           />

@@ -46,6 +46,8 @@ export const supportApi = {
       body: { message },
       token,
     }),
+  accept: (token: string, id: number) =>
+    apiRequest<{ message: string }>(`/support/tickets/${id}/accept`, { method: 'POST', token }),
   close: (token: string, id: number) =>
     apiRequest<{ message: string }>(`/support/tickets/${id}/close`, { method: 'POST', token }),
   remove: (token: string, id: number) =>

@@ -11,6 +11,7 @@ import {
   sectionsByRole,
   roleLabels,
   moduleIcons,
+  sectionTitles,
   type OwnerRole,
 } from './sections';
 import { ProfileScreen } from '../screens/auth/ProfileScreen';
@@ -85,13 +86,49 @@ function allowedItemsForRole(role?: string) {
   return ownerNavigation.filter((item) => ids.includes(item.id));
 }
 
+/** Título de dos líneas: sección y subtítulo, como el encabezado de cada vista web. */
+function SectionHeaderTitle({ id }: { id: string }) {
+  const styles = useThemedStyles(makeStyles);
+  const [title, subtitle] = sectionTitles[id] ?? [id, ''];
+  return (
+    <View style={styles.headerTitle}>
+      <Text style={styles.headerTitleText} numberOfLines={1}>
+        {title}
+      </Text>
+      {subtitle !== '' && (
+        <Text style={styles.headerSubtitle} numberOfLines={1}>
+          {subtitle}
+        </Text>
+      )}
+    </View>
+  );
+}
+
 function RanchSwitcher() {
   const { colors } = useTheme();
   const styles = useThemedStyles(makeStyles);
   const { data, selectRanch } = useOwnerData();
+  const { user } = useAuth();
   const [open, setOpen] = useState(false);
   if (!data) return null;
   const currentName = text(data.context?.ranchName, 'Sin rancho activo');
+  // Como en la web: quien trabaja para varios propietarios elige primero el propietario.
+  const usesOwnerSelector =
+    !!user && ['CO_OWNER', 'VETERINARIAN', 'FIELD_COLLABORATOR', 'PARTNER'].includes(user.role);
+  const owners = data.ranches.reduce<Array<{ id: string; name: string }>>((result, item) => {
+    const id = text(item.ownerUserId, '');
+    if (id && !result.some((owner) => owner.id === id))
+      result.push({ id, name: text(item.ownerName, text(item.organizationName)) });
+    return result;
+  }, []);
+  const activeOwner = owners.find((owner) => owner.id === text(data.context?.ownerUserId, ''));
+  const groups =
+    usesOwnerSelector && owners.length
+      ? owners.map((owner) => ({
+          owner,
+          ranches: data.ranches.filter((item) => text(item.ownerUserId, '') === owner.id),
+        }))
+      : [{ owner: null, ranches: data.ranches }];
 
   return (
     <>
@@ -102,6 +139,11 @@ function RanchSwitcher() {
         accessibilityLabel={`Rancho activo: ${currentName}. Cambiar rancho`}
       >
         <View style={{ flex: 1 }}>
+          {usesOwnerSelector && activeOwner && (
+            <Text style={styles.ranchSwitcherLabel} numberOfLines={1}>
+              Propietario: {activeOwner.name}
+            </Text>
+          )}
           <Text style={styles.ranchSwitcherLabel}>Rancho activo</Text>
           <Text style={styles.ranchSwitcherName} numberOfLines={1}>
             {currentName}
@@ -124,24 +166,29 @@ function RanchSwitcher() {
             </Pressable>
           </View>
           <ScrollView contentContainerStyle={{ padding: spacing.s4, gap: spacing.s2 }}>
-            {data.ranches.map((ranch) => (
-              <Pressable
-                key={text(ranch.ranchId)}
-                style={({ pressed }) => [
-                  styles.ranchOption,
-                  num(ranch.ranchId) === num(data.context?.ranchId) && styles.ranchOptionActive,
-                  pressed && styles.pressedSurface,
-                ]}
-                onPress={() => {
-                  selectRanch(num(ranch.ranchId));
-                  setOpen(false);
-                }}
-              >
-                <Text style={styles.ranchOptionName}>{text(ranch.ranchName)}</Text>
-                <Text style={styles.ranchOptionMeta}>
-                  {[text(ranch.city, ''), text(ranch.country, '')].filter(Boolean).join(', ')}
-                </Text>
-              </Pressable>
+            {groups.map(({ owner, ranches }) => (
+              <View key={owner?.id ?? 'all'} style={{ gap: spacing.s2 }}>
+                {owner && <Text style={styles.ownerGroupLabel}>Propietario: {owner.name}</Text>}
+                {ranches.map((ranch) => (
+                  <Pressable
+                    key={text(ranch.ranchId)}
+                    style={({ pressed }) => [
+                      styles.ranchOption,
+                      num(ranch.ranchId) === num(data.context?.ranchId) && styles.ranchOptionActive,
+                      pressed && styles.pressedSurface,
+                    ]}
+                    onPress={() => {
+                      selectRanch(num(ranch.ranchId));
+                      setOpen(false);
+                    }}
+                  >
+                    <Text style={styles.ranchOptionName}>{text(ranch.ranchName)}</Text>
+                    <Text style={styles.ranchOptionMeta}>
+                      {[text(ranch.city, ''), text(ranch.country, '')].filter(Boolean).join(', ')}
+                    </Text>
+                  </Pressable>
+                ))}
+              </View>
             ))}
           </ScrollView>
         </View>
@@ -292,6 +339,7 @@ function InnerNavigator() {
             key={item.id}
             name={item.label}
             component={screensByItemId[item.id] ?? Placeholder}
+            options={{ headerTitle: () => <SectionHeaderTitle id={item.id} /> }}
           />
         ))}
       </Drawer.Navigator>
@@ -330,6 +378,16 @@ const makeStyles = ({ colors, drawerStyles }: AppTheme) =>
       ...shadow.sm,
     },
     ranchSwitcherLabel: { fontSize: 12, fontWeight: '600', color: colors.muted },
+    ownerGroupLabel: {
+      fontSize: 12,
+      fontWeight: '700',
+      letterSpacing: 0.4,
+      color: colors.muted,
+      marginTop: spacing.s2,
+    },
+    headerTitle: { flexShrink: 1 },
+    headerTitleText: { fontSize: 16, fontWeight: '700', color: colors.text },
+    headerSubtitle: { fontSize: 11, color: colors.muted },
     ranchSwitcherName: { fontSize: 15, fontWeight: '600', color: colors.text },
     modalPage: { flex: 1, backgroundColor: colors.background },
     modalHeader: {

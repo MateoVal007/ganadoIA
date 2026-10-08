@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Modal, ScrollView, Text, View, StyleSheet } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
-import { WebView } from 'react-native-webview';
+import { ScrollView, Text, View, StyleSheet } from 'react-native';
+import { StripeCheckoutModal } from './StripeCheckoutModal';
+import { BillingPanel } from './BillingPanel';
 import { useOwnerData } from '../../context/OwnerDataContext';
 import { useAuth } from '../../context/AuthContext';
 import { commerceApi, type PlanRow } from '../../services/commerce/commerce.api';
@@ -16,6 +16,15 @@ import { spacing } from '../../theme/tokens';
 
 import { useTheme, useThemedStyles, type AppTheme } from '../../theme/ThemeContext';
 import { Alert } from '../../components/ui/AppAlert';
+
+const statusLabels: Record<string, string> = {
+  ACTIVE: 'Activo',
+  PAYMENT_PENDING: 'Pago pendiente',
+  PAYMENT_FAILED: 'Pago rechazado',
+  EXPIRED: 'Vencido',
+  SUSPENDED: 'Suspendido',
+  CANCELLED: 'Cancelado',
+};
 
 export function SubscriptionScreen() {
   const { typography } = useTheme();
@@ -159,11 +168,15 @@ export function SubscriptionScreen() {
                       adjustsFontSizeToFit
                       minimumFontScale={0.6}
                     >
-                      {text(subscription.status)}
+                      {text(subscription.status) === 'TRIAL'
+                        ? 'Prueba gratuita'
+                        : (statusLabels[text(subscription.status)] ?? text(subscription.status))}
                     </Text>
                   </Card>
                   <Card style={styles.metricCard}>
-                    <Text style={styles.metricLabel}>FECHA FINAL</Text>
+                    <Text style={styles.metricLabel}>
+                      {text(subscription.status) === 'TRIAL' ? 'FIN DE LA PRUEBA' : 'FECHA FINAL'}
+                    </Text>
                     <Text
                       style={styles.metricValue}
                       numberOfLines={1}
@@ -174,6 +187,16 @@ export function SubscriptionScreen() {
                     </Text>
                   </Card>
                 </View>
+
+                <BillingPanel
+                  onPayNow={() => {
+                    const current = plans.find(
+                      (plan) =>
+                        plan.code.toUpperCase() === text(subscription.planCode).toUpperCase(),
+                    );
+                    if (current) choosePlan(current);
+                  }}
+                />
 
                 <Card>
                   <Text style={typography.h2}>Uso de límites del plan</Text>
@@ -222,7 +245,9 @@ export function SubscriptionScreen() {
               </Card>
             )}
             {plans.map((plan, index) => {
-              const isCurrent = text(subscription?.planCode) === plan.code.toUpperCase();
+              const isCurrent =
+                text(subscription?.planCode) === plan.code.toUpperCase() &&
+                text(subscription?.status) !== 'TRIAL';
               return (
                 <PlanCard
                   key={plan.code}
@@ -243,7 +268,7 @@ export function SubscriptionScreen() {
                         ? 'Plan actual'
                         : changingCode === plan.code
                           ? 'Cambiando…'
-                          : 'Elegir este plan'
+                          : `Adquirir ${plan.name}`
                     }
                     variant="secondary"
                     disabled={
@@ -258,36 +283,12 @@ export function SubscriptionScreen() {
           </ScrollView>
         )}
       </AsyncState>
-      <Modal
-        visible={Boolean(checkoutUrl)}
-        animationType="slide"
-        onRequestClose={() => setCheckoutUrl('')}
-      >
-        <SafeAreaView style={styles.page} edges={['top', 'bottom']}>
-          <View style={styles.paymentHeader}>
-            <Text style={typography.h2}>Pago seguro con Stripe</Text>
-            <Button
-              label="Ya pagué, verificar"
-              loading={checking}
-              onPress={() => void verifyPayment()}
-            />
-            <Button label="Cerrar" variant="secondary" onPress={() => setCheckoutUrl('')} />
-          </View>
-          <WebView
-            source={{ uri: checkoutUrl }}
-            style={{ flex: 1 }}
-            javaScriptEnabled
-            domStorageEnabled
-            startInLoadingState
-            onError={() =>
-              Alert.alert(
-                'Error',
-                'No se pudo cargar Stripe. Revisa tu conexión y vuelve a abrir el pago.',
-              )
-            }
-          />
-        </SafeAreaView>
-      </Modal>
+      <StripeCheckoutModal
+        url={checkoutUrl}
+        checking={checking}
+        onVerify={() => void verifyPayment()}
+        onClose={() => setCheckoutUrl('')}
+      />
     </View>
   );
 }
@@ -296,7 +297,6 @@ const makeStyles = ({ colors, ui }: AppTheme) =>
   StyleSheet.create({
     page: ui.page,
     content: { ...ui.content },
-    paymentHeader: { padding: spacing.s3, gap: spacing.s2 },
     metrics: { ...ui.metrics, flexDirection: 'row', flexWrap: 'wrap', gap: spacing.s3 },
     metricCard: { ...ui.metricCard, flexBasis: '45%', flexGrow: 1, minWidth: 140 },
     metricLabel: ui.metricLabel,
