@@ -20,6 +20,32 @@ permissions:
   contents: write
 
 jobs:
+  inicializar-enlace-estable:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Reutilizar el último APK mientras se compila el nuevo
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        shell: bash
+        run: |
+          if gh release view apk-latest >/dev/null 2>&1; then
+            echo "La release estable ya existe."
+            exit 0
+          fi
+
+          source_tag="$(gh release list --limit 50 --json tagName --jq '[.[] | select(.tagName != "apk-latest")][0].tagName // empty')"
+          if [ -z "$source_tag" ]; then
+            echo "Todavía no existe un APK anterior; la compilación actual creará la release estable."
+            exit 0
+          fi
+
+          gh release download "$source_tag" --pattern ganadoia.apk
+          gh release create apk-latest ganadoia.apk \
+            --title "GanadoIA Android - última versión" \
+            --notes "La landing descarga siempre este APK. El archivo se reemplaza automáticamente con cada actualización móvil." \
+            --latest
+
   build-apk:
     runs-on: ubuntu-latest
     env:
