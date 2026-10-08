@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { AppState, Linking, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { AppState, Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { AlertTriangle, CreditCard, LogOut, RefreshCw, Trash2 } from 'lucide-react-native';
+import { AlertTriangle, CreditCard, LogOut, RefreshCw, Trash2, X } from 'lucide-react-native';
+import { WebView } from 'react-native-webview';
 import { useAuth } from '../../context/AuthContext';
 import {
   billingApi,
@@ -44,6 +45,7 @@ export function ExpiredSubscriptionScreen() {
   const [opening, setOpening] = useState(false);
   const [checking, setChecking] = useState(false);
   const [awaiting, setAwaiting] = useState(false);
+  const [checkoutUrl, setCheckoutUrl] = useState('');
   const [error, setError] = useState('');
   const awaitingRef = useRef(false);
 
@@ -119,7 +121,7 @@ export function ExpiredSubscriptionScreen() {
       const { url } = await billingApi.renewLink(token, planCode, period);
       awaitingRef.current = true;
       setAwaiting(true);
-      await Linking.openURL(url);
+      setCheckoutUrl(url);
     } catch (caught) {
       setError(getFormError(caught));
     } finally {
@@ -296,6 +298,38 @@ export function ExpiredSubscriptionScreen() {
           onPress={() => logout({ toLogin: true })}
         />
       </ScrollView>
+      <Modal visible={Boolean(checkoutUrl)} animationType="slide" onRequestClose={() => setCheckoutUrl('')}>
+        <SafeAreaView style={styles.checkout} edges={['top', 'bottom']}>
+          <View style={styles.checkoutHeader}>
+            <View style={styles.checkoutTitleWrap}>
+              <CreditCard size={20} color={colors.green700} />
+              <Text style={styles.checkoutTitle}>Pago seguro con tarjeta</Text>
+            </View>
+            <Pressable
+              onPress={() => setCheckoutUrl('')}
+              accessibilityRole="button"
+              accessibilityLabel="Cerrar formulario de pago"
+              hitSlop={10}
+              style={({ pressed }) => [styles.closeButton, pressed && styles.chipPressed]}
+            >
+              <X size={22} color={colors.text} />
+            </Pressable>
+          </View>
+          <WebView
+            source={{ uri: checkoutUrl }}
+            style={styles.webview}
+            javaScriptEnabled
+            domStorageEnabled
+            startInLoadingState
+            onNavigationStateChange={(navigation) => {
+              if (!navigation.url.includes('/api/billing/return')) return;
+              const paid = navigation.url.includes('estado=pagado');
+              setCheckoutUrl('');
+              if (paid) void verify();
+            }}
+          />
+        </SafeAreaView>
+      </Modal>
     </SafeAreaView>
   );
 }
@@ -321,6 +355,28 @@ function Chip({ label, active, onPress }: { label: string; active: boolean; onPr
 const makeStyles = ({ colors, status, ui }: AppTheme) =>
   StyleSheet.create({
     content: { ...ui.authContent, paddingTop: spacing.s4, gap: spacing.s5 },
+    checkout: { flex: 1, backgroundColor: colors.background },
+    checkoutHeader: {
+      minHeight: 58,
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      gap: spacing.s3,
+      paddingHorizontal: spacing.s4,
+      borderBottomWidth: StyleSheet.hairlineWidth,
+      borderBottomColor: colors.border,
+      backgroundColor: colors.surface,
+    },
+    checkoutTitleWrap: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: spacing.s2 },
+    checkoutTitle: { flexShrink: 1, fontSize: 16, fontWeight: '700', color: colors.text },
+    closeButton: {
+      width: 44,
+      height: 44,
+      alignItems: 'center',
+      justifyContent: 'center',
+      borderRadius: radius.sm,
+    },
+    webview: { flex: 1, backgroundColor: colors.background },
     intro: { gap: spacing.s2 },
     warning: {
       flexDirection: 'row',

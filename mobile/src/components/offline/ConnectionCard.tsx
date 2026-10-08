@@ -128,10 +128,11 @@ export function OfflineReconnectPrompt({ ranchIds }: { ranchIds: number[] }) {
   const { mode, pending } = useOffline();
   const wasDisconnected = useRef(false);
   const promptOpen = useRef(false);
+  const switchingOffline = useRef(false);
   const ranchKey = ranchIds.join(',');
 
   useEffect(() => {
-    if (mode !== 'offline' || !token) {
+    if (!token) {
       wasDisconnected.current = false;
       promptOpen.current = false;
       return;
@@ -140,9 +141,15 @@ export function OfflineReconnectPrompt({ ranchIds }: { ranchIds: number[] }) {
       const connected = network.isConnected === true && network.isInternetReachable !== false;
       if (!connected) {
         wasDisconnected.current = true;
+        if (mode === 'online' && !switchingOffline.current) {
+          switchingOffline.current = true;
+          void goOffline(token, ranchIds).finally(() => {
+            switchingOffline.current = false;
+          });
+        }
         return;
       }
-      if (!wasDisconnected.current || !pending || promptOpen.current) return;
+      if (mode !== 'offline' || !wasDisconnected.current || !pending || promptOpen.current) return;
       wasDisconnected.current = false;
       promptOpen.current = true;
       Alert.alert(
