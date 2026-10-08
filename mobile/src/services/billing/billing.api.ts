@@ -31,32 +31,13 @@ export type BillingStatus = {
   hasCustomer?: boolean;
 };
 
+// La app solo consulta el estado de la suscripción: pagar, cambiar de plan o cancelar se hace
+// únicamente en la página web.
 export const billingApi = {
-  /** Método de pago y renovación del propietario (panel "Método de pago" de la web). */
+  /** Método de pago y renovación del propietario (panel "Método de pago"). */
   status: (token: string) => apiRequest<BillingStatus>('/billing/status', { token }),
-  /** Portal de Stripe para administrar pagos y facturas. */
-  portal: (token: string) =>
-    apiRequest<{ url: string }>('/billing/portal', { method: 'POST', body: {}, token }),
-  /** testMode indica que Stripe usa claves de prueba (se aceptan tarjetas de prueba). */
-  config: () => apiRequest<{ enabled: boolean; testMode: boolean }>('/billing/config'),
-  changePlanLink: (token: string, planCode: string, billingPeriod: BillingPeriod) =>
-    apiRequest<
-      | { status: 'updated'; message: string }
-      | { status: 'requires_payment'; url: string; message: string }
-    >('/billing/change-plan-link', {
-      method: 'POST',
-      body: { planCode, billingPeriod },
-      token,
-      timeoutMs: 30_000,
-    }),
   access: (token: string) => apiRequest<SubscriptionAccess>('/billing/access', { token }),
-  /** Página de pago de Stripe para abrir en el navegador del teléfono. */
-  renewLink: (token: string, planCode: string, billingPeriod: BillingPeriod) =>
-    apiRequest<{ url: string }>('/billing/renew-link', {
-      method: 'POST',
-      body: { planCode, billingPeriod },
-      token,
-    }),
+  /** Trae a la app lo que ya se pagó en la web. */
   refresh: (token: string) =>
     apiRequest<{ message: string; active?: boolean; planCode?: string | null }>(
       '/billing/refresh',

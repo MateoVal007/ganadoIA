@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react';
-import { Linking, StyleSheet, Text, View } from 'react-native';
-import { AlertTriangle, CreditCard } from 'lucide-react-native';
+import { StyleSheet, Text, View } from 'react-native';
+import { AlertTriangle, ExternalLink } from 'lucide-react-native';
 import { billingApi, type BillingStatus } from '../../services/billing/billing.api';
-import { getFormError } from '../../services/api/client';
+import { openWeb } from '../../config/web';
 import { useAuth } from '../../context/AuthContext';
 import { Card } from '../../components/ui/Card';
 import { Button } from '../../components/ui/Button';
@@ -10,14 +10,15 @@ import { formatDate } from '../../utils/format';
 import { radius, spacing } from '../../theme/tokens';
 import { useTheme, useThemedStyles, type AppTheme } from '../../theme/ThemeContext';
 
-/** Panel "Método de pago" de Mi Suscripción, igual que en la web. */
-export function BillingPanel({ onPayNow }: { onPayNow: () => void }) {
+/**
+ * Panel "Método de pago" de Mi Suscripción. En el teléfono solo informa: pagar o administrar la
+ * tarjeta y las facturas se hace en la página web.
+ */
+export function BillingPanel() {
   const { colors, typography } = useTheme();
   const styles = useThemedStyles(makeStyles);
   const { token } = useAuth();
   const [billing, setBilling] = useState<BillingStatus | null>(null);
-  const [opening, setOpening] = useState(false);
-  const [error, setError] = useState('');
 
   useEffect(() => {
     if (!token) return;
@@ -28,19 +29,6 @@ export function BillingPanel({ onPayNow }: { onPayNow: () => void }) {
   }, [token]);
 
   if (!billing?.enabled) return null;
-
-  const openPortal = async () => {
-    if (!token) return;
-    setOpening(true);
-    setError('');
-    try {
-      await Linking.openURL((await billingApi.portal(token)).url);
-    } catch (caught) {
-      setError(getFormError(caught));
-    } finally {
-      setOpening(false);
-    }
-  };
 
   const warning =
     billing.status === 'past_due'
@@ -72,7 +60,7 @@ export function BillingPanel({ onPayNow }: { onPayNow: () => void }) {
           </View>
         </View>
       )}
-      {error !== '' && <Text style={styles.muted}>{error}</Text>}
+
       <Text style={styles.muted}>
         {billing.card
           ? `Tarjeta ${billing.card.brand.toUpperCase()} terminada en ${billing.card.last4}. Los cobros se realizan en USD.`
@@ -80,17 +68,20 @@ export function BillingPanel({ onPayNow }: { onPayNow: () => void }) {
             ? 'Método de pago registrado. Los cobros se realizan en USD.'
             : 'Aún no registraste un método de pago.'}
       </Text>
-      {billing.localStatus === 'TRIAL' && !billing.hasPaymentMethod && (
-        <Button icon={CreditCard} label="Pagar mi plan ahora" onPress={onPayNow} />
-      )}
-      {billing.hasCustomer && (
-        <Button
-          variant="secondary"
-          label={opening ? 'Abriendo…' : 'Administrar pagos y facturas'}
-          loading={opening}
-          onPress={() => void openPortal()}
-        />
-      )}
+      <Text style={styles.muted}>
+        Para pagar tu plan, cambiar la tarjeta, ver facturas o cancelar la suscripción, ingresa a la
+        página web.
+      </Text>
+      <Button
+        variant="secondary"
+        icon={ExternalLink}
+        label={
+          billing.localStatus === 'TRIAL' && !billing.hasPaymentMethod
+            ? 'Pagar mi plan en la web'
+            : 'Administrar pagos en la web'
+        }
+        onPress={() => void openWeb('/propietario/suscripcion')}
+      />
     </Card>
   );
 }
