@@ -22,6 +22,11 @@
     "icon": "./assets/icon.png",
     "ios": {
       "icon": "./assets/icon.png"
+    },
+    "extra": {
+      "eas": {
+        "projectId": "bcfa1667-2e05-477e-b8d1-5bba9364e7fa"
+      }
     }
   }
 }

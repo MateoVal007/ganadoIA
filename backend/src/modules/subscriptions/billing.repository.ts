@@ -103,6 +103,24 @@ export const billingRepository = {
       : null;
   },
 
+  /** Planes tal como deben verse en el catálogo de Stripe (incluye los archivados). */
+  async catalogPlans(planId?: number) {
+    const plans = await rows(
+      `SELECT id,code,name,description,monthly_price monthlyPrice,annual_price annualPrice,status
+       FROM plans ${planId ? 'WHERE id=?' : ''}`,
+      planId ? [planId] : [],
+    );
+    return plans.map((plan) => ({
+      id: Number(plan.id),
+      code: String(plan.code),
+      name: String(plan.name),
+      description: plan.description ? String(plan.description) : '',
+      monthlyPrice: Number(plan.monthlyPrice),
+      annualPrice: Number(plan.annualPrice),
+      active: plan.status === 'ACTIVE',
+    }));
+  },
+
   /** Suscripción vigente sin importar si nació en Stripe o en la prueba creada al registrarse. */
   async currentSubscription(organizationId: number) {
     const [subscription] = await rows(

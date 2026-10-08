@@ -156,7 +156,13 @@ export const platformAdminRepository = {
     try {
       await connection.beginTransaction();
       let id = planId;
+      let previousCode: string | null = null;
       if (id) {
+        const [previous] = await connection.query<RowDataPacket[]>(
+          'SELECT code FROM plans WHERE id=? FOR UPDATE',
+          [id],
+        );
+        previousCode = previous[0] ? String(previous[0].code) : null;
         const [result] = await connection.execute<ResultSetHeader>(
           `UPDATE plans SET code=?,name=?,description=?,monthly_price=?,annual_price=?,currency=?,trial_days=?,is_recommended=?,card_color=?,card_metallic=? WHERE id=?`,
           [
@@ -201,6 +207,7 @@ export const platformAdminRepository = {
       await connection.commit();
       return {
         id,
+        previousCode,
         message: planId ? 'Plan actualizado correctamente.' : 'Plan creado correctamente.',
       };
     } catch (error) {
@@ -217,6 +224,11 @@ export const platformAdminRepository = {
    */
   async archivePlan(userId: number, planId: number) {
     await requireAdmin(userId);
+    const [plan] = await databasePool.query<RowDataPacket[]>('SELECT code FROM plans WHERE id=?', [
+      planId,
+    ]);
+    if (!plan[0]) throw new AppError(404, 'Plan no encontrado.');
+    const code = String(plan[0].code);
     const [used] = await databasePool.query<RowDataPacket[]>(
       'SELECT 1 FROM subscriptions WHERE plan_id=? LIMIT 1',
       [planId],
@@ -228,6 +240,7 @@ export const platformAdminRepository = {
       );
       if (!result.affectedRows) throw new AppError(404, 'Plan no encontrado.');
       return {
+        code,
         message: 'El plan tiene suscripciones registradas: se archivó y ya no se ofrece a clientes.',
       };
     }
@@ -235,7 +248,7 @@ export const platformAdminRepository = {
       planId,
     ]);
     if (!result.affectedRows) throw new AppError(404, 'Plan no encontrado.');
-    return { message: 'Plan eliminado correctamente.' };
+    return { code, message: 'Plan eliminado correctamente.' };
   },
 
   async restorePlan(userId: number, planId: number) {

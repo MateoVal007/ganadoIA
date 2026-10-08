@@ -4,6 +4,7 @@ import { authRepository } from './models/auth.model.js';
 import { notificationService } from './services/notification.service.js';
 import { feedingConsumptionService } from './services/feeding-consumption.service.js';
 import { subscriptionPurge } from './modules/subscriptions/subscription-purge.js';
+import { billingService } from './modules/subscriptions/billing.service.js';
 
 const app = createApp();
 
@@ -40,3 +41,10 @@ const purgeUnpaidOrganizations = () =>
     .catch((error) => console.error('No se pudo revisar las organizaciones sin pago:', error));
 void purgeUnpaidOrganizations();
 setInterval(purgeUnpaidOrganizations, 60 * 60 * 1000).unref();
+
+// Los planes del panel (también los que existían antes de conectar Stripe) se reflejan en su catálogo.
+void billingService
+  .syncAllPlans()
+  .catch((error) =>
+    console.error('No se pudo sincronizar el catálogo de planes con Stripe:', error),
+  );

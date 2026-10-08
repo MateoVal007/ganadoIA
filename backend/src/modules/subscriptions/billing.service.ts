@@ -67,32 +67,68 @@ async function ensureCustomer(organization: BillingOrganization) {
   return customer.id;
 }
 
+type CatalogPlan = {
+  code: string;
+  name: string;
+  description?: string;
+  monthlyPrice: number;
+  annualPrice: number;
+  active?: boolean;
+};
+
+const productIdOf = (planCode: string) => `ganadoia_${planCode.toLowerCase()}`;
+const isMissing = (error: unknown) =>
+  error instanceof Stripe.errors.StripeInvalidRequestError && error.statusCode === 404;
+
+/** Producto del plan en Stripe, con el nombre y la descripción que tiene en el panel. */
+async function ensureProduct(plan: CatalogPlan) {
+  const id = productIdOf(plan.code);
+  const fields = {
+    name: `GanadoIA ${plan.name}`,
+    active: plan.active ?? true,
+    metadata: { planCode: plan.code },
+  };
+  try {
+    await stripe().products.retrieve(id);
+  } catch (error) {
+    if (!isMissing(error)) throw error;
+    return stripe().products.create({
+      id,
+      ...fields,
+      ...(plan.description ? { description: plan.description } : {}),
+    });
+  }
+  return stripe().products.update(id, {
+    ...fields,
+    ...(plan.description !== undefined ? { description: plan.description } : {}),
+  });
+}
+
+async function archiveProduct(planCode: string) {
+  await stripe()
+    .products.update(productIdOf(planCode), { active: false })
+    .catch((error: unknown) => {
+      if (!isMissing(error)) throw error;
+    });
+}
+
 /**
  * Los precios viven en la tabla plans (USD). Cada combinación plan/periodo/monto tiene un Price
  * en Stripe identificado por lookup_key, así un cambio de precio en el panel crea uno nuevo solo.
  */
-async function ensurePrice(planCode: string, period: BillingPeriod) {
-  const plan = await billingRepository.planByCode(planCode);
-  if (!plan) throw new AppError(404, 'El plan seleccionado no está disponible.');
+async function ensurePrice(plan: CatalogPlan, period: BillingPeriod) {
   const amount = Math.round((period === 'ANNUAL' ? plan.annualPrice : plan.monthlyPrice) * 100);
   if (amount <= 0) throw new AppError(409, 'El plan seleccionado no tiene un precio válido.');
   const lookupKey = `ganadoia_${plan.code.toLowerCase()}_${period.toLowerCase()}_${amount}`;
-  const existing = await stripe().prices.list({ lookup_keys: [lookupKey], active: true, limit: 1 });
-  if (existing.data[0]) return existing.data[0];
+  const [existing] = (await stripe().prices.list({ lookup_keys: [lookupKey], limit: 1 })).data;
+  if (existing?.active) return existing;
+  // Volver a un monto anterior reactiva su Price archivado en lugar de crear otro.
+  if (existing) return stripe().prices.update(existing.id, { active: true });
 
-  const productId = `ganadoia_${plan.code.toLowerCase()}`;
-  await stripe()
-    .products.retrieve(productId)
-    .catch(() =>
-      stripe().products.create({
-        id: productId,
-        name: `GanadoIA ${plan.name}`,
-        metadata: { planCode: plan.code },
-      }),
-    );
+  await ensureProduct(plan);
   return stripe().prices.create(
     {
-      product: productId,
+      product: productIdOf(plan.code),
       currency: 'usd',
       unit_amount: amount,
       recurring: { interval: period === 'ANNUAL' ? 'year' : 'month' },
@@ -101,6 +137,34 @@ async function ensurePrice(planCode: string, period: BillingPeriod) {
     },
     { idempotencyKey: `ganadoia-price-${lookupKey}` },
   );
+}
+
+async function planPrice(planCode: string, period: BillingPeriod) {
+  const plan = await billingRepository.planByCode(planCode);
+  if (!plan) throw new AppError(404, 'El plan seleccionado no está disponible.');
+  return ensurePrice(plan, period);
+}
+
+/**
+ * Deja el producto del plan igual que en el panel: nombre, descripción, precio mensual y anual.
+ * Los precios anteriores se archivan para que nadie más los compre; las suscripciones que ya
+ * los usan siguen cobrándose igual hasta que el cliente cambie de plan.
+ */
+async function syncCatalogPlan(plan: CatalogPlan) {
+  if (!plan.active) return archiveProduct(plan.code);
+  const product = await ensureProduct(plan);
+  const monthly = await ensurePrice(plan, 'MONTHLY');
+  const current = [monthly, await ensurePrice(plan, 'ANNUAL')];
+  // Stripe no permite archivar el precio predeterminado, así que primero se cambia.
+  await stripe().products.update(product.id, { default_price: monthly.id });
+  for await (const price of stripe().prices.list({
+    product: product.id,
+    active: true,
+    limit: 100,
+  })) {
+    if (!current.some((item) => item.id === price.id))
+      await stripe().prices.update(price.id, { active: false });
+  }
 }
 
 async function syncSubscription(subscription: Stripe.Subscription) {
@@ -266,6 +330,24 @@ export const billingService = {
     };
   },
 
+  /**
+   * Refleja en el catálogo de Stripe un plan que se creó, editó, archivó o eliminó en el panel.
+   * Si cambió el código, el producto anterior se archiva. Devuelve false si Stripe no está configurado.
+   */
+  async syncPlan(planId: number, previousCode?: string | null) {
+    if (!env.STRIPE_SECRET_KEY) return false;
+    const [plan] = await billingRepository.catalogPlans(planId);
+    if (previousCode && previousCode !== plan?.code) await archiveProduct(previousCode);
+    if (plan) await syncCatalogPlan(plan);
+    return true;
+  },
+
+  /** Al arrancar el servidor: los planes que ya existían también aparecen en Stripe. */
+  async syncAllPlans() {
+    if (!env.STRIPE_SECRET_KEY) return;
+    for (const plan of await billingRepository.catalogPlans()) await syncCatalogPlan(plan);
+  },
+
   /** Estado de cobro que ve el propietario: método de pago guardado y renovación. */
   async status(userId: number) {
     if (!this.config().enabled) return { enabled: false };
@@ -344,7 +426,7 @@ export const billingService = {
     const pending = await outstandingInvoice(organization.id);
     if (pending?.invoice.hosted_invoice_url) return { url: pending.invoice.hosted_invoice_url };
     const customerId = await ensureCustomer(organization);
-    const price = await ensurePrice(planCode, period);
+    const price = await planPrice(planCode, period);
     const session = await stripe().checkout.sessions.create({
       mode: 'subscription',
       customer: customerId,
@@ -372,7 +454,7 @@ export const billingService = {
   ): Promise<BillingIntentResult> {
     const organization = await ownerOrganization(userId);
     const customerId = await ensureCustomer(organization);
-    const price = await ensurePrice(planCode, period);
+    const price = await planPrice(planCode, period);
     const subscriptions = await stripe().subscriptions.list({
       customer: customerId,
       status: 'all',
