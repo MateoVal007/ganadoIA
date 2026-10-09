@@ -130,7 +130,14 @@ export const authService = {
 
   async login(email: string, password: string) {
     const user = await authRepository.findUserByEmail(email);
-    if (!user || !(await bcrypt.compare(password, user.password_hash))) {
+    // Un espacio escrito sin querer al inicio o al final no debe impedir el ingreso: si la
+    // contraseña tal cual no coincide, se prueba sin esos espacios.
+    const trimmed = password.trim();
+    const matches =
+      !!user &&
+      ((await bcrypt.compare(password, user.password_hash)) ||
+        (trimmed !== password && (await bcrypt.compare(trimmed, user.password_hash))));
+    if (!user || !matches) {
       throw new AppError(401, 'Correo o contraseña incorrectos.');
     }
     if (!user.email_verified_at && !user.must_change_password)

@@ -22,10 +22,17 @@ export function LoginPage() {
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setError('');
-    setLoading(true);
     const data = new FormData(event.currentTarget);
+    // Espacios escritos sin querer: el correo se limpia y no se envían campos vacíos.
+    const email = String(data.get('email') ?? '').trim();
+    const password = String(data.get('password') ?? '');
+    if (!email || !password.trim()) {
+      setError('Ingresa tu correo y tu contraseña.');
+      return;
+    }
+    setLoading(true);
     try {
-      const result = await authApi.login(String(data.get('email')), String(data.get('password')));
+      const result = await authApi.login(email, password);
       persistentSession.save(result.accessToken, result.user);
       if (result.user.mustChangePassword || !result.user.emailVerified) {
         navigate('/primer-acceso');

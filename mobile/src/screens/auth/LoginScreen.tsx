@@ -34,6 +34,11 @@ export function LoginScreen({ navigation }: Props) {
 
   const submit = async () => {
     setError('');
+    // Espacios escritos sin querer: el correo se limpia y no se envían campos vacíos.
+    if (!email.trim() || !password.trim()) {
+      setError('Ingresa tu correo y tu contraseña.');
+      return;
+    }
     setLoading(true);
     try {
       const result = await authApi.login(email.trim(), password);
