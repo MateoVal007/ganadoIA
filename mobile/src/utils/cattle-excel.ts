@@ -1,8 +1,8 @@
 import * as DocumentPicker from 'expo-document-picker';
 import * as FileSystem from 'expo-file-system/legacy';
+import * as Sharing from 'expo-sharing';
 import * as XLSX from 'xlsx';
 import type { AnimalInput } from '../services/owner/owner.api';
-import { saveGeneratedFile } from './report-pdf';
 
 const excelHeaders = [
   'Código',
@@ -15,18 +15,24 @@ const excelHeaders = [
   'ValorEstimado',
 ];
 
-/** Igual que en la web: genera el .xlsx y lo guarda en el teléfono. */
-export function saveCattleWorkbook(rows: Record<string, unknown>[], filename: string) {
+/** Igual que en la web: genera el .xlsx y abre el selector nativo para guardarlo o compartirlo. */
+export async function saveCattleWorkbook(rows: Record<string, unknown>[], filename: string) {
   const sheet = XLSX.utils.json_to_sheet(rows, { header: excelHeaders });
   const book = XLSX.utils.book_new();
   XLSX.utils.book_append_sheet(book, sheet, 'Ganado');
   const base64 = XLSX.write(book, { type: 'base64', bookType: 'xlsx' }) as string;
-  return saveGeneratedFile(
-    filename,
-    'xlsx',
-    base64,
-    'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-  );
+  const destination = `${FileSystem.cacheDirectory}${filename}.xlsx`;
+  await FileSystem.writeAsStringAsync(destination, base64, {
+    encoding: FileSystem.EncodingType.Base64,
+  });
+  if (!(await Sharing.isAvailableAsync())) {
+    throw new Error('Este dispositivo no permite guardar o compartir archivos.');
+  }
+  await Sharing.shareAsync(destination, {
+    mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+    dialogTitle: `${filename}.xlsx`,
+  });
+  return 'shared' as const;
 }
 
 /**

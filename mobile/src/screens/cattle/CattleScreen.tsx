@@ -74,9 +74,7 @@ export function CattleScreen() {
 
   const saveWorkbook = async (rows: Record<string, unknown>[], filename: string) => {
     try {
-      const result = await saveCattleWorkbook(rows, filename);
-      if (result === 'saved')
-        Alert.alert('Listo', `Se guardó ${filename}.xlsx en la carpeta elegida.`);
+      await saveCattleWorkbook(rows, filename);
     } catch (caught) {
       Alert.alert(
         'Error',
