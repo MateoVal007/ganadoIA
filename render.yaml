@@ -63,7 +63,7 @@ services:
       - key: VITE_API_URL
         value: https://ganadoia-api.onrender.com/api
       - key: VITE_ANDROID_APK_URL
-        value: https://expo.dev/artifacts/eas/EwBI_mxYSEPFUftCNrvrI8QyOmyUTtsIKJFb3WJi9PE.apk
+        value: https://expo.dev/artifacts/eas/HiSsspC1PwYpD-OuKfRhc_1BvcFQQRvMty5ZPv9C6o8.apk
     routes:
       - type: rewrite
         source: /*

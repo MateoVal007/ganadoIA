@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Modal, Pressable, ScrollView, Text, View, StyleSheet } from 'react-native';
+import { Image, Modal, Pressable, ScrollView, Text, View, StyleSheet } from 'react-native';
 import { UserMinus, X } from 'lucide-react-native';
 import { useOwnerData } from '../../context/OwnerDataContext';
 import { useAuth } from '../../context/AuthContext';
@@ -132,9 +132,18 @@ export function CollaboratorsScreen() {
               data.collaborators.map((c) => (
                 <Card key={text(c.id)} style={styles.memberCard}>
                   <View style={styles.memberHeader}>
-                    <View style={styles.avatar}>
-                      <Text style={styles.avatarText}>{initials(text(c.name))}</Text>
-                    </View>
+                    {/* Foto de perfil guardada (base64); si no tiene, sus iniciales. */}
+                    {typeof c.profileImageData === 'string' && c.profileImageData.trim() ? (
+                      <Image
+                        source={{ uri: c.profileImageData.trim() }}
+                        style={styles.avatarImage}
+                        accessibilityLabel={`Foto de perfil de ${text(c.name)}`}
+                      />
+                    ) : (
+                      <View style={styles.avatar}>
+                        <Text style={styles.avatarText}>{initials(text(c.name))}</Text>
+                      </View>
+                    )}
                     <View style={{ flex: 1 }}>
                       <Text style={styles.memberName}>{text(c.name)}</Text>
                       <Text style={styles.memberMeta}>{text(c.email)}</Text>
@@ -231,6 +240,7 @@ const makeStyles = ({ colors, ui, bottomInset }: AppTheme) =>
       justifyContent: 'center',
     },
     avatarText: { color: colors.green800, fontWeight: '700' },
+    avatarImage: { width: 40, height: 40, borderRadius: 20, backgroundColor: colors.green100 },
     memberName: { fontSize: 15, fontWeight: '700', color: colors.text },
     memberMeta: { fontSize: 13, color: colors.muted },
     removeButton: { flexDirection: 'row', alignItems: 'center', gap: spacing.s1, minHeight: 40 },
