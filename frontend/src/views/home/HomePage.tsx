@@ -45,7 +45,7 @@ const benefits = [
 
 const androidApkUrl =
   import.meta.env.VITE_ANDROID_APK_URL?.trim() ||
-  'https://expo.dev/artifacts/eas/BOTYWqMfDVkUaE3kro6DJlX173UMH24RY5Vda-n0v28.apk';
+  'https://expo.dev/artifacts/eas/BCV6q4CZ4LNPmRdIOU1Il7H1QnBjAV2xPXX6mmQ-POU.apk';
 
 export function HomePage() {
   return (

@@ -1,14 +1,14 @@
 {
   "expo": {
     "name": "GanadoIA",
-    "slug": "ganado-ia",
+    "slug": "johnny2006",
     "version": "0.1.0",
     "orientation": "portrait",
     "userInterfaceStyle": "automatic",
     "newArchEnabled": true,
     "android": {
       "package": "com.ganadoia.mobile",
-      "versionCode": 4,
+      "versionCode": 5,
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive-icon.png",
         "backgroundColor": "#0C3525"
@@ -25,8 +25,9 @@
     },
     "extra": {
       "eas": {
-        "projectId": "bcfa1667-2e05-477e-b8d1-5bba9364e7fa"
+        "projectId": "3195e204-e78f-4565-bb50-3a43069601b6"
       }
-    }
+    },
+    "owner": "johnny2006s-team"
   }
 }
