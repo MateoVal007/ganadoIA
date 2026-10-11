@@ -12,7 +12,7 @@ const animalSchema = z.object({
   sex: z.enum(['MALE', 'FEMALE']),
   breed: z.string().trim().min(1).max(120),
   birthDate: z.string().date().optional(),
-  initialWeight: z.number().positive().max(5000).optional(),
+  initialWeight: z.number().positive().max(2000).optional(),
   zoneId: z.number().int().positive().optional(),
   estimatedValue: z.number().nonnegative().optional(),
 });
@@ -43,12 +43,12 @@ const weightSchema = z
   .object({
     ranchId,
     animalId: ranchId,
-    weight: z.number().positive().max(5000),
+    weight: z.number().positive().max(2000),
     date: z.string().datetime(),
     method: z.string().trim().max(100).optional(),
     observations: z.string().trim().max(1000).optional(),
   })
-  .refine((input) => new Date(input.date).getTime() <= Date.now(), {
+  .refine((input) => new Date(input.date).getTime() <= Date.now() + 5 * 60 * 1000, {
     path: ['date'],
     message: 'La fecha del pesaje no puede estar en el futuro.',
   });
@@ -189,12 +189,12 @@ const profileSchema = z.object({
 const weightUpdateSchema = z
   .object({
     ranchId,
-    weight: z.number().positive().max(5000),
+    weight: z.number().positive().max(2000),
     date: z.string().datetime(),
     method: z.string().trim().max(100).optional(),
     observations: z.string().trim().max(1000).optional(),
   })
-  .refine((input) => new Date(input.date).getTime() <= Date.now(), {
+  .refine((input) => new Date(input.date).getTime() <= Date.now() + 5 * 60 * 1000, {
     path: ['date'],
     message: 'La fecha del pesaje no puede estar en el futuro.',
   });

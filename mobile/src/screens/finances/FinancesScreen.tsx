@@ -63,6 +63,13 @@ const emptyForm: FormState = {
   date: '',
   description: '',
 };
+const localDateTime = () => {
+  const now = new Date();
+  return new Date(now.getTime() - now.getTimezoneOffset() * 60_000)
+    .toISOString()
+    .slice(0, 16)
+    .replace('T', ' ');
+};
 
 export function FinancesScreen() {
   const { colors, typography } = useTheme();
@@ -77,7 +84,7 @@ export function FinancesScreen() {
   const [saving, setSaving] = useState(false);
   const [notice, setNotice] = useState<{ kind: 'success' | 'error'; message: string } | null>(null);
 
-  const canWrite = user?.role === 'PARTNER';
+  const canWrite = !!user && ['RANCH_OWNER', 'CO_OWNER'].includes(user.role);
   const ranchId = data ? num(data.context?.ranchId) : 0;
 
   const income =
@@ -95,7 +102,7 @@ export function FinancesScreen() {
 
   const openCreate = () => {
     setEditingId(null);
-    setForm({ ...emptyForm, currency: localCurrency });
+    setForm({ ...emptyForm, currency: localCurrency, date: localDateTime() });
     setNotice(null);
     setModalOpen(true);
   };

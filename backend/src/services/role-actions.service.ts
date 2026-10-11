@@ -199,7 +199,7 @@ export const roleActionsService = {
       fieldReports: ['Colaborador'],
       vaccinations: ['Veterinario'],
       treatments: ['Veterinario'],
-      finances: ['Socio'],
+      finances: ['Propietario', 'Co-Propietario'],
       inventory: ['Colaborador'],
       feeding: ['Colaborador'],
     };
@@ -312,7 +312,7 @@ export const roleActionsService = {
       );
       result = updated;
     } else if (entity === 'finances') {
-      const context = await access(userId, ranchId, ['Socio']);
+      const context = await access(userId, ranchId, ['Propietario', 'Co-Propietario']);
       // Las finanzas siempre se registran en la moneda local de la cuenta.
       input.currency = currencyForCountry(
         await organizationCountry(Number(context.organizationId)),
@@ -685,7 +685,7 @@ export const roleActionsService = {
       description?: string;
     },
   ) {
-    const context = await access(userId, input.ranchId, ['Socio']);
+    const context = await access(userId, input.ranchId, ['Propietario', 'Co-Propietario']);
     const currency = currencyForCountry(await organizationCountry(Number(context.organizationId)));
     await databasePool.execute(
       `INSERT INTO financial_categories (organization_id,name,category_type,is_active) VALUES (?,?,?,1) ON DUPLICATE KEY UPDATE is_active=1`,

@@ -98,7 +98,7 @@ export const onboardingSchema = z.object({
         breed: z.string().trim().min(1).max(120),
         sex: z.enum(['Hembra', 'Macho']),
         birthDate: z.string().date().optional(),
-        initialWeight: z.number().positive().max(5000).optional(),
+        initialWeight: z.number().positive().max(2000).optional(),
         zoneEntryId: z.string().uuid().optional(),
         estimatedValue: z.number().nonnegative().optional(),
       }),

@@ -164,6 +164,7 @@ export function RanchEvolutionChart({ data, role }: { data: OwnerData; role: str
       .slice(0, ['RANCH_OWNER', 'CO_OWNER', 'PARTNER'].includes(role) ? 2 : 1)
       .map((series) => series.id),
   );
+  const [showEveryRecord, setShowEveryRecord] = useState(false);
 
   if (!available.length) return null;
   const selected = available.filter((series) => selectedIds.includes(series.id));
@@ -226,6 +227,15 @@ export function RanchEvolutionChart({ data, role }: { data: OwnerData; role: str
           })}
         </View>
       </View>
+      <Pressable
+        accessibilityRole="checkbox"
+        accessibilityState={{ checked: showEveryRecord }}
+        onPress={() => setShowEveryRecord((current) => !current)}
+        style={[styles.detailToggle, showEveryRecord && styles.detailToggleActive]}
+      >
+        <View style={[styles.check, showEveryRecord && styles.checkActive]} />
+        <Text style={styles.chipText}>Mostrar cada registro individual</Text>
+      </Pressable>
 
       <View style={styles.stats}>
         {selected.map((series) => {
@@ -271,16 +281,51 @@ export function RanchEvolutionChart({ data, role }: { data: OwnerData; role: str
         })}
       </View>
 
-      {selected.map((series) => (
-        <LinePanel
-          key={series.id}
-          series={series}
-          months={months}
-          maximum={financeOnly ? maximum : Math.max(1, ...series.values)}
-          format={(value) => format(series, value)}
-        />
-      ))}
+      {selected.map((series) =>
+        showEveryRecord && series.id === 'weights' ? (
+          <ScatterPanel
+            key={series.id}
+            color={series.color}
+            records={data.weights.map((row) => ({ value: num(row.weight), label: String(row.code ?? '') }))}
+          />
+        ) : (
+          <LinePanel
+            key={series.id}
+            series={series}
+            months={months}
+            maximum={financeOnly ? maximum : Math.max(1, ...series.values)}
+            format={(value) => format(series, value)}
+          />
+        ),
+      )}
     </Card>
+  );
+}
+
+function ScatterPanel({ color, records }: { color: string; records: Array<{ value: number; label: string }> }) {
+  const styles = useThemedStyles(makeStyles);
+  const { colors } = useTheme();
+  const [width, setWidth] = useState(0);
+  const height = 200;
+  const maximum = Math.max(1, ...records.map((record) => record.value));
+  return (
+    <View style={styles.panel} onLayout={(event) => setWidth(event.nativeEvent.layout.width)}>
+      <Text style={styles.panelTitle}>Peso por vaca · {records.length} punto(s)</Text>
+      {width > 0 && (
+        <Svg width={width} height={height} accessibilityLabel="Cada punto representa el pesaje de una vaca">
+          {[0, 1, 2, 3, 4].map((tick) => <Line key={tick} x1={34} x2={width - 12} y1={18 + tick * 40} y2={18 + tick * 40} stroke={colors.border} />)}
+          {records.map((record, index) => (
+            <Circle
+              key={`${record.label}-${index}`}
+              cx={34 + (index / Math.max(1, records.length - 1)) * Math.max(1, width - 52)}
+              cy={178 - (record.value / maximum) * 150}
+              r={4.5}
+              fill={color}
+            />
+          ))}
+        </Svg>
+      )}
+    </View>
   );
 }
 
@@ -462,6 +507,19 @@ const makeStyles = ({ colors }: AppTheme) =>
       backgroundColor: colors.surface,
     },
     chipText: { fontSize: 13, fontWeight: '600', color: colors.text },
+    detailToggle: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: spacing.s2,
+      minHeight: 42,
+      paddingHorizontal: spacing.s3,
+      borderWidth: 1,
+      borderColor: colors.border,
+      borderRadius: radius.md,
+    },
+    detailToggleActive: { borderColor: colors.green600, backgroundColor: colors.surfaceMuted },
+    check: { width: 16, height: 16, borderRadius: 4, borderWidth: 1, borderColor: colors.inputBorder },
+    checkActive: { borderColor: colors.green600, backgroundColor: colors.green600 },
     pressed: { transform: [{ scale: 0.97 }] },
     dot: { width: 10, height: 10, borderRadius: 5 },
     stats: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.s2 },
@@ -485,6 +543,7 @@ const makeStyles = ({ colors }: AppTheme) =>
       borderTopWidth: 1,
       borderTopColor: colors.border,
     },
+    panelTitle: { fontSize: 14, fontWeight: '700', color: colors.text },
     panelHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
     panelLabel: { fontSize: 14, fontWeight: '700', color: colors.text },
     panelValue: { fontSize: 15, fontWeight: '800', color: colors.text },

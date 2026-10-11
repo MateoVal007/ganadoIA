@@ -84,6 +84,14 @@ const emptyTreatmentForm: TreatmentForm = {
   status: 'PLANNED',
   description: '',
 };
+const localDateTime = () => {
+  const now = new Date();
+  return new Date(now.getTime() - now.getTimezoneOffset() * 60_000)
+    .toISOString()
+    .slice(0, 16)
+    .replace('T', ' ');
+};
+const localDate = () => localDateTime().slice(0, 10);
 
 function AnimalPicker({
   animals,
@@ -155,8 +163,8 @@ export function VeterinaryScreen() {
   };
 
   const openCreate = () => {
-    setVaccineForm(emptyVaccineForm);
-    setTreatmentForm(emptyTreatmentForm);
+    setVaccineForm({ ...emptyVaccineForm, applicationDate: localDateTime() });
+    setTreatmentForm({ ...emptyTreatmentForm, startDate: localDate() });
     setNotice(null);
     setModalOpen(true);
   };

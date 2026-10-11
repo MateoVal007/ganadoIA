@@ -1,13 +1,15 @@
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import { ScrollView, Text, View, StyleSheet } from 'react-native';
 import { useOwnerData } from '../../context/OwnerDataContext';
 import { Card } from '../../components/ui/Card';
 import { Button } from '../../components/ui/Button';
+import { TextField } from '../../components/ui/TextField';
 import { AsyncState } from '../../components/ui/AsyncState';
 import {
   previewReport,
   downloadReport,
   resetReportFolder,
+  saveGeneratedFile,
   type ReportSection,
 } from '../../utils/report-pdf';
 import { Alert } from '../../components/ui/AppAlert';
@@ -16,6 +18,12 @@ import { text, formatDate, money } from '../../utils/format';
 import { spacing } from '../../theme/tokens';
 
 import { useTheme, useThemedStyles, type AppTheme } from '../../theme/ThemeContext';
+import * as XLSX from 'xlsx';
+
+const localDate = (value = new Date()) => {
+  const local = new Date(value.getTime() - value.getTimezoneOffset() * 60_000);
+  return local.toISOString().slice(0, 10);
+};
 
 export function ReportsScreen() {
   const { colors, typography } = useTheme();
@@ -23,6 +31,12 @@ export function ReportsScreen() {
   const { data, loading, error, reload } = useOwnerData();
   const status = loading ? 'loading' : error ? 'error' : !data ? 'empty' : 'success';
   const ranch = text(data?.context?.ranchName, 'Rancho');
+  const [endDate, setEndDate] = useState(localDate());
+  const [startDate, setStartDate] = useState(() => {
+    const start = new Date();
+    start.setMonth(start.getMonth() - 5, 1);
+    return localDate(start);
+  });
 
   const download = async (title: string, sections: ReportSection[]) => {
     try {
@@ -45,6 +59,10 @@ export function ReportsScreen() {
 
   const sections: ReportSection[] = useMemo(() => {
     if (!data) return [];
+    const inRange = (value: unknown) => {
+      const time = new Date(String(value ?? '')).getTime();
+      return !Number.isNaN(time) && time >= new Date(`${startDate}T00:00:00`).getTime() && time <= new Date(`${endDate}T23:59:59.999`).getTime();
+    };
     return [
       {
         title: 'Ganado',
@@ -72,7 +90,7 @@ export function ReportsScreen() {
       {
         title: 'Movimientos',
         headers: ['Animal', 'Origen', 'Destino', 'Fecha', 'Motivo'],
-        rows: data.movements.map((m) => [
+        rows: data.movements.filter((m) => inRange(m.movementDate)).map((m) => [
           text(m.code),
           text(m.origin),
           text(m.destination),
@@ -83,7 +101,7 @@ export function ReportsScreen() {
       {
         title: 'Pesajes',
         headers: ['Animal', 'Fecha', 'Peso', 'Método', 'Responsable'],
-        rows: data.weights.map((w) => [
+        rows: data.weights.filter((w) => inRange(w.weighingDate)).map((w) => [
           text(w.code),
           formatDate(w.weighingDate),
           `${text(w.weight)} kg`,
@@ -94,7 +112,7 @@ export function ReportsScreen() {
       {
         title: 'Vacunaciones',
         headers: ['Animal', 'Vacuna', 'Aplicación', 'Dosis', 'Próxima dosis'],
-        rows: data.vaccinations.map((v) => [
+        rows: data.vaccinations.filter((v) => inRange(v.applicationDate)).map((v) => [
           text(v.code),
           text(v.vaccine),
           formatDate(v.applicationDate),
@@ -105,7 +123,7 @@ export function ReportsScreen() {
       {
         title: 'Tratamientos',
         headers: ['Animal', 'Tratamiento', 'Inicio', 'Fin previsto', 'Estado'],
-        rows: data.treatments.map((t) => [
+        rows: data.treatments.filter((t) => inRange(t.startDate)).map((t) => [
           text(t.code),
           text(t.name),
           formatDate(t.startDate),
@@ -139,7 +157,7 @@ export function ReportsScreen() {
       {
         title: 'Finanzas',
         headers: ['Fecha', 'Tipo', 'Categoría', 'Monto', 'Descripción'],
-        rows: data.finances.map((f) => [
+        rows: data.finances.filter((f) => inRange(f.transactionDate)).map((f) => [
           formatDate(f.transactionDate),
           text(f.type),
           text(f.category),
@@ -148,12 +166,58 @@ export function ReportsScreen() {
         ]),
       },
     ];
-  }, [data]);
+  }, [data, endDate, startDate]);
+
+  const downloadExcel = async () => {
+    try {
+      const book = XLSX.utils.book_new();
+      sections.forEach((section) =>
+        XLSX.utils.book_append_sheet(
+          book,
+          XLSX.utils.aoa_to_sheet([section.headers, ...section.rows]),
+          section.title.slice(0, 31),
+        ),
+      );
+      const base64 = XLSX.write(book, { type: 'base64', bookType: 'xlsx' }) as string;
+      await saveGeneratedFile(
+        `reporte-${startDate}-${endDate}`,
+        'xlsx',
+        base64,
+        'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+      );
+    } catch (caught) {
+      Alert.alert('No se pudo guardar', getFormError(caught));
+    }
+  };
+  const financeInRange = (value: unknown) => {
+    const time = new Date(String(value ?? '')).getTime();
+    return !Number.isNaN(time) && time >= new Date(`${startDate}T00:00:00`).getTime() && time <= new Date(`${endDate}T23:59:59.999`).getTime();
+  };
+  const income = data?.finances.filter((row) => row.type === 'INCOME' && financeInRange(row.transactionDate)).reduce((sum, row) => sum + Number(row.amount ?? 0), 0) ?? 0;
+  const expenses = data?.finances.filter((row) => row.type === 'EXPENSE' && financeInRange(row.transactionDate)).reduce((sum, row) => sum + Number(row.amount ?? 0), 0) ?? 0;
+  const financeMaximum = Math.max(1, income, expenses);
 
   return (
     <View style={styles.page}>
       <AsyncState status={status} errorMessage={error ?? undefined} onRetry={reload}>
         <ScrollView contentContainerStyle={styles.content}>
+          <Card style={styles.filters}>
+            <Text style={styles.sectionTitle}>Periodo del reporte</Text>
+            <TextField label="Fecha inicial (AAAA-MM-DD)" value={startDate} onChangeText={setStartDate} />
+            <TextField label="Fecha final (AAAA-MM-DD)" value={endDate} onChangeText={setEndDate} />
+          </Card>
+          <Card style={styles.chartCard}>
+            <Text style={styles.sectionTitle}>Ingresos y gastos</Text>
+            {[{ label: 'Ingresos', value: income }, { label: 'Gastos', value: expenses }].map((item) => (
+              <View key={item.label} style={styles.barRow}>
+                <Text style={styles.barLabel}>{item.label}</Text>
+                <View style={styles.barTrack}>
+                  <View style={[styles.barFill, { width: `${(item.value / financeMaximum) * 100}%` }]} />
+                </View>
+                <Text style={styles.barValue}>{money(item.value)}</Text>
+              </View>
+            ))}
+          </Card>
           <Text style={[typography.body, { color: colors.muted }]}>
             Genera un informe por módulo o reúne toda la información del rancho.
           </Text>
@@ -167,6 +231,7 @@ export function ReportsScreen() {
               label="Descargar PDF general"
               onPress={() => download('Reporte general del rancho', sections)}
             />
+            <Button label="Descargar Excel" variant="secondary" onPress={() => void downloadExcel()} />
           </View>
 
           {sections.map((section) => (
@@ -201,4 +266,16 @@ const makeStyles = ({ colors, ui }: AppTheme) =>
     sectionCard: { gap: spacing.s2 },
     sectionTitle: { fontSize: 16, fontWeight: '700', color: colors.text },
     sectionCount: { fontSize: 12, color: colors.muted },
+    filters: { gap: spacing.s3 },
+    chartCard: { gap: spacing.s3 },
+    barRow: { gap: spacing.s1 },
+    barLabel: { color: colors.text, fontSize: 13, fontWeight: '600' },
+    barTrack: {
+      height: 12,
+      borderRadius: 99,
+      backgroundColor: colors.surfaceMuted,
+      overflow: 'hidden',
+    },
+    barFill: { height: '100%', borderRadius: 99, backgroundColor: colors.green600 },
+    barValue: { color: colors.muted, fontSize: 12 },
   });

@@ -147,6 +147,11 @@ export function CattleScreen() {
       setNotice({ kind: 'error', message: 'Completa código, caravana y raza.' });
       return;
     }
+    const initialWeight = form.initialWeight ? Number(form.initialWeight) : undefined;
+    if (initialWeight !== undefined && (!Number.isFinite(initialWeight) || initialWeight <= 0 || initialWeight > 2000)) {
+      setNotice({ kind: 'error', message: 'El peso inicial debe ser mayor a 0 y no superar 2.000 kg.' });
+      return;
+    }
     setSaving(true);
     setNotice(null);
     try {
@@ -167,7 +172,7 @@ export function CattleScreen() {
           sex: form.sex,
           breed: form.breed,
           birthDate: form.birthDate || undefined,
-          initialWeight: form.initialWeight ? Number(form.initialWeight) : undefined,
+          initialWeight,
           zoneId: form.zoneId ? Number(form.zoneId) : undefined,
           estimatedValue: form.estimatedValue ? Number(form.estimatedValue) : undefined,
         };

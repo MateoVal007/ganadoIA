@@ -16,6 +16,8 @@ function escapeHtml(value: string) {
 }
 
 function buildReportHtml(title: string, ranch: string, sections: ReportSection[]) {
+  const peak = Math.max(1, ...sections.map((section) => section.rows.length));
+  const chart = `<section><h2>Resumen gráfico por módulo</h2><div class="bars">${sections.map((section) => `<div><span>${escapeHtml(section.title)}</span><i style="width:${(section.rows.length / peak) * 100}%"></i><b>${section.rows.length}</b></div>`).join('')}</div></section>`;
   const content = sections
     .map(
       (section) => `
@@ -49,10 +51,12 @@ function buildReportHtml(title: string, ranch: string, sections: ReportSection[]
     table{border-collapse:collapse;width:100%;margin-bottom:10px}
     th,td{border:1px solid #ddd6cd;padding:6px 8px;font-size:10px;text-align:left}
     th{background:#f3f6f4;text-transform:uppercase}
+    .bars div{display:grid;grid-template-columns:90px 1fr 24px;gap:6px;align-items:center;margin:6px 0}
+    .bars i{height:11px;background:#188754;border-radius:99px}
   </style></head><body>
     <h1>${escapeHtml(title)}</h1>
     <div class="meta">${escapeHtml(ranch)} · Generado ${escapeHtml(new Date().toLocaleString('es-BO'))}</div>
-    ${content}
+    ${chart}${content}
   </body></html>`;
 }
 

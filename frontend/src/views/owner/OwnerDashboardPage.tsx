@@ -150,6 +150,14 @@ const datetimeLocal = (v: unknown) => {
     ? ''
     : new Date(parsed.getTime() - parsed.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
 };
+const todayLocal = () => datetimeLocal(new Date()).slice(0, 10);
+const defaultFieldValue = (field: ActionField) =>
+  field.value ??
+  (field.required && field.type === 'datetime-local'
+    ? datetimeLocal(new Date())
+    : field.required && field.type === 'date'
+      ? todayLocal()
+      : undefined);
 const money = (v: unknown, c = 'BOB') =>
   new Intl.NumberFormat('es-BO', { style: 'currency', currency: c }).format(num(v));
 const ranchCountries = [
@@ -276,6 +284,7 @@ type ActionField = {
 const actionDefaults = (fields: ActionField[]) => {
   const values: Record<string, string> = {};
   for (const field of fields) {
+    if (field.value !== undefined) values[field.name] = field.value;
     if (!field.options || field.multiple) continue;
     const options = field.dependsOn
       ? field.options.filter((option) => !option.when || option.when === values[field.dependsOn!])
@@ -532,7 +541,7 @@ function RoleAction({
                           name={field.name}
                           type={field.type ?? 'text'}
                           required={field.required}
-                          defaultValue={field.value}
+                          defaultValue={defaultFieldValue(field)}
                           step={field.step ?? (field.type === 'number' ? 'any' : undefined)}
                           min={field.min ?? (field.type === 'number' ? '0' : undefined)}
                           max={field.max}
@@ -883,6 +892,52 @@ function LineChartPanel({
     </section>
   );
 }
+function RecordScatterPanel({
+  title,
+  color,
+  records,
+  format,
+}: {
+  title: string;
+  color: string;
+  records: Array<{ date: unknown; value: number; label: string }>;
+  format: (value: number) => string;
+}) {
+  const sorted = [...records]
+    .filter((record) => !Number.isNaN(new Date(String(record.date)).getTime()))
+    .sort((a, b) => new Date(String(a.date)).getTime() - new Date(String(b.date)).getTime());
+  const maximum = Math.max(1, ...sorted.map((record) => record.value));
+  const start = sorted.length ? new Date(String(sorted[0].date)).getTime() : 0;
+  const end = sorted.length ? new Date(String(sorted.at(-1)?.date)).getTime() : 1;
+  const span = Math.max(1, end - start);
+  return (
+    <section className={styles.chartPanel}>
+      <header>
+        <span><i style={{ background: color }} />{title} · detalle por registro</span>
+        <strong>{sorted.length} punto(s)</strong>
+      </header>
+      {sorted.length ? (
+        <div className={styles.scatterWrap}>
+          <svg viewBox="0 0 820 280" role="img" aria-label={`${title}: cada punto es un registro`}>
+            {[0, 1, 2, 3, 4].map((tick) => (
+              <line key={tick} x1="56" x2="796" y1={24 + tick * 54} y2={24 + tick * 54} />
+            ))}
+            {sorted.map((record, index) => {
+              const x = 56 + ((new Date(String(record.date)).getTime() - start) / span) * 740;
+              const y = 240 - (record.value / maximum) * 210;
+              return (
+                <circle key={`${record.label}-${index}`} cx={x} cy={y} r="5" fill={color}>
+                  <title>{`${record.label}: ${format(record.value)} · ${date(record.date)}`}</title>
+                </circle>
+              );
+            })}
+          </svg>
+          <p className={styles.muted}>Cada punto representa un registro individual; toca o posa el cursor para ver su detalle.</p>
+        </div>
+      ) : <Empty label="No hay registros en los últimos seis meses." />}
+    </section>
+  );
+}
 function DashboardChart({ data, role }: { data: OwnerData; role: AuthUser['role'] }) {
   const months = Array.from({ length: 6 }, (_, index) => {
     const month = new Date();
@@ -962,6 +1017,7 @@ function DashboardChart({ data, role }: { data: OwnerData; role: AuthUser['role'
       .slice(0, ['RANCH_OWNER', 'CO_OWNER', 'PARTNER'].includes(role) ? 2 : 1)
       .map((series) => series.id),
   );
+  const [showEveryRecord, setShowEveryRecord] = useState(false);
   if (!availableSeries.length) return null;
   const selectedSeries = availableSeries.filter((series) => selectedIds.includes(series.id));
   const toggleSeries = (id: string) =>
@@ -994,6 +1050,14 @@ function DashboardChart({ data, role }: { data: OwnerData; role: AuthUser['role'
               : 'Compara la evolución relativa de indicadores con distintas unidades.'}
           </p>
         </div>
+        <label className={styles.precisionToggle}>
+          <input
+            type="checkbox"
+            checked={showEveryRecord}
+            onChange={(event) => setShowEveryRecord(event.target.checked)}
+          />
+          Mostrar cada registro
+        </label>
         <details className={styles.chartSelector}>
           <summary>Indicadores ({selectedSeries.length})</summary>
           <fieldset className={styles.chartChoices}>
@@ -1054,13 +1118,35 @@ function DashboardChart({ data, role }: { data: OwnerData; role: AuthUser['role'
       </div>
       <div className={styles.chartPanels}>
         {selectedSeries.map((activeSeries) => (
-          <LineChartPanel
-            key={activeSeries.id}
-            series={activeSeries}
-            months={months}
-            maximum={seriesMaximum(activeSeries)}
-            format={(value) => formatSeriesValue(activeSeries, value)}
-          />
+          showEveryRecord && ['weights', 'income', 'expenses'].includes(activeSeries.id) ? (
+            <RecordScatterPanel
+              key={activeSeries.id}
+              title={activeSeries.label}
+              color={activeSeries.color}
+              format={(value) => formatSeriesValue(activeSeries, value)}
+              records={(activeSeries.id === 'weights'
+                ? data.weights.map((row) => ({
+                    date: row.weighingDate,
+                    value: num(row.weight),
+                    label: `${text(row.code)} · Caravana ${text(row.earTag)}`,
+                  }))
+                : data.finances
+                    .filter((row) => row.type === (activeSeries.id === 'income' ? 'INCOME' : 'EXPENSE'))
+                    .map((row) => ({
+                      date: row.transactionDate,
+                      value: num(row.amount),
+                      label: text(row.category),
+                    }))).filter((row) => monthKey(row.date) >= months[0].key)}
+            />
+          ) : (
+            <LineChartPanel
+              key={activeSeries.id}
+              series={activeSeries}
+              months={months}
+              maximum={seriesMaximum(activeSeries)}
+              format={(value) => formatSeriesValue(activeSeries, value)}
+            />
+          )
         ))}
       </div>
     </Card>
@@ -1780,7 +1866,7 @@ function Ganado({
                 </label>
                 <label>
                   Peso inicial (kg)
-                  <input name="initialWeight" type="number" min="1" max="5000" step="0.01" />
+                  <input name="initialWeight" type="number" min="1" max="2000" step="0.01" />
                 </label>
                 <label>
                   Zona actual
@@ -2134,9 +2220,14 @@ const animalOptions = (data: OwnerData) =>
     label: `${text(a.code)} · Caravana ${text(a.earTag)}`,
   }));
 function Pesajes({ data, canWrite, onChanged, notify }: ModuleActionProps) {
+  const [query, setQuery] = useState('');
   const avg = data.weights.length
     ? data.weights.reduce((s, w) => s + num(w.weight), 0) / data.weights.length
     : 0;
+  const normalizedQuery = query.trim().toLocaleLowerCase('es');
+  const visibleWeights = data.weights.filter((weight) =>
+    `${text(weight.code)} ${text(weight.earTag)}`.toLocaleLowerCase('es').includes(normalizedQuery),
+  );
   return (
     <>
       <Metrics>
@@ -2145,6 +2236,16 @@ function Pesajes({ data, canWrite, onChanged, notify }: ModuleActionProps) {
       </Metrics>
       <Card className={styles.tableCard}>
         <h2>Historial de pesajes</h2>
+        <div className={styles.search}>
+          <Search size={18} />
+          <input
+            type="search"
+            value={query}
+            onChange={(event) => setQuery(event.target.value)}
+            placeholder="Buscar vaca por código o caravana"
+            aria-label="Buscar pesajes por código o caravana"
+          />
+        </div>
         <Table
           headers={[
             'CÓDIGO',
@@ -2154,7 +2255,7 @@ function Pesajes({ data, canWrite, onChanged, notify }: ModuleActionProps) {
             'RESPONSABLE',
             ...(canWrite ? ['ACCIÓN'] : []),
           ]}
-          rows={data.weights.map((w) => [
+          rows={visibleWeights.map((w) => [
             text(w.code),
             date(w.weighingDate),
             `${text(w.weight)} kg`,
@@ -2176,6 +2277,7 @@ function Pesajes({ data, canWrite, onChanged, notify }: ModuleActionProps) {
                         label: 'Peso (kg)',
                         type: 'number',
                         step: '0.01',
+                        max: '2000',
                         required: true,
                         value: text(w.weight),
                       },
@@ -2184,9 +2286,19 @@ function Pesajes({ data, canWrite, onChanged, notify }: ModuleActionProps) {
                         label: 'Fecha y hora',
                         type: 'datetime-local',
                         required: true,
-                        value: new Date(String(w.weighingDate)).toISOString().slice(0, 16),
+                        value: datetimeLocal(new Date()),
                       },
-                      { name: 'method', label: 'Método', value: text(w.method, '') },
+                      {
+                        name: 'method',
+                        label: 'Método de pesaje',
+                        value: text(w.method, ''),
+                        options: [
+                          { value: 'Báscula ganadera', label: 'Báscula ganadera' },
+                          { value: 'Cinta bovinométrica', label: 'Cinta bovinométrica' },
+                          { value: 'Estimación visual', label: 'Estimación visual' },
+                          { value: 'Otro', label: 'Otro' },
+                        ],
+                      },
                     ]}
                   />,
                 ]
@@ -3566,10 +3678,12 @@ function printReport(title: string, ranch: string, sections: ReportSection[]) {
       <tbody>${section.rows.length ? section.rows.map((row) => `<tr>${row.map((cell) => `<td>${safeHtml(cell)}</td>`).join('')}</tr>`).join('') : `<tr><td colspan="${section.headers.length}">Sin registros disponibles</td></tr>`}</tbody></table></div></section>`,
     )
     .join('');
+  const peak = Math.max(1, ...sections.map((section) => section.rows.length));
+  const chart = `<section><h2>Resumen gráfico por módulo</h2><div class="bars">${sections.map((section) => `<div><span>${safeHtml(section.title)}</span><i style="width:${(section.rows.length / peak) * 100}%"></i><b>${section.rows.length}</b></div>`).join('')}</div></section>`;
   popup.document
     .write(`<!doctype html><html lang="es"><head><meta charset="utf-8"><title>${safeHtml(title)}</title><style>
-    @page{size:A4 landscape;margin:12mm}*{box-sizing:border-box}body{max-width:1500px;margin:0 auto;padding:24px clamp(18px,4vw,64px);font:12px Arial,sans-serif;color:#17352c;background:#f7f9f8}header,section{background:#fff}header{padding:22px 24px 16px;border:1px solid #d7e1dc;border-bottom:3px solid #14683f;border-radius:12px 12px 0 0;margin-bottom:24px}h1{margin:0 0 7px;font-size:25px}h2{margin:0;padding:20px 20px 3px;font-size:17px;color:#14683f}.meta,.count{color:#6a625b}.count{padding:0 20px}.table{margin:0 20px 20px;overflow:auto;border:1px solid #ddd6cd;border-radius:8px}table{border-collapse:collapse;width:100%;table-layout:auto}th,td{padding:9px 12px;border-bottom:1px solid #e5ded6;text-align:left;vertical-align:top;overflow-wrap:anywhere}th{background:#f3f6f4;font-size:10px;text-transform:uppercase}section{max-width:1320px;margin:0 auto 24px;padding-bottom:1px;border:1px solid #d7e1dc;border-radius:12px;break-inside:avoid}@media(max-width:700px){body{padding:12px}.table{margin:0 10px 12px}h2,.count{padding-left:10px;padding-right:10px}}@media print{body{max-width:none;padding:0;background:#fff}header,section{border-left:0;border-right:0}.table{overflow:visible}}
-  </style></head><body><header><h1>${safeHtml(title)}</h1><div class="meta">${safeHtml(ranch)} · Generado ${safeHtml(new Date().toLocaleString('es-BO'))}</div></header>${content}<script>window.onload=()=>setTimeout(()=>window.print(),150)</script></body></html>`);
+    @page{size:A4 landscape;margin:12mm}*{box-sizing:border-box}body{max-width:1500px;margin:0 auto;padding:24px clamp(18px,4vw,64px);font:12px Arial,sans-serif;color:#17352c;background:#f7f9f8}header,section{background:#fff}header{padding:22px 24px 16px;border:1px solid #d7e1dc;border-radius:12px;margin-bottom:24px;box-shadow:inset 0 -3px #14683f}h1{margin:0 0 7px;font-size:25px}h2{margin:0;padding:20px 20px 3px;font-size:17px;color:#14683f}.meta,.count{color:#6a625b}.count{padding:0 20px}.bars{padding:16px 20px}.bars div{display:grid;grid-template-columns:110px 1fr 35px;gap:8px;align-items:center;margin:7px 0}.bars i{height:13px;background:#188754;border-radius:99px}.table{margin:0 20px 20px;overflow:auto;border:1px solid #ddd6cd;border-radius:8px}table{border-collapse:collapse;width:100%;table-layout:auto}th,td{padding:9px 12px;border-bottom:1px solid #e5ded6;text-align:left;vertical-align:top;overflow-wrap:anywhere}th{background:#f3f6f4;font-size:10px;text-transform:uppercase}section{max-width:1320px;margin:0 auto 24px;padding-bottom:1px;border:1px solid #d7e1dc;border-radius:12px;break-inside:avoid}@media(max-width:700px){body{padding:12px}.table{margin:0 10px 12px}h2,.count{padding-left:10px;padding-right:10px}}@media print{body{max-width:none;padding:0;background:#fff}header,section{border-left:0;border-right:0}.table{overflow:visible}}
+  </style></head><body><header><h1>${safeHtml(title)}</h1><div class="meta">${safeHtml(ranch)} · Generado ${safeHtml(new Date().toLocaleString('es-BO'))}</div></header>${chart}${content}<script>window.onload=()=>setTimeout(()=>window.print(),150)</script></body></html>`);
   popup.document.close();
 }
 async function downloadReport(title: string, ranch: string, sections: ReportSection[]) {
@@ -3595,6 +3709,20 @@ async function downloadReport(title: string, ranch: string, sections: ReportSect
     },
   );
   cursor += 9;
+  const peak = Math.max(1, ...sections.map((section) => section.rows.length));
+  document.setTextColor(23, 53, 44);
+  document.setFontSize(12);
+  document.text('Resumen gráfico por módulo', 14, cursor);
+  cursor += 5;
+  sections.forEach((section) => {
+    document.setFontSize(7);
+    document.text(section.title.slice(0, 22), 14, cursor + 3);
+    document.setFillColor(24, 135, 84);
+    document.roundedRect(52, cursor, (section.rows.length / peak) * 80, 4, 2, 2, 'F');
+    document.text(String(section.rows.length), 136, cursor + 3);
+    cursor += 6;
+  });
+  cursor += 4;
   for (const section of sections) {
     if (cursor > 175) {
       document.addPage();
@@ -3636,11 +3764,40 @@ async function downloadReport(title: string, ranch: string, sections: ReportSect
   document.save(`${filename || 'reporte'}.pdf`);
 }
 function Reportes({ data }: { data: OwnerData }) {
+  const now = new Date();
+  const [endDate, setEndDate] = useState(todayLocal());
+  const [startDate, setStartDate] = useState(() => {
+    const start = new Date(now.getFullYear(), now.getMonth() - 5, 1);
+    return datetimeLocal(start).slice(0, 10);
+  });
+  const inRange = (value: unknown) => {
+    const time = new Date(String(value ?? '')).getTime();
+    if (Number.isNaN(time)) return false;
+    return time >= new Date(`${startDate}T00:00:00`).getTime() && time <= new Date(`${endDate}T23:59:59.999`).getTime();
+  };
+  const reportData = {
+    ...data,
+    movements: data.movements.filter((row) => inRange(row.movementDate)),
+    weights: data.weights.filter((row) => inRange(row.weighingDate)),
+    vaccinations: data.vaccinations.filter((row) => inRange(row.applicationDate)),
+    treatments: data.treatments.filter((row) => inRange(row.startDate)),
+    feedingPlans: data.feedingPlans.filter((row) => !row.startDate || inRange(row.startDate)),
+    finances: data.finances.filter((row) => inRange(row.transactionDate)),
+  };
+  const rangeStart = new Date(`${startDate}T00:00:00`).getTime();
+  const rangeEnd = new Date(`${endDate}T23:59:59.999`).getTime();
+  const rangeDuration = Math.max(86_400_000, rangeEnd - rangeStart + 1);
+  const previousStart = rangeStart - rangeDuration;
+  const previousEnd = rangeStart - 1;
+  const inPreviousRange = (value: unknown) => {
+    const time = new Date(String(value ?? '')).getTime();
+    return !Number.isNaN(time) && time >= previousStart && time <= previousEnd;
+  };
   const sections: ReportSection[] = [
     {
       title: 'Ganado',
       headers: ['Código', 'Caravana', 'Sexo', 'Raza', 'Peso', 'Zona', 'Estado'],
-      rows: data.animals.map((a) => [
+      rows: reportData.animals.map((a) => [
         text(a.code),
         text(a.earTag),
         translatedText(a.sex),
@@ -3653,7 +3810,7 @@ function Reportes({ data }: { data: OwnerData }) {
     {
       title: 'Zonas y corrales',
       headers: ['Zona', 'Tipo', 'Capacidad', 'Ocupación'],
-      rows: data.zones.map((z) => [
+      rows: reportData.zones.map((z) => [
         text(z.name),
         text(z.zoneType),
         text(z.capacity),
@@ -3663,7 +3820,7 @@ function Reportes({ data }: { data: OwnerData }) {
     {
       title: 'Movimientos',
       headers: ['Animal', 'Origen', 'Destino', 'Fecha', 'Motivo'],
-      rows: data.movements.map((m) => [
+      rows: reportData.movements.map((m) => [
         text(m.code),
         text(m.origin),
         text(m.destination),
@@ -3674,7 +3831,7 @@ function Reportes({ data }: { data: OwnerData }) {
     {
       title: 'Pesajes',
       headers: ['Animal', 'Fecha', 'Peso', 'Método', 'Responsable'],
-      rows: data.weights.map((w) => [
+      rows: reportData.weights.map((w) => [
         text(w.code),
         date(w.weighingDate),
         `${text(w.weight)} kg`,
@@ -3685,7 +3842,7 @@ function Reportes({ data }: { data: OwnerData }) {
     {
       title: 'Vacunaciones',
       headers: ['Animal', 'Vacuna', 'Aplicación', 'Dosis', 'Próxima dosis'],
-      rows: data.vaccinations.map((v) => [
+      rows: reportData.vaccinations.map((v) => [
         text(v.code),
         text(v.vaccine),
         date(v.applicationDate),
@@ -3696,7 +3853,7 @@ function Reportes({ data }: { data: OwnerData }) {
     {
       title: 'Tratamientos',
       headers: ['Animal', 'Tratamiento', 'Inicio', 'Fin previsto', 'Estado'],
-      rows: data.treatments.map((t) => [
+      rows: reportData.treatments.map((t) => [
         text(t.code),
         text(t.name),
         date(t.startDate),
@@ -3707,7 +3864,7 @@ function Reportes({ data }: { data: OwnerData }) {
     {
       title: 'Alimentación',
       headers: ['Plan', 'Objetivo', 'Inicio', 'Fin', 'Estado'],
-      rows: data.feedingPlans.map((p) => [
+      rows: reportData.feedingPlans.map((p) => [
         text(p.name),
         text(p.objective),
         date(p.startDate),
@@ -3718,7 +3875,7 @@ function Reportes({ data }: { data: OwnerData }) {
     {
       title: 'Inventario',
       headers: ['Código', 'Producto', 'Categoría', 'Cantidad', 'Mínimo', 'Costo'],
-      rows: data.inventory.map((i) => [
+      rows: reportData.inventory.map((i) => [
         text(i.code),
         text(i.name),
         translatedText(i.category),
@@ -3730,7 +3887,7 @@ function Reportes({ data }: { data: OwnerData }) {
     {
       title: 'Finanzas',
       headers: ['Fecha', 'Tipo', 'Categoría', 'Monto', 'Descripción'],
-      rows: data.finances.map((f) => [
+      rows: reportData.finances.map((f) => [
         date(f.transactionDate),
         translatedText(f.type),
         translatedText(f.category),
@@ -3739,11 +3896,70 @@ function Reportes({ data }: { data: OwnerData }) {
       ]),
     },
   ];
+  const income = reportData.finances.filter((row) => row.type === 'INCOME').reduce((sum, row) => sum + num(row.amount), 0);
+  const expenses = reportData.finances.filter((row) => row.type === 'EXPENSE').reduce((sum, row) => sum + num(row.amount), 0);
+  const previousIncome = data.finances.filter((row) => row.type === 'INCOME' && inPreviousRange(row.transactionDate)).reduce((sum, row) => sum + num(row.amount), 0);
+  const previousExpenses = data.finances.filter((row) => row.type === 'EXPENSE' && inPreviousRange(row.transactionDate)).reduce((sum, row) => sum + num(row.amount), 0);
+  const sexGroups = ['FEMALE', 'MALE'].map((key) => ({
+    label: key === 'FEMALE' ? 'Hembras' : 'Machos',
+    value: reportData.animals.filter((animal) => animal.sex === key).length,
+  }));
+  const downloadExcel = async () => {
+    const XLSX = await import('xlsx');
+    const book = XLSX.utils.book_new();
+    sections.forEach((section) => {
+      XLSX.utils.book_append_sheet(
+        book,
+        XLSX.utils.aoa_to_sheet([section.headers, ...section.rows]),
+        section.title.slice(0, 31),
+      );
+    });
+    XLSX.utils.book_append_sheet(
+      book,
+      XLSX.utils.aoa_to_sheet([
+        ['Indicador', 'Valor'],
+        ...sexGroups.map((group) => [group.label, group.value]),
+        ['Ingresos', income],
+        ['Gastos', expenses],
+        ['Peso promedio', reportData.weights.length ? reportData.weights.reduce((sum, row) => sum + num(row.weight), 0) / reportData.weights.length : 0],
+      ]),
+      'Datos de gráficos',
+    );
+    XLSX.writeFile(book, `reporte-${startDate}-${endDate}.xlsx`);
+  };
   const ranch = text(data.context?.ranchName, 'Rancho');
   return (
     <>
+      <Card className={styles.reportFilters}>
+        <div><h2>Periodo del reporte</h2><p className={styles.muted}>Los registros y comparaciones usan este intervalo.</p></div>
+        <label>Fecha inicial<input type="date" value={startDate} max={endDate} onChange={(event) => setStartDate(event.target.value)} /></label>
+        <label>Fecha final<input type="date" value={endDate} min={startDate} max={todayLocal()} onChange={(event) => setEndDate(event.target.value)} /></label>
+      </Card>
+      <div className={styles.reportCharts}>
+        <Card>
+          <h2>Distribución del ganado</h2>
+          <div className={styles.donutChart} style={{ '--female-share': `${reportData.animals.length ? (sexGroups[0].value / reportData.animals.length) * 100 : 0}%` } as React.CSSProperties} />
+          <p>Hembras {sexGroups[0].value} · Machos {sexGroups[1].value}</p>
+        </Card>
+        <Card>
+          <h2>Ingresos y gastos</h2>
+          {[{ label: 'Ingresos', value: income }, { label: 'Gastos', value: expenses }].map((item) => (
+            <div className={styles.reportBar} key={item.label}><span>{item.label}</span><i style={{ width: `${Math.max(income, expenses) ? (item.value / Math.max(income, expenses)) * 100 : 0}%` }} /><strong>{money(item.value)}</strong></div>
+          ))}
+        </Card>
+        <Card>
+          <h2>Comparación con el periodo anterior</h2>
+          <div className={styles.comparisonGrid}>
+            <span>Ingresos<strong>{money(income - previousIncome)}</strong></span>
+            <span>Gastos<strong>{money(expenses - previousExpenses)}</strong></span>
+            <span>Pesajes<strong>{reportData.weights.length - data.weights.filter((row) => inPreviousRange(row.weighingDate)).length}</strong></span>
+            <span>Vacunaciones<strong>{reportData.vaccinations.length - data.vaccinations.filter((row) => inPreviousRange(row.applicationDate)).length}</strong></span>
+          </div>
+          <p className={styles.muted}>Los valores muestran la diferencia respecto de un intervalo anterior de la misma duración.</p>
+        </Card>
+      </div>
       <div className={styles.reportHeader}>
-        <p>Genera un informe por módulo o reúne toda la información del rancho.</p>
+        <p>Reporte del {date(`${startDate}T12:00:00`)} al {date(`${endDate}T12:00:00`)}.</p>
         <div className={styles.reportActions}>
           <button onClick={() => printReport('Reporte general del rancho', ranch, sections)}>
             <FileDown size={18} />
@@ -3756,6 +3972,7 @@ function Reportes({ data }: { data: OwnerData }) {
             <Download size={18} />
             Descargar PDF
           </button>
+          <button onClick={() => void downloadExcel()}><Download size={18} />Descargar Excel</button>
         </div>
       </div>
       <div className={styles.reportGrid}>
@@ -4657,7 +4874,12 @@ export function OwnerDashboardPage() {
       />
     ),
     finanzas: (
-      <Finanzas data={data} canWrite={user.role === 'PARTNER'} onChanged={load} notify={setToast} />
+      <Finanzas
+        data={data}
+        canWrite={['RANCH_OWNER', 'CO_OWNER'].includes(user.role)}
+        onChanged={load}
+        notify={setToast}
+      />
     ),
     reportes: <Reportes data={data} />,
     chat: <ChatAssistant ranchId={num(data.context?.ranchId) || selectedRanch} notify={setToast} />,

@@ -8,6 +8,7 @@ import { getFormError } from '../../services/api/client';
 import { Card } from '../../components/ui/Card';
 import { Button } from '../../components/ui/Button';
 import { TextField } from '../../components/ui/TextField';
+import { SelectField } from '../../components/ui/SelectField';
 import { Notice } from '../../components/ui/Notice';
 import { AsyncState } from '../../components/ui/AsyncState';
 import { text, num, formatDate } from '../../utils/format';
@@ -17,6 +18,11 @@ import { useTheme, useThemedStyles, type AppTheme } from '../../theme/ThemeConte
 
 type FormState = { weight: string; date: string; method: string };
 const emptyForm: FormState = { weight: '', date: '', method: '' };
+const localDateTime = () => {
+  const now = new Date();
+  const local = new Date(now.getTime() - now.getTimezoneOffset() * 60_000);
+  return local.toISOString().slice(0, 16).replace('T', ' ');
+};
 
 export function WeightsScreen() {
   const { colors, typography } = useTheme();
@@ -27,6 +33,7 @@ export function WeightsScreen() {
   const [editingId, setEditingId] = useState<number | null>(null);
   const [form, setForm] = useState<FormState>(emptyForm);
   const [saving, setSaving] = useState(false);
+  const [query, setQuery] = useState('');
   const [notice, setNotice] = useState<{ kind: 'success' | 'error'; message: string } | null>(null);
 
   const canWrite = user?.role === 'VETERINARIAN';
@@ -39,9 +46,7 @@ export function WeightsScreen() {
     setEditingId(num(weight.id));
     setForm({
       weight: text(weight.weight, ''),
-      date: String(weight.weighingDate ?? '')
-        .slice(0, 16)
-        .replace('T', ' '),
+      date: localDateTime(),
       method: text(weight.method, ''),
     });
     setNotice(null);
@@ -54,12 +59,17 @@ export function WeightsScreen() {
       setNotice({ kind: 'error', message: 'Completa el peso y la fecha.' });
       return;
     }
+    const numericWeight = Number(form.weight);
+    if (!Number.isFinite(numericWeight) || numericWeight <= 0 || numericWeight > 2000) {
+      setNotice({ kind: 'error', message: 'El peso debe ser mayor a 0 y no superar 2.000 kg.' });
+      return;
+    }
     const parsedDate = new Date(form.date.replace(' ', 'T'));
     if (Number.isNaN(parsedDate.getTime())) {
       setNotice({ kind: 'error', message: 'Fecha inválida. Usa AAAA-MM-DD HH:mm.' });
       return;
     }
-    if (parsedDate.getTime() > Date.now()) {
+    if (parsedDate.getTime() > Date.now() + 5 * 60 * 1000) {
       setNotice({ kind: 'error', message: 'La fecha del pesaje no puede estar en el futuro.' });
       return;
     }
@@ -68,7 +78,7 @@ export function WeightsScreen() {
     try {
       await weightsApi.update(token, editingId, {
         ranchId,
-        weight: Number(form.weight),
+        weight: numericWeight,
         date: parsedDate.toISOString(),
         method: form.method.trim() || undefined,
       });
@@ -82,6 +92,10 @@ export function WeightsScreen() {
   };
 
   const status = loading ? 'loading' : error ? 'error' : !data ? 'empty' : 'success';
+  const normalizedQuery = query.trim().toLocaleLowerCase('es');
+  const visibleWeights = (data?.weights ?? []).filter((weight) =>
+    `${text(weight.code)} ${text(weight.earTag)}`.toLocaleLowerCase('es').includes(normalizedQuery),
+  );
 
   return (
     <View style={styles.page}>
@@ -100,8 +114,14 @@ export function WeightsScreen() {
             </View>
 
             <Text style={typography.h2}>Historial de pesajes</Text>
-            {data.weights.length ? (
-              data.weights.map((w) => (
+            <TextField
+              label="Buscar vaca"
+              value={query}
+              onChangeText={setQuery}
+              placeholder="Código o caravana"
+            />
+            {visibleWeights.length ? (
+              visibleWeights.map((w) => (
                 <Card key={text(w.id)} style={styles.weightCard}>
                   <View style={styles.weightHeader}>
                     <Text style={styles.weightCode}>{text(w.code)}</Text>
@@ -144,10 +164,17 @@ export function WeightsScreen() {
             onChangeText={(v) => setForm((f) => ({ ...f, date: v }))}
             placeholder="2026-09-19 09:00"
           />
-          <TextField
-            label="Método"
+          <SelectField
+            label="Método de pesaje"
             value={form.method}
-            onChangeText={(v) => setForm((f) => ({ ...f, method: v }))}
+            placeholder="Selecciona el método"
+            options={[
+              { value: 'Báscula ganadera', label: 'Báscula ganadera' },
+              { value: 'Cinta bovinométrica', label: 'Cinta bovinométrica' },
+              { value: 'Estimación visual', label: 'Estimación visual' },
+              { value: 'Otro', label: 'Otro' },
+            ]}
+            onChange={(v) => setForm((f) => ({ ...f, method: v }))}
           />
           <Button
             label={saving ? 'Guardando…' : 'Guardar pesaje'}
