@@ -1908,6 +1908,11 @@ button.zone small {
   font: 600 11px var(--font-sans), sans-serif;
   letter-spacing: .02em;
 }
+.scatterWrap .tickLabel {
+  fill: var(--muted);
+  font: 500 9px var(--font-sans), sans-serif;
+  font-variant-numeric: tabular-nums;
+}
 .pointDetailModal {
   width: min(520px, calc(100vw - 32px));
 }

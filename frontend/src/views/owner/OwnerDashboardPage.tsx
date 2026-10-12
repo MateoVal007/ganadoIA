@@ -926,11 +926,8 @@ function RecordScatterPanel({
     .filter((record) => !Number.isNaN(new Date(String(record.date)).getTime()))
     .sort((a, b) => new Date(String(a.date)).getTime() - new Date(String(b.date)).getTime());
   const maximum = Math.max(1, ...sorted.map((record) => record.value));
-  const start = sorted.length ? new Date(String(sorted[0].date)).getTime() : 0;
-  const end = sorted.length ? new Date(String(sorted.at(-1)?.date)).getTime() : 1;
-  const span = Math.max(1, end - start);
-  const points = sorted.map((record) => ({
-    x: 56 + ((new Date(String(record.date)).getTime() - start) / span) * 740,
+  const points = sorted.map((record, index) => ({
+    x: sorted.length === 1 ? 426 : 56 + (index / (sorted.length - 1)) * 740,
     y: 240 - (record.value / maximum) * 210,
   }));
   return (
@@ -944,7 +941,12 @@ function RecordScatterPanel({
         <div className={styles.scatterWrap}>
           <svg viewBox="0 0 820 280" role="img" aria-label={`${title}: cada punto es un registro`}>
             {[0, 1, 2, 3, 4].map((tick) => (
-              <line key={tick} x1="56" x2="796" y1={24 + tick * 54} y2={24 + tick * 54} />
+              <g key={tick}>
+                <line x1="56" x2="796" y1={24 + tick * 54} y2={24 + tick * 54} />
+                <text className={styles.tickLabel} x="50" y={28 + tick * 54} textAnchor="end">
+                  {format(maximum * (1 - tick / 4))}
+                </text>
+              </g>
             ))}
             {points.length > 1 && (
               <polyline

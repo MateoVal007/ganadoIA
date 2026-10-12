@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { Fragment, useMemo, useState } from 'react';
 import { Modal, Pressable, StyleSheet, Text, View, type LayoutChangeEvent } from 'react-native';
 import Svg, {
   Circle,
@@ -401,7 +401,7 @@ function ScatterPanel({ color, records, title }: { color: string; title: string;
   const sorted = [...records].sort((left, right) => new Date(String(left.date)).getTime() - new Date(String(right.date)).getTime());
   const maximum = Math.max(1, ...sorted.map((record) => record.value));
   const points = sorted.map((record, index) => ({
-    x: 34 + (index / Math.max(1, records.length - 1)) * Math.max(1, width - 52),
+    x: sorted.length === 1 ? width / 2 : 46 + (index / (sorted.length - 1)) * Math.max(1, width - 62),
     y: 178 - (record.value / maximum) * 150,
   }));
   return (
@@ -409,7 +409,14 @@ function ScatterPanel({ color, records, title }: { color: string; title: string;
       <Text style={styles.panelTitle}>{title} · {sorted.length} punto(s)</Text>
       {width > 0 && (
         <Svg width={width} height={height} accessibilityLabel="Cada punto representa el pesaje de una vaca">
-          {[0, 1, 2, 3, 4].map((tick) => <Line key={tick} x1={34} x2={width - 12} y1={18 + tick * 40} y2={18 + tick * 40} stroke={colors.border} />)}
+          {[0, 1, 2, 3, 4].map((tick) => (
+            <Fragment key={tick}>
+              <Line x1={46} x2={width - 12} y1={18 + tick * 40} y2={18 + tick * 40} stroke={colors.border} />
+              <SvgText x={40} y={22 + tick * 40} fontSize={8} fill={colors.muted} textAnchor="end">
+                {grouped(maximum * (1 - tick / 4), 0)}
+              </SvgText>
+            </Fragment>
+          ))}
           {points.length > 1 && (
             <Polyline
               points={points.map((point) => `${point.x},${point.y}`).join(' ')}
