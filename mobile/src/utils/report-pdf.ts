@@ -4,7 +4,16 @@ import * as Print from 'expo-print';
 import * as Sharing from 'expo-sharing';
 import * as FileSystem from 'expo-file-system/legacy';
 
-export type ReportSection = { title: string; headers: string[]; rows: string[][]; chart?: boolean };
+export type ReportSection = {
+  title: string;
+  headers: string[];
+  rows: string[][];
+  chart?: boolean;
+  chartKind?: 'bar' | 'donut';
+  module?: string;
+};
+
+const reportPalette = ['#188754', '#d9a441', '#2878c8', '#8b5fc7', '#d14343', '#00a7a7', '#7a684f'];
 
 function escapeHtml(value: string) {
   return value
@@ -20,8 +29,16 @@ function buildReportHtml(title: string, ranch: string, sections: ReportSection[]
     .map(
       (section) => section.chart ? (() => {
         const values = section.rows.map((row) => Number(String(row[1] ?? '').replace(/[^0-9,.-]/g, '').replaceAll('.', '').replace(',', '.')) || 0);
+        const total = values.reduce((sum, value) => sum + value, 0);
+        let progress = 0;
+        const gradient = values.map((value, index) => {
+          const start = total ? (progress / total) * 100 : 0;
+          progress += value;
+          return `${reportPalette[index % reportPalette.length]} ${start}% ${total ? (progress / total) * 100 : 0}%`;
+        }).join(',');
+        if (section.chartKind === 'donut') return `<section><h2>${escapeHtml(section.title)}</h2>${section.rows.length ? `<div class="donut-layout"><div class="donut" style="background:conic-gradient(${gradient})"><span>${escapeHtml(String(total))}</span></div><div class="legend">${section.rows.map((row, index) => `<div><i style="background:${reportPalette[index % reportPalette.length]}"></i><span>${escapeHtml(row[0] ?? '')}</span><b>${escapeHtml(row[1] ?? '')}</b></div>`).join('')}</div></div>` : '<p class="count">Sin datos para el periodo seleccionado.</p>'}</section>`;
         const peak = Math.max(1, ...values);
-        return `<section><h2>${escapeHtml(section.title)}</h2><div class="bars">${section.rows.length ? section.rows.map((row, index) => `<div><span>${escapeHtml(row[0] ?? '')}</span><i style="width:${((values[index] ?? 0) / peak) * 100}%"></i><b>${escapeHtml(row[1] ?? '')}</b></div>`).join('') : '<p class="count">Sin datos para el periodo seleccionado.</p>'}</div><div class="axis"><span>Categoría</span><span>Valor</span></div></section>`;
+        return `<section><h2>${escapeHtml(section.title)}</h2><div class="bars">${section.rows.length ? section.rows.map((row, index) => `<div><span>${escapeHtml(row[0] ?? '')}</span><i style="width:${((values[index] ?? 0) / peak) * 100}%;background:${reportPalette[index % reportPalette.length]}"></i><b>${escapeHtml(row[1] ?? '')}</b></div>`).join('') : '<p class="count">Sin datos para el periodo seleccionado.</p>'}</div><div class="axis"><span>Categoría</span><span>Valor</span></div></section>`;
       })() : `
         <section>
           <h2>${escapeHtml(section.title)}</h2>
@@ -54,7 +71,8 @@ function buildReportHtml(title: string, ranch: string, sections: ReportSection[]
     th,td{border:1px solid #ddd6cd;padding:6px 8px;font-size:10px;text-align:left}
     th{background:#f3f6f4;text-transform:uppercase}
     .bars div{display:grid;grid-template-columns:90px 1fr 24px;gap:6px;align-items:center;margin:6px 0}
-    .bars i{height:11px;background:#188754;border-radius:99px}.axis{display:flex;justify-content:space-between;color:#6a625b;font-size:9px;font-weight:bold}
+    .bars i{height:11px;border-radius:99px}.axis{display:flex;justify-content:space-between;color:#6a625b;font-size:9px;font-weight:bold}
+    .donut-layout{display:flex;align-items:center;justify-content:center;gap:28px;padding:14px 0}.donut{width:140px;height:140px;border-radius:50%;display:grid;place-items:center;position:relative}.donut:after{content:'';position:absolute;width:76px;height:76px;border-radius:50%;background:#fff}.donut span{position:relative;z-index:1;font-weight:700}.legend{min-width:230px}.legend div{display:grid;grid-template-columns:11px 1fr auto;gap:7px;align-items:center;margin:7px 0}.legend i{width:11px;height:11px;border-radius:50%}
   </style></head><body>
     <h1>${escapeHtml(title)}</h1>
     <div class="meta">${escapeHtml(ranch)} · Generado ${escapeHtml(new Date().toLocaleString('es-BO'))}</div>

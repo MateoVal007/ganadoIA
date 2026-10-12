@@ -208,20 +208,20 @@ export function ReportsScreen() {
   };
   const income = data?.finances.filter((row) => row.type === 'INCOME' && financeInRange(row.transactionDate)).reduce((sum, row) => sum + Number(row.amount ?? 0), 0) ?? 0;
   const expenses = data?.finances.filter((row) => row.type === 'EXPENSE' && financeInRange(row.transactionDate)).reduce((sum, row) => sum + Number(row.amount ?? 0), 0) ?? 0;
-  const visualReports: Array<{ module: string; title: string; data: VisualDatum[]; currency?: boolean }> = data ? [
-    { module: 'Ganado', title: 'Ganado por sexo', data: [{ label: 'Hembras', value: data.animals.filter((row) => row.sex === 'FEMALE').length }, { label: 'Machos', value: data.animals.filter((row) => row.sex === 'MALE').length }] },
-    { module: 'Ganado', title: 'Ganado por raza', data: groupRows(data.animals, 'breed') },
+  const visualReports: Array<{ module: string; title: string; kind?: 'bar' | 'donut'; data: VisualDatum[]; currency?: boolean }> = data ? [
+    { module: 'Ganado', title: 'Ganado por sexo', kind: 'donut', data: [{ label: 'Hembras', value: data.animals.filter((row) => row.sex === 'FEMALE').length }, { label: 'Machos', value: data.animals.filter((row) => row.sex === 'MALE').length }] },
+    { module: 'Ganado', title: 'Ganado por raza', kind: 'donut', data: groupRows(data.animals, 'breed') },
     { module: 'Zonas', title: 'Animales por zona', data: groupRows(data.animals, 'zone') },
-    { module: 'Movimientos', title: 'Movimientos por motivo', data: groupRows(data.movements.filter((row) => financeInRange(row.movementDate)), 'reason') },
+    { module: 'Movimientos', title: 'Movimientos por motivo', kind: 'donut', data: groupRows(data.movements.filter((row) => financeInRange(row.movementDate)), 'reason') },
     { module: 'Pesajes', title: 'Pesajes por rango (kg)', data: [
       { label: 'Menos de 200', value: data.weights.filter((row) => financeInRange(row.weighingDate) && Number(row.weight ?? 0) < 200).length },
       { label: '200 a 399', value: data.weights.filter((row) => financeInRange(row.weighingDate) && Number(row.weight ?? 0) >= 200 && Number(row.weight ?? 0) < 400).length },
       { label: '400 a 599', value: data.weights.filter((row) => financeInRange(row.weighingDate) && Number(row.weight ?? 0) >= 400 && Number(row.weight ?? 0) < 600).length },
       { label: '600 o más', value: data.weights.filter((row) => financeInRange(row.weighingDate) && Number(row.weight ?? 0) >= 600).length },
     ] },
-    { module: 'Vacunaciones', title: 'Vacunas más aplicadas', data: groupRows(data.vaccinations.filter((row) => financeInRange(row.applicationDate)), 'vaccine') },
+    { module: 'Vacunaciones', title: 'Vacunas más aplicadas', kind: 'donut', data: groupRows(data.vaccinations.filter((row) => financeInRange(row.applicationDate)), 'vaccine') },
     { module: 'Tratamientos', title: 'Tratamientos por estado', data: groupRows(data.treatments.filter((row) => financeInRange(row.startDate)), 'status') },
-    { module: 'Tratamientos', title: 'Tratamientos más aplicados', data: groupRows(data.treatments.filter((row) => financeInRange(row.startDate)), 'name') },
+    { module: 'Tratamientos', title: 'Tratamientos más aplicados', kind: 'donut', data: groupRows(data.treatments.filter((row) => financeInRange(row.startDate)), 'name') },
     { module: 'Alimentación', title: 'Planes por estado', data: groupRows(data.feedingPlans.filter((row) => !row.startDate || financeInRange(row.startDate)), 'status') },
     { module: 'Inventario', title: 'Cantidad disponible por producto', data: data.inventory.map((row) => ({ label: text(row.name, text(row.code)), value: Number(row.quantity ?? 0) })).sort((a, b) => b.value - a.value) },
     { module: 'Finanzas', title: 'Ingresos y gastos', currency: true, data: [{ label: 'Ingresos', value: income }, { label: 'Gastos', value: expenses }] },
@@ -231,7 +231,13 @@ export function ReportsScreen() {
     headers: ['Categoría', 'Valor'],
     rows: visual.data.map((item) => [item.label, visual.currency ? money(item.value) : String(item.value)]),
     chart: true,
+    chartKind: visual.kind,
+    module: visual.module,
   }));
+  const generalSections = sections.flatMap((section) => {
+    const moduleName = section.title === 'Zonas y corrales' ? 'Zonas' : section.title;
+    return [section, ...summarySections.filter((chart) => chart.module === moduleName)];
+  });
 
   return (
     <View style={styles.page}>
@@ -261,11 +267,11 @@ export function ReportsScreen() {
             <Button
               label="Vista previa general"
               variant="secondary"
-              onPress={() => previewReport('Reporte general del rancho', ranch, [...summarySections, ...sections])}
+              onPress={() => previewReport('Reporte general del rancho', ranch, generalSections)}
             />
             <Button
               label="Descargar PDF general"
-              onPress={() => download('Reporte general del rancho', [...summarySections, ...sections])}
+              onPress={() => download('Reporte general del rancho', generalSections)}
             />
             <Button label="Descargar Excel" variant="secondary" onPress={() => void downloadExcel()} />
           </View>

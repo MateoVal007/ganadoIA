@@ -3699,7 +3699,13 @@ type ReportSection = {
   rows: string[][];
 };
 type ReportDatum = { label: string; value: number };
-type ReportChartData = { title: string; data: ReportDatum[]; money?: boolean };
+type ReportChartData = {
+  module: string;
+  title: string;
+  kind?: 'bar' | 'donut';
+  data: ReportDatum[];
+  money?: boolean;
+};
 const safeHtml = (value: unknown) =>
   text(value, '')
     .replaceAll('&', '&amp;')
@@ -3711,24 +3717,42 @@ function printReport(title: string, ranch: string, sections: ReportSection[], ch
   const popup = window.open('', '_blank');
   if (!popup) return;
   popup.opener = null;
+  const isGeneralReport = sections.length > 1;
+  const chartHtml = (visual: ReportChartData) => {
+    const visible = visual.data.filter((item) => item.value > 0).slice(0, 8);
+    const total = visible.reduce((sum, item) => sum + item.value, 0);
+    let progress = 0;
+    const gradient = visible.map((item, index) => {
+      const start = total ? (progress / total) * 100 : 0;
+      progress += item.value;
+      const end = total ? (progress / total) * 100 : 0;
+      return `${reportPalette[index % reportPalette.length]} ${start}% ${end}%`;
+    }).join(',');
+    if (!visible.length) return `<section class="chart"><h2>${safeHtml(visual.title)}</h2><p class="count">Sin datos para el periodo seleccionado.</p></section>`;
+    if (visual.kind === 'donut') return `<section class="chart"><h2>${safeHtml(visual.title)}</h2><div class="donut-layout"><div class="donut" style="background:conic-gradient(${gradient})"><span>${safeHtml(visual.money ? money(total) : total)}</span></div><div class="legend">${visible.map((item, index) => `<div><i style="background:${reportPalette[index % reportPalette.length]}"></i><span>${safeHtml(item.label)}</span><b>${safeHtml(visual.money ? money(item.value) : item.value)}</b></div>`).join('')}</div></div></section>`;
+    const peak = Math.max(1, ...visible.map((item) => item.value));
+    return `<section class="chart"><h2>${safeHtml(visual.title)}</h2><div class="bars">${visible.map((item, index) => `<div><span>${safeHtml(item.label)}</span><i style="width:${(item.value / peak) * 100}%;background:${reportPalette[index % reportPalette.length]}"></i><b>${safeHtml(visual.money ? money(item.value) : item.value)}</b></div>`).join('')}</div><div class="axis"><span>Categoría</span><span>${visual.money ? 'Monto (Bs)' : 'Cantidad'}</span></div></section>`;
+  };
   const content = sections
-    .map(
-      (
-        section,
-      ) => `<section><h2>${safeHtml(section.title)}</h2><p class="count">${section.rows.length} registro(s)</p>
+    .map((section) => {
+      const moduleName = section.title === 'Zonas y corrales' ? 'Zonas' : section.title;
+      const sectionCharts = isGeneralReport
+        ? charts.filter((visual) => visual.module === moduleName).map(chartHtml).join('')
+        : '';
+      return `<section><h2>${safeHtml(section.title)}</h2><p class="count">${section.rows.length} registro(s)</p>
       <div class="table"><table><thead><tr>${section.headers.map((h) => `<th>${safeHtml(h)}</th>`).join('')}</tr></thead>
-      <tbody>${section.rows.length ? section.rows.map((row) => `<tr>${row.map((cell) => `<td>${safeHtml(cell)}</td>`).join('')}</tr>`).join('') : `<tr><td colspan="${section.headers.length}">Sin registros disponibles</td></tr>`}</tbody></table></div></section>`,
-    )
+      <tbody>${section.rows.length ? section.rows.map((row) => `<tr>${row.map((cell) => `<td>${safeHtml(cell)}</td>`).join('')}</tr>`).join('') : `<tr><td colspan="${section.headers.length}">Sin registros disponibles</td></tr>`}</tbody></table></div></section>${sectionCharts}`;
+    })
     .join('');
-  const chart = charts.map((visual) => {
+  const standaloneCharts = isGeneralReport ? '' : charts.map((visual) => {
     const visible = visual.data.filter((item) => item.value > 0).slice(0, 10);
     const peak = Math.max(1, ...visible.map((item) => item.value));
-    return `<section class="chart"><h2>${safeHtml(visual.title)}</h2><div class="bars">${visible.length ? visible.map((item) => `<div><span>${safeHtml(item.label)}</span><i style="width:${(item.value / peak) * 100}%"></i><b>${safeHtml(visual.money ? money(item.value) : item.value)}</b></div>`).join('') : '<p class="count">Sin datos para el periodo seleccionado.</p>'}</div><div class="axis"><span>Categoría</span><span>${visual.money ? 'Monto (Bs)' : 'Cantidad'}</span></div></section>`;
+    return `<section class="chart"><h2>${safeHtml(visual.title)}</h2><div class="bars">${visible.length ? visible.map((item) => `<div><span>${safeHtml(item.label)}</span><i style="width:${(item.value / peak) * 100}%;background:#188754"></i><b>${safeHtml(visual.money ? money(item.value) : item.value)}</b></div>`).join('') : '<p class="count">Sin datos para el periodo seleccionado.</p>'}</div><div class="axis"><span>Categoría</span><span>${visual.money ? 'Monto (Bs)' : 'Cantidad'}</span></div></section>`;
   }).join('');
   popup.document
     .write(`<!doctype html><html lang="es"><head><meta charset="utf-8"><title>${safeHtml(title)}</title><style>
-    @page{size:A4 landscape;margin:12mm}*{box-sizing:border-box}body{max-width:1500px;margin:0 auto;padding:24px clamp(18px,4vw,64px);font:12px Arial,sans-serif;color:#17352c;background:#f7f9f8}header,section{background:#fff}header{padding:22px 24px 16px;border:1px solid #d7e1dc;border-radius:12px;margin-bottom:24px;box-shadow:inset 0 -3px #14683f}h1{margin:0 0 7px;font-size:25px}h2{margin:0;padding:20px 20px 3px;font-size:17px;color:#14683f}.meta,.count{color:#6a625b}.count{padding:0 20px}.bars{padding:16px 20px}.bars div{display:grid;grid-template-columns:minmax(120px,220px) 1fr minmax(55px,auto);gap:8px;align-items:center;margin:7px 0}.bars i{height:13px;background:#188754;border-radius:99px}.axis{display:flex;padding:0 20px 14px;justify-content:space-between;color:#6a625b;font-size:10px;font-weight:bold}.table{margin:0 20px 20px;overflow:auto;border:1px solid #ddd6cd;border-radius:8px}table{border-collapse:collapse;width:100%;table-layout:auto}th,td{padding:9px 12px;border-bottom:1px solid #e5ded6;text-align:left;vertical-align:top;overflow-wrap:anywhere}th{background:#f3f6f4;font-size:10px;text-transform:uppercase}section{max-width:1320px;margin:0 auto 24px;padding-bottom:1px;border:1px solid #d7e1dc;border-radius:12px;break-inside:avoid}@media(max-width:700px){body{padding:12px}.table{margin:0 10px 12px}h2,.count{padding-left:10px;padding-right:10px}}@media print{body{max-width:none;padding:0;background:#fff}header,section{border-left:0;border-right:0}.table{overflow:visible}}
-  </style></head><body><header><h1>${safeHtml(title)}</h1><div class="meta">${safeHtml(ranch)} · Generado ${safeHtml(new Date().toLocaleString('es-BO'))}</div></header>${chart}${content}<script>window.onload=()=>setTimeout(()=>window.print(),150)</script></body></html>`);
+    @page{size:A4 landscape;margin:12mm}*{box-sizing:border-box}body{max-width:1500px;margin:0 auto;padding:24px clamp(18px,4vw,64px);font:12px Arial,sans-serif;color:#17352c;background:#f7f9f8}header,section{background:#fff}header{padding:22px 24px 16px;border:1px solid #d7e1dc;border-radius:12px;margin-bottom:24px;box-shadow:inset 0 -3px #14683f}h1{margin:0 0 7px;font-size:25px}h2{margin:0;padding:20px 20px 3px;font-size:17px;color:#14683f}.meta,.count{color:#6a625b}.count{padding:0 20px}.bars{padding:16px 20px}.bars div{display:grid;grid-template-columns:minmax(120px,220px) 1fr minmax(55px,auto);gap:8px;align-items:center;margin:7px 0}.bars i{height:13px;border-radius:99px}.axis{display:flex;padding:0 20px 14px;justify-content:space-between;color:#6a625b;font-size:10px;font-weight:bold}.donut-layout{display:flex;align-items:center;justify-content:center;gap:34px;padding:18px 24px 24px}.donut{width:150px;height:150px;border-radius:50%;display:grid;place-items:center;position:relative}.donut:after{content:'';position:absolute;width:82px;height:82px;border-radius:50%;background:#fff}.donut span{position:relative;z-index:1;font-size:18px;font-weight:700}.legend{min-width:260px}.legend div{display:grid;grid-template-columns:12px 1fr auto;gap:8px;align-items:center;margin:9px 0}.legend i{width:12px;height:12px;border-radius:50%}.table{margin:0 20px 20px;overflow:auto;border:1px solid #ddd6cd;border-radius:8px}table{border-collapse:collapse;width:100%;table-layout:auto}th,td{padding:9px 12px;border-bottom:1px solid #e5ded6;text-align:left;vertical-align:top;overflow-wrap:anywhere}th{background:#f3f6f4;font-size:10px;text-transform:uppercase}section{max-width:1320px;margin:0 auto 24px;padding-bottom:1px;border:1px solid #d7e1dc;border-radius:12px;break-inside:avoid}@media(max-width:700px){body{padding:12px}.table{margin:0 10px 12px}h2,.count{padding-left:10px;padding-right:10px}.donut-layout{align-items:flex-start;flex-direction:column}}@media print{body{max-width:none;padding:0;background:#fff}header,section{border-left:0;border-right:0}.table{overflow:visible}}
+  </style></head><body><header><h1>${safeHtml(title)}</h1><div class="meta">${safeHtml(ranch)} · Generado ${safeHtml(new Date().toLocaleString('es-BO'))}</div></header>${standaloneCharts}${content}<script>window.onload=()=>setTimeout(()=>window.print(),150)</script></body></html>`);
   popup.document.close();
 }
 async function downloadReport(title: string, ranch: string, sections: ReportSection[], charts: ReportChartData[] = []) {
@@ -3754,7 +3778,70 @@ async function downloadReport(title: string, ranch: string, sections: ReportSect
     },
   );
   cursor += 9;
-  charts.forEach((visual) => {
+  const isGeneralReport = sections.length > 1;
+  const addChart = (visual: ReportChartData) => {
+    const visible = visual.data.filter((item) => item.value > 0).slice(0, 8);
+    if (!visible.length) return;
+    if (cursor + 68 > 190) { document.addPage(); cursor = 16; }
+    const canvas = window.document.createElement('canvas');
+    canvas.width = 900;
+    canvas.height = 360;
+    const context = canvas.getContext('2d');
+    if (!context) return;
+    context.fillStyle = '#ffffff';
+    context.fillRect(0, 0, canvas.width, canvas.height);
+    context.font = '600 22px Arial';
+    context.fillStyle = '#17352c';
+    if (visual.kind === 'donut') {
+      const total = visible.reduce((sum, item) => sum + item.value, 0);
+      let angle = -Math.PI / 2;
+      visible.forEach((item, index) => {
+        const next = angle + (item.value / total) * Math.PI * 2;
+        context.beginPath();
+        context.moveTo(185, 180);
+        context.arc(185, 180, 125, angle, next);
+        context.closePath();
+        context.fillStyle = reportPalette[index % reportPalette.length];
+        context.fill();
+        angle = next;
+      });
+      context.beginPath();
+      context.arc(185, 180, 67, 0, Math.PI * 2);
+      context.fillStyle = '#ffffff';
+      context.fill();
+      context.fillStyle = '#17352c';
+      context.textAlign = 'center';
+      context.fillText(visual.money ? money(total) : String(total), 185, 188);
+      context.textAlign = 'left';
+      visible.forEach((item, index) => {
+        const y = 55 + index * 34;
+        context.fillStyle = reportPalette[index % reportPalette.length];
+        context.fillRect(390, y - 16, 18, 18);
+        context.fillStyle = '#17352c';
+        context.fillText(item.label.slice(0, 30), 422, y);
+        context.textAlign = 'right';
+        context.fillText(visual.money ? money(item.value) : String(item.value), 850, y);
+        context.textAlign = 'left';
+      });
+    } else {
+      const peak = Math.max(1, ...visible.map((item) => item.value));
+      visible.forEach((item, index) => {
+        const y = 30 + index * 31;
+        context.fillStyle = '#17352c';
+        context.fillText(item.label.slice(0, 22), 10, y + 18);
+        context.fillStyle = reportPalette[index % reportPalette.length];
+        context.fillRect(250, y, (item.value / peak) * 500, 20);
+        context.fillStyle = '#17352c';
+        context.fillText(visual.money ? money(item.value) : String(item.value), 770, y + 18);
+      });
+    }
+    document.setTextColor(20, 104, 63);
+    document.setFontSize(12);
+    document.text(visual.title, 14, cursor);
+    document.addImage(canvas.toDataURL('image/png'), 'PNG', 14, cursor + 4, 135, 54);
+    cursor += 64;
+  };
+  if (!isGeneralReport) charts.forEach((visual) => {
     const visible = visual.data.filter((item) => item.value > 0).slice(0, 10);
     if (cursor + 14 + visible.length * 6 > 190) { document.addPage(); cursor = 16; }
     const peak = Math.max(1, ...visible.map((item) => item.value));
@@ -3791,6 +3878,10 @@ async function downloadReport(title: string, ranch: string, sections: ReportSect
     cursor =
       ((document as unknown as { lastAutoTable?: { finalY: number } }).lastAutoTable?.finalY ??
         cursor + 15) + 12;
+    if (isGeneralReport) {
+      const moduleName = section.title === 'Zonas y corrales' ? 'Zonas' : section.title;
+      charts.filter((visual) => visual.module === moduleName).forEach(addChart);
+    }
   }
   const pages = document.getNumberOfPages();
   for (let page = 1; page <= pages; page += 1) {
