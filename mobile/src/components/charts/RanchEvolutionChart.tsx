@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { Pressable, StyleSheet, Text, View, type LayoutChangeEvent } from 'react-native';
+import { Modal, Pressable, StyleSheet, Text, View, type LayoutChangeEvent } from 'react-native';
 import Svg, {
   Circle,
   Defs,
@@ -64,6 +64,11 @@ const compact = (value: number) =>
     : value >= 1_000
       ? `${grouped(value / 1_000, 1)} mil`
       : grouped(value, 1);
+const recordDate = (value: unknown) => {
+  const parsed = new Date(String(value ?? ''));
+  if (Number.isNaN(parsed.getTime())) return 'Fecha no disponible';
+  return `${parsed.getDate()} ${SHORT[parsed.getMonth()] ?? ''} ${parsed.getFullYear()}`;
+};
 
 const FINANCE = new Set(['income', 'expenses']);
 
@@ -185,6 +190,8 @@ export function RanchEvolutionChart({ data, role }: { data: OwnerData; role: str
       .map((series) => series.id),
   );
   const [showEveryRecord, setShowEveryRecord] = useState(false);
+  const [animalSearch, setAnimalSearch] = useState('');
+  const [selectedAnimalId, setSelectedAnimalId] = useState('');
 
   if (!available.length) return null;
   const selected = available.filter((series) => selectedIds.includes(series.id));
@@ -204,6 +211,26 @@ export function RanchEvolutionChart({ data, role }: { data: OwnerData; role: str
       : series.id === 'weights'
         ? `${grouped(value, 1)} kg`
         : grouped(value);
+  const animalChoices = data.animals
+    .map((animal) => ({
+      id: String(animal.id ?? ''),
+      label: `${String(animal.code ?? '')} · Caravana ${String(animal.earTag ?? '')}`,
+    }))
+    .filter((animal) => data.weights.some((weight) => String(weight.animalId ?? '') === animal.id));
+  const normalizedAnimalSearch = animalSearch.trim().toLocaleLowerCase('es');
+  const animalMatches = normalizedAnimalSearch
+    ? animalChoices.filter((animal) => animal.label.toLocaleLowerCase('es').includes(normalizedAnimalSearch))
+    : [];
+  const selectedAnimal = animalChoices.find((animal) => animal.id === selectedAnimalId);
+  const animalHistory = selectedAnimal
+    ? data.weights
+        .filter((weight) => String(weight.animalId ?? '') === selectedAnimal.id)
+        .map((weight) => ({
+          value: num(weight.weight),
+          label: selectedAnimal.label,
+          date: weight.weighingDate,
+        }))
+    : [];
 
   return (
     <Card>
@@ -262,6 +289,42 @@ export function RanchEvolutionChart({ data, role }: { data: OwnerData; role: str
         <Text style={styles.chipText}>Mostrar cada registro individual</Text>
       </Pressable>
 
+      <View style={styles.animalSearch}>
+        <Text style={styles.panelTitle}>Historial de pesajes por vaca</Text>
+        <Text style={styles.muted}>Busca por código o caravana para revisar su evolución.</Text>
+        <TextField
+          label="Vaca"
+          value={animalSearch}
+          onChangeText={(value) => {
+            setAnimalSearch(value);
+            setSelectedAnimalId('');
+          }}
+          placeholder="Código o caravana"
+        />
+        {!selectedAnimal && animalMatches.slice(0, 6).map((animal) => (
+          <Pressable
+            key={animal.id}
+            onPress={() => {
+              setSelectedAnimalId(animal.id);
+              setAnimalSearch(animal.label);
+            }}
+            style={({ pressed }) => [styles.animalOption, pressed && styles.pressed]}
+          >
+            <Text style={styles.animalOptionText}>{animal.label}</Text>
+          </Pressable>
+        ))}
+        {normalizedAnimalSearch && !animalMatches.length && (
+          <Text style={styles.muted}>No hay pesajes asociados a ese código o caravana.</Text>
+        )}
+      </View>
+      {selectedAnimal && (
+        <ScatterPanel
+          color="#2878c8"
+          title={`Historial · ${selectedAnimal.label}`}
+          records={animalHistory}
+        />
+      )}
+
       <View style={styles.stats}>
         {selected.map((series) => {
           const current = series.values.at(-1) ?? 0;
@@ -311,7 +374,8 @@ export function RanchEvolutionChart({ data, role }: { data: OwnerData; role: str
           <ScatterPanel
             key={series.id}
             color={series.color}
-            records={data.weights.filter((row) => inRange(row.weighingDate)).map((row) => ({ value: num(row.weight), label: String(row.code ?? '') }))}
+            title="Peso por vaca"
+            records={data.weights.filter((row) => inRange(row.weighingDate)).map((row) => ({ value: num(row.weight), label: `${String(row.code ?? '')} · Caravana ${String(row.earTag ?? '')}`, date: row.weighingDate }))}
           />
         ) : (
           <LinePanel
@@ -328,19 +392,21 @@ export function RanchEvolutionChart({ data, role }: { data: OwnerData; role: str
   );
 }
 
-function ScatterPanel({ color, records }: { color: string; records: Array<{ value: number; label: string }> }) {
+function ScatterPanel({ color, records, title }: { color: string; title: string; records: Array<{ value: number; label: string; date: unknown }> }) {
   const styles = useThemedStyles(makeStyles);
   const { colors } = useTheme();
   const [width, setWidth] = useState(0);
+  const [selectedRecord, setSelectedRecord] = useState<{ value: number; label: string; date: unknown } | null>(null);
   const height = 200;
-  const maximum = Math.max(1, ...records.map((record) => record.value));
-  const points = records.map((record, index) => ({
+  const sorted = [...records].sort((left, right) => new Date(String(left.date)).getTime() - new Date(String(right.date)).getTime());
+  const maximum = Math.max(1, ...sorted.map((record) => record.value));
+  const points = sorted.map((record, index) => ({
     x: 34 + (index / Math.max(1, records.length - 1)) * Math.max(1, width - 52),
     y: 178 - (record.value / maximum) * 150,
   }));
   return (
     <View style={styles.panel} onLayout={(event) => setWidth(event.nativeEvent.layout.width)}>
-      <Text style={styles.panelTitle}>Peso por vaca · {records.length} punto(s)</Text>
+      <Text style={styles.panelTitle}>{title} · {sorted.length} punto(s)</Text>
       {width > 0 && (
         <Svg width={width} height={height} accessibilityLabel="Cada punto representa el pesaje de una vaca">
           {[0, 1, 2, 3, 4].map((tick) => <Line key={tick} x1={34} x2={width - 12} y1={18 + tick * 40} y2={18 + tick * 40} stroke={colors.border} />)}
@@ -355,19 +421,37 @@ function ScatterPanel({ color, records }: { color: string; records: Array<{ valu
               opacity={0.75}
             />
           )}
-          {records.map((record, index) => (
+          {sorted.map((record, index) => (
             <Circle
               key={`${record.label}-${index}`}
               cx={points[index]?.x}
               cy={points[index]?.y}
               r={4.5}
               fill={color}
+              onPress={() => setSelectedRecord(record)}
             />
           ))}
           <SvgText x={width / 2} y={198} fontSize={10} fontWeight="600" fill={colors.muted} textAnchor="middle">Vaca / registro</SvgText>
           <SvgText x={10} y={96} fontSize={10} fontWeight="600" fill={colors.muted} textAnchor="middle" rotation={-90} origin="10, 96">Peso (kg)</SvgText>
         </Svg>
       )}
+      <Text style={styles.muted}>Toca un punto para ver el peso y la fecha del registro.</Text>
+      <Modal visible={Boolean(selectedRecord)} transparent animationType="fade" onRequestClose={() => setSelectedRecord(null)}>
+        <Pressable style={styles.pointModalBackdrop} onPress={() => setSelectedRecord(null)}>
+          <Pressable style={styles.pointModal} onPress={(event) => event.stopPropagation()}>
+            <Text style={styles.pointModalTitle}>Detalle del pesaje</Text>
+            <Text style={styles.pointModalLabel}>Vaca</Text>
+            <Text style={styles.pointModalValue}>{selectedRecord?.label}</Text>
+            <Text style={styles.pointModalLabel}>Peso</Text>
+            <Text style={styles.pointModalValue}>{grouped(selectedRecord?.value ?? 0, 1)} kg</Text>
+            <Text style={styles.pointModalLabel}>Fecha</Text>
+            <Text style={styles.pointModalValue}>{recordDate(selectedRecord?.date)}</Text>
+            <Pressable style={styles.pointModalButton} onPress={() => setSelectedRecord(null)}>
+              <Text style={styles.pointModalButtonText}>Cerrar</Text>
+            </Pressable>
+          </Pressable>
+        </Pressable>
+      </Modal>
     </View>
   );
 }
@@ -571,6 +655,24 @@ const makeStyles = ({ colors }: AppTheme) =>
     check: { width: 16, height: 16, borderRadius: 4, borderWidth: 1, borderColor: colors.inputBorder },
     checkActive: { borderColor: colors.green600, backgroundColor: colors.green600 },
     pressed: { transform: [{ scale: 0.97 }] },
+    animalSearch: {
+      gap: spacing.s2,
+      padding: spacing.s3,
+      borderWidth: 1,
+      borderColor: colors.border,
+      borderRadius: radius.md,
+      backgroundColor: colors.surfaceMuted,
+    },
+    animalOption: {
+      minHeight: 42,
+      paddingHorizontal: spacing.s3,
+      justifyContent: 'center',
+      borderWidth: 1,
+      borderColor: colors.border,
+      borderRadius: radius.sm,
+      backgroundColor: colors.surface,
+    },
+    animalOptionText: { color: colors.text, fontSize: 13, fontWeight: '600' },
     dot: { width: 10, height: 10, borderRadius: 5 },
     stats: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.s2 },
     stat: {
@@ -594,6 +696,33 @@ const makeStyles = ({ colors }: AppTheme) =>
       borderTopColor: colors.border,
     },
     panelTitle: { fontSize: 14, fontWeight: '700', color: colors.text },
+    pointModalBackdrop: {
+      flex: 1,
+      padding: spacing.s4,
+      alignItems: 'center',
+      justifyContent: 'center',
+      backgroundColor: 'rgba(9, 24, 18, 0.58)',
+    },
+    pointModal: {
+      width: '100%',
+      maxWidth: 430,
+      padding: spacing.s4,
+      gap: spacing.s2,
+      borderRadius: radius.lg,
+      backgroundColor: colors.surface,
+    },
+    pointModalTitle: { marginBottom: spacing.s2, color: colors.text, fontSize: 19, fontWeight: '800' },
+    pointModalLabel: { color: colors.muted, fontSize: 12, fontWeight: '700' },
+    pointModalValue: { marginBottom: spacing.s2, color: colors.text, fontSize: 15, fontWeight: '700' },
+    pointModalButton: {
+      minHeight: 44,
+      marginTop: spacing.s2,
+      alignItems: 'center',
+      justifyContent: 'center',
+      borderRadius: radius.md,
+      backgroundColor: colors.green600,
+    },
+    pointModalButtonText: { color: '#ffffff', fontSize: 14, fontWeight: '800' },
     panelHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
     panelLabel: { fontSize: 14, fontWeight: '700', color: colors.text },
     panelValue: { fontSize: 15, fontWeight: '800', color: colors.text },

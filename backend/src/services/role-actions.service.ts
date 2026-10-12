@@ -492,30 +492,39 @@ export const roleActionsService = {
     },
   ) {
     const context = await access(userId, input.ranchId, ['Veterinario']);
+    const [weightRows] = await databasePool.query<RowDataPacket[]>(
+      `SELECT aw.animal_id animalId
+       FROM animal_weights aw JOIN animals a ON a.id=aw.animal_id
+       WHERE aw.id=? AND a.ranch_id=? AND a.deleted_at IS NULL LIMIT 1`,
+      [id, input.ranchId],
+    );
+    const previousWeight = weightRows[0];
+    if (!previousWeight) throw new AppError(404, 'Pesaje no encontrado.');
     const [result] = await databasePool.execute<ResultSetHeader>(
-      `UPDATE animal_weights aw JOIN animals a ON a.id=aw.animal_id
-       SET aw.weight_kg=?,aw.weighing_date=?,aw.method=?,aw.observations=?,aw.registered_by=?
-       WHERE aw.id=? AND a.ranch_id=?`,
+      `INSERT INTO animal_weights
+       (animal_id,weight_kg,weighing_date,method,observations,registered_by,sync_status)
+       VALUES (?,?,?,?,?,?,'SYNCED')`,
       [
+        Number(previousWeight.animalId),
         input.weight,
         mysqlDateTime(input.date),
         input.method ?? null,
         input.observations ?? null,
         userId,
-        id,
-        input.ranchId,
       ],
     );
-    if (!result.affectedRows) throw new AppError(404, 'Pesaje no encontrado.');
     await notifyManagers(
       Number(context.organizationId),
       userId,
-      'Pesaje actualizado',
-      `El veterinario actualizó el pesaje de un animal a ${input.weight} kg.`,
+      'Nuevo pesaje registrado',
+      `El veterinario registró un nuevo pesaje de ${input.weight} kg y conservó el historial anterior.`,
       'ANIMAL_WEIGHT',
-      id,
+      result.insertId,
     );
-    return { message: 'Pesaje actualizado correctamente.' };
+    return {
+      id: result.insertId,
+      message: 'Nuevo pesaje registrado; el historial anterior se conservó.',
+    };
   },
   async createVaccination(
     userId: number,
