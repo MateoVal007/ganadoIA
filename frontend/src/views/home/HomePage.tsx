@@ -44,7 +44,7 @@ const benefits = [
 ];
 
 const androidApkUrl =
-  'https://expo.dev/artifacts/eas/9Bx5do_a_2FE22iFwvlK39Ex4jxYkRJbK3qfyEW2Wio.apk';
+  'https://github.com/Fervorace2006/Apk_GANADO_IA/releases/latest/download/ganadoia.apk';
 
 export function HomePage() {
   return (

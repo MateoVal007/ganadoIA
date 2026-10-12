@@ -25,8 +25,8 @@ jobs:
     steps:
       - name: Reutilizar el último APK mientras se compila el nuevo
         env:
-          GH_TOKEN: ${{ github.token }}
-          GH_REPO: ${{ github.repository }}
+          GH_TOKEN: ${{ secrets.APK_RELEASE_TOKEN }}
+          GH_REPO: Fervorace2006/Apk_GANADO_IA
         shell: bash
         run: |
           if gh release view apk-latest >/dev/null 2>&1; then
@@ -88,7 +88,9 @@ jobs:
         with:
           tag_name: apk-latest
           name: GanadoIA Android - última versión
+          repository: Fervorace2006/Apk_GANADO_IA
           body: La landing descarga siempre este APK. El archivo se reemplaza automáticamente con cada actualización móvil.
           make_latest: true
           overwrite_files: true
           files: ganadoia.apk
+          token: ${{ secrets.APK_RELEASE_TOKEN }}
