@@ -916,6 +916,10 @@ function RecordScatterPanel({
   const start = sorted.length ? new Date(String(sorted[0].date)).getTime() : 0;
   const end = sorted.length ? new Date(String(sorted.at(-1)?.date)).getTime() : 1;
   const span = Math.max(1, end - start);
+  const points = sorted.map((record) => ({
+    x: 56 + ((new Date(String(record.date)).getTime() - start) / span) * 740,
+    y: 240 - (record.value / maximum) * 210,
+  }));
   return (
     <section className={styles.chartPanel}>
       <header>
@@ -928,11 +932,21 @@ function RecordScatterPanel({
             {[0, 1, 2, 3, 4].map((tick) => (
               <line key={tick} x1="56" x2="796" y1={24 + tick * 54} y2={24 + tick * 54} />
             ))}
+            {points.length > 1 && (
+              <polyline
+                points={points.map((point) => `${point.x},${point.y}`).join(' ')}
+                fill="none"
+                stroke={color}
+                strokeWidth="2.5"
+                strokeLinejoin="round"
+                strokeLinecap="round"
+                opacity="0.75"
+              />
+            )}
             {sorted.map((record, index) => {
-              const x = 56 + ((new Date(String(record.date)).getTime() - start) / span) * 740;
-              const y = 240 - (record.value / maximum) * 210;
+              const point = points[index];
               return (
-                <circle key={`${record.label}-${index}`} cx={x} cy={y} r="5" fill={color}>
+                <circle key={`${record.label}-${index}`} cx={point?.x} cy={point?.y} r="5" fill={color}>
                   <title>{`${record.label}: ${format(record.value)} · ${date(record.date)}`}</title>
                 </circle>
               );

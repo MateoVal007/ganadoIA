@@ -334,17 +334,32 @@ function ScatterPanel({ color, records }: { color: string; records: Array<{ valu
   const [width, setWidth] = useState(0);
   const height = 200;
   const maximum = Math.max(1, ...records.map((record) => record.value));
+  const points = records.map((record, index) => ({
+    x: 34 + (index / Math.max(1, records.length - 1)) * Math.max(1, width - 52),
+    y: 178 - (record.value / maximum) * 150,
+  }));
   return (
     <View style={styles.panel} onLayout={(event) => setWidth(event.nativeEvent.layout.width)}>
       <Text style={styles.panelTitle}>Peso por vaca · {records.length} punto(s)</Text>
       {width > 0 && (
         <Svg width={width} height={height} accessibilityLabel="Cada punto representa el pesaje de una vaca">
           {[0, 1, 2, 3, 4].map((tick) => <Line key={tick} x1={34} x2={width - 12} y1={18 + tick * 40} y2={18 + tick * 40} stroke={colors.border} />)}
+          {points.length > 1 && (
+            <Polyline
+              points={points.map((point) => `${point.x},${point.y}`).join(' ')}
+              fill="none"
+              stroke={color}
+              strokeWidth={2.5}
+              strokeLinejoin="round"
+              strokeLinecap="round"
+              opacity={0.75}
+            />
+          )}
           {records.map((record, index) => (
             <Circle
               key={`${record.label}-${index}`}
-              cx={34 + (index / Math.max(1, records.length - 1)) * Math.max(1, width - 52)}
-              cy={178 - (record.value / maximum) * 150}
+              cx={points[index]?.x}
+              cy={points[index]?.y}
               r={4.5}
               fill={color}
             />
