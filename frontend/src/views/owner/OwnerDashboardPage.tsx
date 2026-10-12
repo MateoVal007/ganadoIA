@@ -706,11 +706,13 @@ function LineChartPanel({
   months,
   maximum,
   format,
+  yLabel,
 }: {
   series: ChartSeries & { id: string };
   months: ChartMonth[];
   maximum: number;
   format: (value: number) => string;
+  yLabel: string;
 }) {
   const frame = useRef<HTMLDivElement>(null);
   const svg = useRef<SVGSVGElement>(null);
@@ -837,6 +839,8 @@ function LineChartPanel({
                 {month.label}
               </text>
             ))}
+            <text className={styles.axisLabel} x={left + innerWidth / 2} y={height - 1} textAnchor="middle">Fecha</text>
+            <text className={styles.axisLabel} x="12" y={top + innerHeight / 2} textAnchor="middle" transform={`rotate(-90 12 ${top + innerHeight / 2})`}>{yLabel}</text>
             <path className={styles.chartArea} d={area} fill={`url(#${gradientId})`} />
             {active && (
               <line
@@ -897,11 +901,13 @@ function RecordScatterPanel({
   color,
   records,
   format,
+  yLabel,
 }: {
   title: string;
   color: string;
   records: Array<{ date: unknown; value: number; label: string }>;
   format: (value: number) => string;
+  yLabel: string;
 }) {
   const sorted = [...records]
     .filter((record) => !Number.isNaN(new Date(String(record.date)).getTime()))
@@ -931,6 +937,8 @@ function RecordScatterPanel({
                 </circle>
               );
             })}
+            <text className={styles.axisLabel} x="426" y="274" textAnchor="middle">Fecha</text>
+            <text className={styles.axisLabel} x="15" y="135" textAnchor="middle" transform="rotate(-90 15 135)">{yLabel}</text>
           </svg>
           <p className={styles.muted}>Cada punto representa un registro individual; toca o posa el cursor para ver su detalle.</p>
         </div>
@@ -939,10 +947,35 @@ function RecordScatterPanel({
   );
 }
 function DashboardChart({ data, role }: { data: OwnerData; role: AuthUser['role'] }) {
-  const months = Array.from({ length: 6 }, (_, index) => {
+  const [startDate, setStartDate] = useState('');
+  const [endDate, setEndDate] = useState('');
+  const [showEveryRecord, setShowEveryRecord] = useState(false);
+  const customRange = Boolean(startDate && endDate);
+  const inDashboardRange = (value: unknown) => {
+    if (!customRange) return true;
+    const time = new Date(String(value ?? '')).getTime();
+    return !Number.isNaN(time) && time >= new Date(`${startDate}T00:00:00`).getTime() && time <= new Date(`${endDate}T23:59:59.999`).getTime();
+  };
+  const months = (() => {
+    if (customRange) {
+      const cursor = new Date(`${startDate}T12:00:00`);
+      const limit = new Date(`${endDate}T12:00:00`);
+      const result: Date[] = [];
+      cursor.setDate(1);
+      limit.setDate(1);
+      while (cursor <= limit && result.length < 36) {
+        result.push(new Date(cursor));
+        cursor.setMonth(cursor.getMonth() + 1);
+      }
+      return result;
+    }
+    return Array.from({ length: 6 }, (_, index) => {
     const month = new Date();
     month.setDate(1);
     month.setMonth(month.getMonth() - (5 - index));
+      return month;
+    });
+  })().map((month) => {
     return {
       key: `${month.getFullYear()}-${String(month.getMonth() + 1).padStart(2, '0')}`,
       label: new Intl.DateTimeFormat('es-BO', { month: 'short' }).format(month).replace('.', ''),
@@ -959,11 +992,11 @@ function DashboardChart({ data, role }: { data: OwnerData; role: AuthUser['role'
         .filter((row) => monthKey(row[dateField]) === key)
         .reduce((sum, row) => sum + (valueField ? num(row[valueField]) : 1), 0),
     );
-  const financeIncome = data.finances.filter((item) => item.type === 'INCOME');
-  const financeExpense = data.finances.filter((item) => item.type === 'EXPENSE');
+  const financeIncome = data.finances.filter((item) => item.type === 'INCOME' && inDashboardRange(item.transactionDate));
+  const financeExpense = data.finances.filter((item) => item.type === 'EXPENSE' && inDashboardRange(item.transactionDate));
   const weightsByMonth = months.map(({ key }) => {
     const values = data.weights
-      .filter((item) => monthKey(item.weighingDate) === key)
+      .filter((item) => inDashboardRange(item.weighingDate) && monthKey(item.weighingDate) === key)
       .map((item) => num(item.weight));
     return values.length ? values.reduce((sum, value) => sum + value, 0) / values.length : 0;
   });
@@ -996,13 +1029,13 @@ function DashboardChart({ data, role }: { data: OwnerData; role: AuthUser['role'
         id: 'vaccinations',
         label: 'Vacunaciones',
         color: '#00a7a7',
-        values: sumByMonth(data.vaccinations, 'applicationDate'),
+        values: sumByMonth(data.vaccinations.filter((row) => inDashboardRange(row.applicationDate)), 'applicationDate'),
       },
       {
         id: 'treatments',
         label: 'Tratamientos',
         color: '#8b5fc7',
-        values: sumByMonth(data.treatments, 'startDate'),
+        values: sumByMonth(data.treatments.filter((row) => inDashboardRange(row.startDate)), 'startDate'),
       },
     );
   if (['RANCH_OWNER', 'CO_OWNER', 'FIELD_COLLABORATOR'].includes(role))
@@ -1010,14 +1043,13 @@ function DashboardChart({ data, role }: { data: OwnerData; role: AuthUser['role'
       id: 'feeding',
       label: 'Planes de alimentación',
       color: '#c57a19',
-      values: sumByMonth(data.feedingPlans, 'startDate'),
+      values: sumByMonth(data.feedingPlans.filter((row) => inDashboardRange(row.startDate)), 'startDate'),
     });
   const [selectedIds, setSelectedIds] = useState<string[]>(() =>
     availableSeries
       .slice(0, ['RANCH_OWNER', 'CO_OWNER', 'PARTNER'].includes(role) ? 2 : 1)
       .map((series) => series.id),
   );
-  const [showEveryRecord, setShowEveryRecord] = useState(false);
   if (!availableSeries.length) return null;
   const selectedSeries = availableSeries.filter((series) => selectedIds.includes(series.id));
   const toggleSeries = (id: string) =>
@@ -1049,6 +1081,11 @@ function DashboardChart({ data, role }: { data: OwnerData; role: AuthUser['role'
               ? 'Compara valores mensuales en una misma escala.'
               : 'Compara la evolución relativa de indicadores con distintas unidades.'}
           </p>
+        </div>
+        <div className={styles.chartDateFilters}>
+          <label htmlFor="dashboard-start-date">Desde<input id="dashboard-start-date" type="date" value={startDate} max={endDate || todayLocal()} onChange={(event) => setStartDate(event.target.value)} /></label>
+          <label htmlFor="dashboard-end-date">Hasta<input id="dashboard-end-date" type="date" value={endDate} min={startDate || undefined} max={todayLocal()} onChange={(event) => setEndDate(event.target.value)} /></label>
+          {customRange && <button type="button" onClick={() => { setStartDate(''); setEndDate(''); }}>Restablecer</button>}
         </div>
         <label className={styles.precisionToggle}>
           <input
@@ -1124,13 +1161,15 @@ function DashboardChart({ data, role }: { data: OwnerData; role: AuthUser['role'
               title={activeSeries.label}
               color={activeSeries.color}
               format={(value) => formatSeriesValue(activeSeries, value)}
+              yLabel={activeSeries.id === 'weights' ? 'Peso (kg)' : 'Monto (Bs)'}
               records={(activeSeries.id === 'weights'
-                ? data.weights.map((row) => ({
+                ? data.weights.filter((row) => inDashboardRange(row.weighingDate)).map((row) => ({
                     date: row.weighingDate,
                     value: num(row.weight),
                     label: `${text(row.code)} · Caravana ${text(row.earTag)}`,
                   }))
                 : data.finances
+                    .filter((row) => inDashboardRange(row.transactionDate))
                     .filter((row) => row.type === (activeSeries.id === 'income' ? 'INCOME' : 'EXPENSE'))
                     .map((row) => ({
                       date: row.transactionDate,
@@ -1145,6 +1184,7 @@ function DashboardChart({ data, role }: { data: OwnerData; role: AuthUser['role'
               months={months}
               maximum={seriesMaximum(activeSeries)}
               format={(value) => formatSeriesValue(activeSeries, value)}
+              yLabel={financeIds.has(activeSeries.id) ? 'Monto (Bs)' : activeSeries.id === 'weights' ? 'Peso (kg)' : 'Cantidad'}
             />
           )
         ))}
@@ -3763,6 +3803,44 @@ async function downloadReport(title: string, ranch: string, sections: ReportSect
     .replace(/^-|-$/g, '');
   document.save(`${filename || 'reporte'}.pdf`);
 }
+type ReportDatum = { label: string; value: number };
+const reportPalette = ['#188754', '#d9a441', '#2878c8', '#8b5fc7', '#d14343', '#00a7a7', '#7a684f'];
+const groupReportRows = (
+  rows: Array<Record<string, unknown>>,
+  field: string,
+  fallback = 'Sin especificar',
+): ReportDatum[] => {
+  const totals = new Map<string, number>();
+  rows.forEach((row) => {
+    const label = translatedText(row[field]) || fallback;
+    totals.set(label, (totals.get(label) ?? 0) + 1);
+  });
+  return [...totals].map(([label, value]) => ({ label, value })).sort((a, b) => b.value - a.value);
+};
+function ReportVisual({ title, data, kind = 'bar', valueLabel = (value: number) => String(value) }: { title: string; data: ReportDatum[]; kind?: 'bar' | 'donut'; valueLabel?: (value: number) => string }) {
+  const visible = data.filter((item) => item.value > 0).slice(0, 8);
+  const total = visible.reduce((sum, item) => sum + item.value, 0);
+  let cursor = 0;
+  const gradient = visible.map((item, index) => {
+    const start = total ? (cursor / total) * 100 : 0;
+    cursor += item.value;
+    const end = total ? (cursor / total) * 100 : 0;
+    return `${reportPalette[index % reportPalette.length]} ${start}% ${end}%`;
+  }).join(', ');
+  return (
+    <Card className={styles.reportVisualCard}>
+      <h2>{title}</h2>
+      {!visible.length ? <Empty label="Sin datos para el periodo seleccionado." /> : kind === 'donut' ? (
+        <div className={styles.reportDonutLayout}>
+          <div className={styles.reportDonut} style={{ background: `conic-gradient(${gradient})` }}><span>{valueLabel(total)}</span></div>
+          <div className={styles.reportLegend}>{visible.map((item, index) => <span key={item.label}><i style={{ background: reportPalette[index % reportPalette.length] }} />{item.label}<strong>{valueLabel(item.value)}</strong></span>)}</div>
+        </div>
+      ) : (
+        <div>{visible.map((item) => <div className={styles.reportBar} key={item.label}><span title={item.label}>{item.label}</span><i style={{ width: `${Math.max(...visible.map((entry) => entry.value)) ? (item.value / Math.max(...visible.map((entry) => entry.value))) * 100 : 0}%` }} /><strong>{valueLabel(item.value)}</strong></div>)}</div>
+      )}
+    </Card>
+  );
+}
 function Reportes({ data }: { data: OwnerData }) {
   const now = new Date();
   const [endDate, setEndDate] = useState(todayLocal());
@@ -3904,6 +3982,25 @@ function Reportes({ data }: { data: OwnerData }) {
     label: key === 'FEMALE' ? 'Hembras' : 'Machos',
     value: reportData.animals.filter((animal) => animal.sex === key).length,
   }));
+  const averageWeight = reportData.weights.length ? reportData.weights.reduce((sum, row) => sum + num(row.weight), 0) / reportData.weights.length : 0;
+  const reportVisuals: Array<{ module: string; title: string; kind?: 'bar' | 'donut'; data: ReportDatum[]; money?: boolean }> = [
+    { module: 'Ganado', title: 'Ganado por sexo', kind: 'donut', data: sexGroups },
+    { module: 'Ganado', title: 'Ganado por raza', kind: 'donut', data: groupReportRows(reportData.animals, 'breed') },
+    { module: 'Zonas', title: 'Animales por zona', data: groupReportRows(reportData.animals, 'zone', 'Sin zona') },
+    { module: 'Movimientos', title: 'Movimientos por motivo', kind: 'donut', data: groupReportRows(reportData.movements, 'reason') },
+    { module: 'Pesajes', title: 'Pesajes por rango (kg)', data: [
+      { label: 'Menos de 200', value: reportData.weights.filter((row) => num(row.weight) < 200).length },
+      { label: '200 a 399', value: reportData.weights.filter((row) => num(row.weight) >= 200 && num(row.weight) < 400).length },
+      { label: '400 a 599', value: reportData.weights.filter((row) => num(row.weight) >= 400 && num(row.weight) < 600).length },
+      { label: '600 o más', value: reportData.weights.filter((row) => num(row.weight) >= 600).length },
+    ] },
+    { module: 'Vacunaciones', title: 'Vacunas más aplicadas', kind: 'donut', data: groupReportRows(reportData.vaccinations, 'vaccine') },
+    { module: 'Tratamientos', title: 'Tratamientos por estado', data: groupReportRows(reportData.treatments, 'status') },
+    { module: 'Tratamientos', title: 'Tratamientos más aplicados', kind: 'donut', data: groupReportRows(reportData.treatments, 'name') },
+    { module: 'Alimentación', title: 'Planes por estado', data: groupReportRows(reportData.feedingPlans, 'status') },
+    { module: 'Inventario', title: 'Cantidad disponible por producto', data: reportData.inventory.map((row) => ({ label: text(row.name, text(row.code)), value: num(row.quantity) })).sort((a, b) => b.value - a.value) },
+    { module: 'Finanzas', title: 'Ingresos y gastos', data: [{ label: 'Ingresos', value: income }, { label: 'Gastos', value: expenses }], money: true },
+  ];
   const downloadExcel = async () => {
     const XLSX = await import('xlsx');
     const book = XLSX.utils.book_new();
@@ -3921,10 +4018,21 @@ function Reportes({ data }: { data: OwnerData }) {
         ...sexGroups.map((group) => [group.label, group.value]),
         ['Ingresos', income],
         ['Gastos', expenses],
-        ['Peso promedio', reportData.weights.length ? reportData.weights.reduce((sum, row) => sum + num(row.weight), 0) / reportData.weights.length : 0],
+        ['Peso promedio', averageWeight],
       ]),
       'Datos de gráficos',
     );
+    XLSX.utils.book_append_sheet(book, XLSX.utils.aoa_to_sheet([
+      ['Módulo', 'Gráfico', 'Categoría', 'Valor'],
+      ...reportVisuals.flatMap((visual) => visual.data.map((item) => [visual.module, visual.title, item.label, item.value])),
+    ]), 'Distribuciones');
+    XLSX.utils.book_append_sheet(book, XLSX.utils.aoa_to_sheet([
+      ['Indicador', 'Periodo seleccionado', 'Periodo anterior', 'Diferencia'],
+      ['Ingresos', income, previousIncome, income - previousIncome],
+      ['Gastos', expenses, previousExpenses, expenses - previousExpenses],
+      ['Pesajes', reportData.weights.length, data.weights.filter((row) => inPreviousRange(row.weighingDate)).length, reportData.weights.length - data.weights.filter((row) => inPreviousRange(row.weighingDate)).length],
+      ['Vacunaciones', reportData.vaccinations.length, data.vaccinations.filter((row) => inPreviousRange(row.applicationDate)).length, reportData.vaccinations.length - data.vaccinations.filter((row) => inPreviousRange(row.applicationDate)).length],
+    ]), 'Comparación de periodos');
     XLSX.writeFile(book, `reporte-${startDate}-${endDate}.xlsx`);
   };
   const ranch = text(data.context?.ranchName, 'Rancho');
@@ -3936,17 +4044,7 @@ function Reportes({ data }: { data: OwnerData }) {
         <label>Fecha final<input type="date" value={endDate} min={startDate} max={todayLocal()} onChange={(event) => setEndDate(event.target.value)} /></label>
       </Card>
       <div className={styles.reportCharts}>
-        <Card>
-          <h2>Distribución del ganado</h2>
-          <div className={styles.donutChart} style={{ '--female-share': `${reportData.animals.length ? (sexGroups[0].value / reportData.animals.length) * 100 : 0}%` } as React.CSSProperties} />
-          <p>Hembras {sexGroups[0].value} · Machos {sexGroups[1].value}</p>
-        </Card>
-        <Card>
-          <h2>Ingresos y gastos</h2>
-          {[{ label: 'Ingresos', value: income }, { label: 'Gastos', value: expenses }].map((item) => (
-            <div className={styles.reportBar} key={item.label}><span>{item.label}</span><i style={{ width: `${Math.max(income, expenses) ? (item.value / Math.max(income, expenses)) * 100 : 0}%` }} /><strong>{money(item.value)}</strong></div>
-          ))}
-        </Card>
+        {reportVisuals.map((visual) => <ReportVisual key={visual.title} title={visual.title} data={visual.data} kind={visual.kind} valueLabel={visual.money ? (value) => money(value) : undefined} />)}
         <Card>
           <h2>Comparación con el periodo anterior</h2>
           <div className={styles.comparisonGrid}>

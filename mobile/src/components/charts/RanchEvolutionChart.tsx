@@ -12,6 +12,7 @@ import Svg, {
 } from 'react-native-svg';
 import type { OwnerData } from '../../services/owner/owner.api';
 import { Card } from '../ui/Card';
+import { TextField } from '../ui/TextField';
 import { radius, spacing } from '../../theme/tokens';
 import { useTheme, useThemedStyles, type AppTheme } from '../../theme/ThemeContext';
 
@@ -71,19 +72,38 @@ export function RanchEvolutionChart({ data, role }: { data: OwnerData; role: str
   const styles = useThemedStyles(makeStyles);
   const { colors } = useTheme();
 
+  const [startDate, setStartDate] = useState('');
+  const [endDate, setEndDate] = useState('');
+  const customRange = Boolean(startDate && endDate);
+  const inRange = (value: unknown) => {
+    if (!customRange) return true;
+    const time = new Date(String(value ?? '')).getTime();
+    return !Number.isNaN(time) && time >= new Date(`${startDate}T00:00:00`).getTime() && time <= new Date(`${endDate}T23:59:59.999`).getTime();
+  };
   const months = useMemo<Month[]>(
-    () =>
-      Array.from({ length: 6 }, (_, index) => {
+    () => {
+      const dates = customRange ? (() => {
+        const cursor = new Date(`${startDate}T12:00:00`);
+        const limit = new Date(`${endDate}T12:00:00`);
+        cursor.setDate(1); limit.setDate(1);
+        const result: Date[] = [];
+        while (cursor <= limit && result.length < 36) { result.push(new Date(cursor)); cursor.setMonth(cursor.getMonth() + 1); }
+        return result;
+      })() : Array.from({ length: 6 }, (_, index) => {
         const month = new Date();
         month.setDate(1);
         month.setMonth(month.getMonth() - (5 - index));
+        return month;
+      });
+      return dates.map((month) => {
         return {
           key: `${month.getFullYear()}-${String(month.getMonth() + 1).padStart(2, '0')}`,
           label: SHORT[month.getMonth()] ?? '',
           long: `${LONG[month.getMonth()] ?? ''} de ${month.getFullYear()}`,
         };
-      }),
-    [],
+      });
+    },
+    [customRange, endDate, startDate],
   );
 
   const available = useMemo(() => {
@@ -105,7 +125,7 @@ export function RanchEvolutionChart({ data, role }: { data: OwnerData; role: str
           label: 'Ingresos',
           color: '#188754',
           values: sumByMonth(
-            data.finances.filter((item) => item.type === 'INCOME'),
+            data.finances.filter((item) => item.type === 'INCOME' && inRange(item.transactionDate)),
             'transactionDate',
             'amount',
           ),
@@ -115,7 +135,7 @@ export function RanchEvolutionChart({ data, role }: { data: OwnerData; role: str
           label: 'Gastos',
           color: '#d14343',
           values: sumByMonth(
-            data.finances.filter((item) => item.type === 'EXPENSE'),
+            data.finances.filter((item) => item.type === 'EXPENSE' && inRange(item.transactionDate)),
             'transactionDate',
             'amount',
           ),
@@ -129,7 +149,7 @@ export function RanchEvolutionChart({ data, role }: { data: OwnerData; role: str
           color: '#2878c8',
           values: months.map(({ key }) => {
             const values = data.weights
-              .filter((item) => monthKey(item.weighingDate) === key)
+              .filter((item) => inRange(item.weighingDate) && monthKey(item.weighingDate) === key)
               .map((item) => num(item.weight));
             return values.length
               ? values.reduce((sum, value) => sum + value, 0) / values.length
@@ -140,13 +160,13 @@ export function RanchEvolutionChart({ data, role }: { data: OwnerData; role: str
           id: 'vaccinations',
           label: 'Vacunaciones',
           color: '#00a7a7',
-          values: sumByMonth(data.vaccinations, 'applicationDate'),
+          values: sumByMonth(data.vaccinations.filter((row) => inRange(row.applicationDate)), 'applicationDate'),
         },
         {
           id: 'treatments',
           label: 'Tratamientos',
           color: '#8b5fc7',
-          values: sumByMonth(data.treatments, 'startDate'),
+          values: sumByMonth(data.treatments.filter((row) => inRange(row.startDate)), 'startDate'),
         },
       );
     if (['RANCH_OWNER', 'CO_OWNER', 'FIELD_COLLABORATOR'].includes(role))
@@ -154,7 +174,7 @@ export function RanchEvolutionChart({ data, role }: { data: OwnerData; role: str
         id: 'feeding',
         label: 'Planes de alimentación',
         color: '#c57a19',
-        values: sumByMonth(data.feedingPlans, 'startDate'),
+        values: sumByMonth(data.feedingPlans.filter((row) => inRange(row.startDate)), 'startDate'),
       });
     return list;
   }, [data, role, months]);
@@ -227,6 +247,11 @@ export function RanchEvolutionChart({ data, role }: { data: OwnerData; role: str
           })}
         </View>
       </View>
+      <View style={styles.dateFilters}>
+        <TextField label="Desde (AAAA-MM-DD)" value={startDate} onChangeText={setStartDate} placeholder="Sin límite" />
+        <TextField label="Hasta (AAAA-MM-DD)" value={endDate} onChangeText={setEndDate} placeholder="Sin límite" />
+        {customRange && <Pressable onPress={() => { setStartDate(''); setEndDate(''); }} style={styles.resetButton}><Text style={styles.resetText}>Restablecer periodo</Text></Pressable>}
+      </View>
       <Pressable
         accessibilityRole="checkbox"
         accessibilityState={{ checked: showEveryRecord }}
@@ -286,7 +311,7 @@ export function RanchEvolutionChart({ data, role }: { data: OwnerData; role: str
           <ScatterPanel
             key={series.id}
             color={series.color}
-            records={data.weights.map((row) => ({ value: num(row.weight), label: String(row.code ?? '') }))}
+            records={data.weights.filter((row) => inRange(row.weighingDate)).map((row) => ({ value: num(row.weight), label: String(row.code ?? '') }))}
           />
         ) : (
           <LinePanel
@@ -295,6 +320,7 @@ export function RanchEvolutionChart({ data, role }: { data: OwnerData; role: str
             months={months}
             maximum={financeOnly ? maximum : Math.max(1, ...series.values)}
             format={(value) => format(series, value)}
+            yLabel={FINANCE.has(series.id) ? 'Monto (Bs)' : series.id === 'weights' ? 'Peso (kg)' : 'Cantidad'}
           />
         ),
       )}
@@ -323,6 +349,8 @@ function ScatterPanel({ color, records }: { color: string; records: Array<{ valu
               fill={color}
             />
           ))}
+          <SvgText x={width / 2} y={198} fontSize={10} fontWeight="600" fill={colors.muted} textAnchor="middle">Vaca / registro</SvgText>
+          <SvgText x={10} y={96} fontSize={10} fontWeight="600" fill={colors.muted} textAnchor="middle" rotation={-90} origin="10, 96">Peso (kg)</SvgText>
         </Svg>
       )}
     </View>
@@ -334,11 +362,13 @@ function LinePanel({
   months,
   maximum,
   format,
+  yLabel,
 }: {
   series: Series;
   months: Month[];
   maximum: number;
   format: (value: number) => string;
+  yLabel: string;
 }) {
   const styles = useThemedStyles(makeStyles);
   const { colors } = useTheme();
@@ -454,6 +484,8 @@ function LinePanel({
                 {month.label}
               </SvgText>
             ))}
+            <SvgText x={left + innerWidth / 2} y={height - 1} fontSize={9} fontWeight="600" fill={colors.muted} textAnchor="middle">Fecha</SvgText>
+            <SvgText x={9} y={top + innerHeight / 2} fontSize={9} fontWeight="600" fill={colors.muted} textAnchor="middle" rotation={-90} origin={`9, ${top + innerHeight / 2}`}>{yLabel}</SvgText>
             <Path d={area} fill={`url(#${gradientId})`} />
             {point && (
               <Line
@@ -495,6 +527,9 @@ const makeStyles = ({ colors }: AppTheme) =>
       marginBottom: spacing.s2,
     },
     chips: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.s2 },
+    dateFilters: { gap: spacing.s2 },
+    resetButton: { alignSelf: 'flex-start', paddingVertical: spacing.s2 },
+    resetText: { color: colors.green600, fontSize: 13, fontWeight: '700' },
     chip: {
       flexDirection: 'row',
       alignItems: 'center',
