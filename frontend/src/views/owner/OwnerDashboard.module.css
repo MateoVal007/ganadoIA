@@ -1893,14 +1893,106 @@ button.zone small {
   stroke-width: 1;
 }
 .scatterWrap circle {
-  cursor: help;
+  cursor: pointer;
   stroke: var(--surface);
   stroke-width: 2;
+}
+.scatterWrap circle:focus-visible {
+  outline: none;
+  stroke: var(--text);
+  stroke-width: 3;
+  filter: drop-shadow(0 2px 4px rgb(8 42 29 / 28%));
 }
 .scatterWrap .axisLabel {
   fill: var(--muted);
   font: 600 11px var(--font-sans), sans-serif;
   letter-spacing: .02em;
+}
+.pointDetailModal {
+  width: min(520px, calc(100vw - 32px));
+}
+.pointDetailModal header span {
+  color: var(--muted);
+  font-size: 0.78rem;
+}
+.pointDetailList {
+  display: grid;
+  margin: 0;
+  padding: 22px;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+.pointDetailList div {
+  min-width: 0;
+  padding: 14px;
+  border-radius: 12px;
+  background: var(--surface-muted);
+}
+.pointDetailList dt {
+  margin-bottom: 5px;
+  color: var(--muted);
+  font-size: 0.72rem;
+  font-weight: 650;
+}
+.pointDetailList dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+  color: var(--text);
+  font-weight: 700;
+}
+.animalHistorySearch {
+  display: grid;
+  margin-bottom: 16px;
+  padding: 16px;
+  align-items: end;
+  grid-template-columns: minmax(220px, 1fr) minmax(260px, 360px);
+  gap: 16px;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: var(--surface-muted);
+}
+.animalHistorySearch h3,
+.animalHistorySearch p {
+  margin: 0;
+}
+.animalHistorySearch h3 {
+  margin-bottom: 4px;
+  font-size: 1rem;
+}
+.animalHistorySearch label {
+  display: grid;
+  gap: 6px;
+  color: var(--muted);
+  font-size: 0.76rem;
+  font-weight: 650;
+}
+.animalHistorySearch label span {
+  display: flex;
+  min-height: 42px;
+  padding: 0 11px;
+  align-items: center;
+  gap: 8px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface);
+  color: var(--muted);
+}
+.animalHistorySearch input {
+  width: 100%;
+  min-width: 0;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+}
+.animalSearchHint {
+  grid-column: 2;
+  color: var(--muted);
+  font-size: 0.78rem;
+}
+.animalHistoryChart {
+  margin-bottom: 16px;
 }
 .reportFilters {
   display: grid;
@@ -2065,6 +2157,15 @@ button.zone small {
   .chartDateFilters { width: 100%; margin-left: 0; }
   .chartDateFilters label { flex: 1 1 130px; }
   .chartDateFilters input { width: 100%; }
+  .animalHistorySearch {
+    grid-template-columns: 1fr;
+  }
+  .animalSearchHint {
+    grid-column: 1;
+  }
+  .pointDetailList {
+    grid-template-columns: 1fr;
+  }
   .reportFilters,
   .reportCharts {
     grid-template-columns: 1fr;

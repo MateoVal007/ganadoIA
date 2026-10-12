@@ -909,6 +909,19 @@ function RecordScatterPanel({
   format: (value: number) => string;
   yLabel: string;
 }) {
+  const [selectedRecord, setSelectedRecord] = useState<{
+    date: unknown;
+    value: number;
+    label: string;
+  } | null>(null);
+  useEffect(() => {
+    if (!selectedRecord) return undefined;
+    const closeOnEscape = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setSelectedRecord(null);
+    };
+    window.addEventListener('keydown', closeOnEscape);
+    return () => window.removeEventListener('keydown', closeOnEscape);
+  }, [selectedRecord]);
   const sorted = [...records]
     .filter((record) => !Number.isNaN(new Date(String(record.date)).getTime()))
     .sort((a, b) => new Date(String(a.date)).getTime() - new Date(String(b.date)).getTime());
@@ -921,7 +934,8 @@ function RecordScatterPanel({
     y: 240 - (record.value / maximum) * 210,
   }));
   return (
-    <section className={styles.chartPanel}>
+    <>
+      <section className={styles.chartPanel}>
       <header>
         <span><i style={{ background: color }} />{title} · detalle por registro</span>
         <strong>{sorted.length} punto(s)</strong>
@@ -946,7 +960,23 @@ function RecordScatterPanel({
             {sorted.map((record, index) => {
               const point = points[index];
               return (
-                <circle key={`${record.label}-${index}`} cx={point?.x} cy={point?.y} r="5" fill={color}>
+                <circle
+                  key={`${record.label}-${index}`}
+                  cx={point?.x}
+                  cy={point?.y}
+                  r="5"
+                  fill={color}
+                  role="button"
+                  tabIndex={0}
+                  aria-label={`Ver detalle de ${record.label}, ${format(record.value)}, ${date(record.date)}`}
+                  onClick={() => setSelectedRecord(record)}
+                  onKeyDown={(event) => {
+                    if (event.key === 'Enter' || event.key === ' ') {
+                      event.preventDefault();
+                      setSelectedRecord(record);
+                    }
+                  }}
+                >
                   <title>{`${record.label}: ${format(record.value)} · ${date(record.date)}`}</title>
                 </circle>
               );
@@ -954,16 +984,68 @@ function RecordScatterPanel({
             <text className={styles.axisLabel} x="426" y="274" textAnchor="middle">Fecha</text>
             <text className={styles.axisLabel} x="15" y="135" textAnchor="middle" transform="rotate(-90 15 135)">{yLabel}</text>
           </svg>
-          <p className={styles.muted}>Cada punto representa un registro individual; toca o posa el cursor para ver su detalle.</p>
+          <p className={styles.muted}>Cada punto representa un registro individual; haz clic, toca o posa el cursor para ver su detalle.</p>
         </div>
       ) : <Empty label="No hay registros en los últimos seis meses." />}
-    </section>
+      </section>
+      {selectedRecord && (
+        <div className={styles.modalBackdrop} onMouseDown={() => setSelectedRecord(null)}>
+          <section
+            className={`${styles.modal} ${styles.pointDetailModal}`}
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="point-detail-title"
+            onMouseDown={(event) => event.stopPropagation()}
+          >
+            <header>
+              <div>
+                <h2 id="point-detail-title">Detalle del registro</h2>
+                <span>{title}</span>
+              </div>
+              <button type="button" aria-label="Cerrar detalle" onClick={() => setSelectedRecord(null)} autoFocus>
+                <X />
+              </button>
+            </header>
+            <dl className={styles.pointDetailList}>
+              <div><dt>Registro</dt><dd>{selectedRecord.label}</dd></div>
+              <div><dt>{yLabel}</dt><dd>{format(selectedRecord.value)}</dd></div>
+              <div><dt>Fecha</dt><dd>{date(selectedRecord.date)}</dd></div>
+            </dl>
+          </section>
+        </div>
+      )}
+    </>
   );
 }
 function DashboardChart({ data, role }: { data: OwnerData; role: AuthUser['role'] }) {
   const [startDate, setStartDate] = useState('');
   const [endDate, setEndDate] = useState('');
   const [showEveryRecord, setShowEveryRecord] = useState(false);
+  const [animalSearch, setAnimalSearch] = useState('');
+  const animalChoices = data.animals
+    .map((animal) => ({
+      id: text(animal.id),
+      label: `${text(animal.code)} · Caravana ${text(animal.earTag)}`,
+    }))
+    .filter((animal) => data.weights.some((weight) => text(weight.animalId) === animal.id));
+  const normalizedAnimalSearch = animalSearch.trim().toLocaleLowerCase('es');
+  const animalMatches = normalizedAnimalSearch
+    ? animalChoices.filter((animal) =>
+        animal.label.toLocaleLowerCase('es').includes(normalizedAnimalSearch),
+      )
+    : [];
+  const selectedAnimal = animalChoices.find(
+    (animal) => animal.label.toLocaleLowerCase('es') === normalizedAnimalSearch,
+  ) ?? (animalMatches.length === 1 ? animalMatches[0] : undefined);
+  const animalWeightHistory = selectedAnimal
+    ? data.weights
+        .filter((weight) => text(weight.animalId) === selectedAnimal.id)
+        .map((weight) => ({
+          date: weight.weighingDate,
+          value: num(weight.weight),
+          label: selectedAnimal.label,
+        }))
+    : [];
   const customRange = Boolean(startDate && endDate);
   const inDashboardRange = (value: unknown) => {
     if (!customRange) return true;
@@ -1167,6 +1249,48 @@ function DashboardChart({ data, role }: { data: OwnerData; role: AuthUser['role'
           );
         })}
       </div>
+      <section className={styles.animalHistorySearch} aria-labelledby="animal-history-title">
+        <div>
+          <h3 id="animal-history-title">Historial de pesajes por vaca</h3>
+          <p className={styles.muted}>Busca por código o caravana para revisar la evolución individual.</p>
+        </div>
+        <label htmlFor="dashboard-animal-search">
+          Vaca
+          <span>
+            <Search size={17} aria-hidden="true" />
+            <input
+              id="dashboard-animal-search"
+              type="search"
+              list="dashboard-animal-options"
+              value={animalSearch}
+              onChange={(event) => setAnimalSearch(event.target.value)}
+              placeholder="Código o caravana"
+              autoComplete="off"
+            />
+          </span>
+        </label>
+        <datalist id="dashboard-animal-options">
+          {animalChoices.map((animal) => <option key={animal.id} value={animal.label} />)}
+        </datalist>
+        {animalSearch && !selectedAnimal && (
+          <p className={styles.animalSearchHint}>
+            {animalMatches.length
+              ? `${animalMatches.length} coincidencias. Sigue escribiendo o selecciona una sugerencia.`
+              : 'No hay pesajes asociados a ese código o caravana.'}
+          </p>
+        )}
+      </section>
+      {selectedAnimal && (
+        <div className={styles.animalHistoryChart}>
+          <RecordScatterPanel
+            title={`Historial de pesajes · ${selectedAnimal.label}`}
+            color="#2878c8"
+            records={animalWeightHistory}
+            format={(value) => `${value.toLocaleString('es-BO', { maximumFractionDigits: 1 })} kg`}
+            yLabel="Peso (kg)"
+          />
+        </div>
+      )}
       <div className={styles.chartPanels}>
         {selectedSeries.map((activeSeries) => (
           showEveryRecord && ['weights', 'income', 'expenses'].includes(activeSeries.id) ? (
