@@ -230,6 +230,7 @@ export function ReportsScreen() {
     title: visual.title,
     headers: ['Categoría', 'Valor'],
     rows: visual.data.map((item) => [item.label, visual.currency ? money(item.value) : String(item.value)]),
+    chart: true,
   }));
 
   return (

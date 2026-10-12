@@ -4,7 +4,7 @@ import * as Print from 'expo-print';
 import * as Sharing from 'expo-sharing';
 import * as FileSystem from 'expo-file-system/legacy';
 
-export type ReportSection = { title: string; headers: string[]; rows: string[][] };
+export type ReportSection = { title: string; headers: string[]; rows: string[][]; chart?: boolean };
 
 function escapeHtml(value: string) {
   return value
@@ -16,11 +16,13 @@ function escapeHtml(value: string) {
 }
 
 function buildReportHtml(title: string, ranch: string, sections: ReportSection[]) {
-  const peak = Math.max(1, ...sections.map((section) => section.rows.length));
-  const chart = `<section><h2>Resumen gráfico por módulo</h2><div class="bars">${sections.map((section) => `<div><span>${escapeHtml(section.title)}</span><i style="width:${(section.rows.length / peak) * 100}%"></i><b>${section.rows.length}</b></div>`).join('')}</div></section>`;
   const content = sections
     .map(
-      (section) => `
+      (section) => section.chart ? (() => {
+        const values = section.rows.map((row) => Number(String(row[1] ?? '').replace(/[^0-9,.-]/g, '').replaceAll('.', '').replace(',', '.')) || 0);
+        const peak = Math.max(1, ...values);
+        return `<section><h2>${escapeHtml(section.title)}</h2><div class="bars">${section.rows.length ? section.rows.map((row, index) => `<div><span>${escapeHtml(row[0] ?? '')}</span><i style="width:${((values[index] ?? 0) / peak) * 100}%"></i><b>${escapeHtml(row[1] ?? '')}</b></div>`).join('') : '<p class="count">Sin datos para el periodo seleccionado.</p>'}</div><div class="axis"><span>Categoría</span><span>Valor</span></div></section>`;
+      })() : `
         <section>
           <h2>${escapeHtml(section.title)}</h2>
           <p class="count">${section.rows.length} registro(s)</p>
@@ -52,11 +54,11 @@ function buildReportHtml(title: string, ranch: string, sections: ReportSection[]
     th,td{border:1px solid #ddd6cd;padding:6px 8px;font-size:10px;text-align:left}
     th{background:#f3f6f4;text-transform:uppercase}
     .bars div{display:grid;grid-template-columns:90px 1fr 24px;gap:6px;align-items:center;margin:6px 0}
-    .bars i{height:11px;background:#188754;border-radius:99px}
+    .bars i{height:11px;background:#188754;border-radius:99px}.axis{display:flex;justify-content:space-between;color:#6a625b;font-size:9px;font-weight:bold}
   </style></head><body>
     <h1>${escapeHtml(title)}</h1>
     <div class="meta">${escapeHtml(ranch)} · Generado ${escapeHtml(new Date().toLocaleString('es-BO'))}</div>
-    ${chart}${content}
+    ${content}
   </body></html>`;
 }
 

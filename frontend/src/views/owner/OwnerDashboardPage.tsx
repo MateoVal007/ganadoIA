@@ -3698,6 +3698,8 @@ type ReportSection = {
   headers: string[];
   rows: string[][];
 };
+type ReportDatum = { label: string; value: number };
+type ReportChartData = { title: string; data: ReportDatum[]; money?: boolean };
 const safeHtml = (value: unknown) =>
   text(value, '')
     .replaceAll('&', '&amp;')
@@ -3705,7 +3707,7 @@ const safeHtml = (value: unknown) =>
     .replaceAll('>', '&gt;')
     .replaceAll('"', '&quot;')
     .replaceAll("'", '&#039;');
-function printReport(title: string, ranch: string, sections: ReportSection[]) {
+function printReport(title: string, ranch: string, sections: ReportSection[], charts: ReportChartData[] = []) {
   const popup = window.open('', '_blank');
   if (!popup) return;
   popup.opener = null;
@@ -3718,15 +3720,18 @@ function printReport(title: string, ranch: string, sections: ReportSection[]) {
       <tbody>${section.rows.length ? section.rows.map((row) => `<tr>${row.map((cell) => `<td>${safeHtml(cell)}</td>`).join('')}</tr>`).join('') : `<tr><td colspan="${section.headers.length}">Sin registros disponibles</td></tr>`}</tbody></table></div></section>`,
     )
     .join('');
-  const peak = Math.max(1, ...sections.map((section) => section.rows.length));
-  const chart = `<section><h2>Resumen gráfico por módulo</h2><div class="bars">${sections.map((section) => `<div><span>${safeHtml(section.title)}</span><i style="width:${(section.rows.length / peak) * 100}%"></i><b>${section.rows.length}</b></div>`).join('')}</div></section>`;
+  const chart = charts.map((visual) => {
+    const visible = visual.data.filter((item) => item.value > 0).slice(0, 10);
+    const peak = Math.max(1, ...visible.map((item) => item.value));
+    return `<section class="chart"><h2>${safeHtml(visual.title)}</h2><div class="bars">${visible.length ? visible.map((item) => `<div><span>${safeHtml(item.label)}</span><i style="width:${(item.value / peak) * 100}%"></i><b>${safeHtml(visual.money ? money(item.value) : item.value)}</b></div>`).join('') : '<p class="count">Sin datos para el periodo seleccionado.</p>'}</div><div class="axis"><span>Categoría</span><span>${visual.money ? 'Monto (Bs)' : 'Cantidad'}</span></div></section>`;
+  }).join('');
   popup.document
     .write(`<!doctype html><html lang="es"><head><meta charset="utf-8"><title>${safeHtml(title)}</title><style>
-    @page{size:A4 landscape;margin:12mm}*{box-sizing:border-box}body{max-width:1500px;margin:0 auto;padding:24px clamp(18px,4vw,64px);font:12px Arial,sans-serif;color:#17352c;background:#f7f9f8}header,section{background:#fff}header{padding:22px 24px 16px;border:1px solid #d7e1dc;border-radius:12px;margin-bottom:24px;box-shadow:inset 0 -3px #14683f}h1{margin:0 0 7px;font-size:25px}h2{margin:0;padding:20px 20px 3px;font-size:17px;color:#14683f}.meta,.count{color:#6a625b}.count{padding:0 20px}.bars{padding:16px 20px}.bars div{display:grid;grid-template-columns:110px 1fr 35px;gap:8px;align-items:center;margin:7px 0}.bars i{height:13px;background:#188754;border-radius:99px}.table{margin:0 20px 20px;overflow:auto;border:1px solid #ddd6cd;border-radius:8px}table{border-collapse:collapse;width:100%;table-layout:auto}th,td{padding:9px 12px;border-bottom:1px solid #e5ded6;text-align:left;vertical-align:top;overflow-wrap:anywhere}th{background:#f3f6f4;font-size:10px;text-transform:uppercase}section{max-width:1320px;margin:0 auto 24px;padding-bottom:1px;border:1px solid #d7e1dc;border-radius:12px;break-inside:avoid}@media(max-width:700px){body{padding:12px}.table{margin:0 10px 12px}h2,.count{padding-left:10px;padding-right:10px}}@media print{body{max-width:none;padding:0;background:#fff}header,section{border-left:0;border-right:0}.table{overflow:visible}}
+    @page{size:A4 landscape;margin:12mm}*{box-sizing:border-box}body{max-width:1500px;margin:0 auto;padding:24px clamp(18px,4vw,64px);font:12px Arial,sans-serif;color:#17352c;background:#f7f9f8}header,section{background:#fff}header{padding:22px 24px 16px;border:1px solid #d7e1dc;border-radius:12px;margin-bottom:24px;box-shadow:inset 0 -3px #14683f}h1{margin:0 0 7px;font-size:25px}h2{margin:0;padding:20px 20px 3px;font-size:17px;color:#14683f}.meta,.count{color:#6a625b}.count{padding:0 20px}.bars{padding:16px 20px}.bars div{display:grid;grid-template-columns:minmax(120px,220px) 1fr minmax(55px,auto);gap:8px;align-items:center;margin:7px 0}.bars i{height:13px;background:#188754;border-radius:99px}.axis{display:flex;padding:0 20px 14px;justify-content:space-between;color:#6a625b;font-size:10px;font-weight:bold}.table{margin:0 20px 20px;overflow:auto;border:1px solid #ddd6cd;border-radius:8px}table{border-collapse:collapse;width:100%;table-layout:auto}th,td{padding:9px 12px;border-bottom:1px solid #e5ded6;text-align:left;vertical-align:top;overflow-wrap:anywhere}th{background:#f3f6f4;font-size:10px;text-transform:uppercase}section{max-width:1320px;margin:0 auto 24px;padding-bottom:1px;border:1px solid #d7e1dc;border-radius:12px;break-inside:avoid}@media(max-width:700px){body{padding:12px}.table{margin:0 10px 12px}h2,.count{padding-left:10px;padding-right:10px}}@media print{body{max-width:none;padding:0;background:#fff}header,section{border-left:0;border-right:0}.table{overflow:visible}}
   </style></head><body><header><h1>${safeHtml(title)}</h1><div class="meta">${safeHtml(ranch)} · Generado ${safeHtml(new Date().toLocaleString('es-BO'))}</div></header>${chart}${content}<script>window.onload=()=>setTimeout(()=>window.print(),150)</script></body></html>`);
   popup.document.close();
 }
-async function downloadReport(title: string, ranch: string, sections: ReportSection[]) {
+async function downloadReport(title: string, ranch: string, sections: ReportSection[], charts: ReportChartData[] = []) {
   const [{ jsPDF }, { default: autoTable }] = await Promise.all([
     import('jspdf'),
     import('jspdf-autotable'),
@@ -3749,18 +3754,17 @@ async function downloadReport(title: string, ranch: string, sections: ReportSect
     },
   );
   cursor += 9;
-  const peak = Math.max(1, ...sections.map((section) => section.rows.length));
-  document.setTextColor(23, 53, 44);
-  document.setFontSize(12);
-  document.text('Resumen gráfico por módulo', 14, cursor);
-  cursor += 5;
-  sections.forEach((section) => {
-    document.setFontSize(7);
-    document.text(section.title.slice(0, 22), 14, cursor + 3);
-    document.setFillColor(24, 135, 84);
-    document.roundedRect(52, cursor, (section.rows.length / peak) * 80, 4, 2, 2, 'F');
-    document.text(String(section.rows.length), 136, cursor + 3);
-    cursor += 6;
+  charts.forEach((visual) => {
+    const visible = visual.data.filter((item) => item.value > 0).slice(0, 10);
+    if (cursor + 14 + visible.length * 6 > 190) { document.addPage(); cursor = 16; }
+    const peak = Math.max(1, ...visible.map((item) => item.value));
+    document.setTextColor(20, 104, 63); document.setFontSize(12); document.text(visual.title, 14, cursor); cursor += 6;
+    visible.forEach((item) => {
+      document.setTextColor(23, 53, 44); document.setFontSize(7); document.text(item.label.slice(0, 28), 14, cursor + 3);
+      document.setFillColor(24, 135, 84); document.roundedRect(62, cursor, (item.value / peak) * 115, 4, 2, 2, 'F');
+      document.text(visual.money ? money(item.value) : String(item.value), 181, cursor + 3); cursor += 6;
+    });
+    document.setTextColor(92, 105, 98); document.setFontSize(7); document.text('Categoría', 14, cursor + 2); document.text(visual.money ? 'Monto (Bs)' : 'Cantidad', 181, cursor + 2); cursor += 10;
   });
   cursor += 4;
   for (const section of sections) {
@@ -3803,7 +3807,6 @@ async function downloadReport(title: string, ranch: string, sections: ReportSect
     .replace(/^-|-$/g, '');
   document.save(`${filename || 'reporte'}.pdf`);
 }
-type ReportDatum = { label: string; value: number };
 const reportPalette = ['#188754', '#d9a441', '#2878c8', '#8b5fc7', '#d14343', '#00a7a7', '#7a684f'];
 const groupReportRows = (
   rows: Array<Record<string, unknown>>,
@@ -4001,6 +4004,10 @@ function Reportes({ data }: { data: OwnerData }) {
     { module: 'Inventario', title: 'Cantidad disponible por producto', data: reportData.inventory.map((row) => ({ label: text(row.name, text(row.code)), value: num(row.quantity) })).sort((a, b) => b.value - a.value) },
     { module: 'Finanzas', title: 'Ingresos y gastos', data: [{ label: 'Ingresos', value: income }, { label: 'Gastos', value: expenses }], money: true },
   ];
+  const chartsForSection = (sectionTitle: string) => {
+    const moduleName = sectionTitle === 'Zonas y corrales' ? 'Zonas' : sectionTitle;
+    return reportVisuals.filter((visual) => visual.module === moduleName);
+  };
   const downloadExcel = async () => {
     const XLSX = await import('xlsx');
     const book = XLSX.utils.book_new();
@@ -4059,13 +4066,13 @@ function Reportes({ data }: { data: OwnerData }) {
       <div className={styles.reportHeader}>
         <p>Reporte del {date(`${startDate}T12:00:00`)} al {date(`${endDate}T12:00:00`)}.</p>
         <div className={styles.reportActions}>
-          <button onClick={() => printReport('Reporte general del rancho', ranch, sections)}>
+          <button onClick={() => printReport('Reporte general del rancho', ranch, sections, reportVisuals)}>
             <FileDown size={18} />
             Vista previa
           </button>
           <button
             className={styles.primary}
-            onClick={() => void downloadReport('Reporte general del rancho', ranch, sections)}
+            onClick={() => void downloadReport('Reporte general del rancho', ranch, sections, reportVisuals)}
           >
             <Download size={18} />
             Descargar PDF
@@ -4080,12 +4087,12 @@ function Reportes({ data }: { data: OwnerData }) {
             <h2>{section.title}</h2>
             <p>{section.rows.length} registro(s) disponibles</p>
             <div className={styles.reportActions}>
-              <button onClick={() => printReport(`Reporte de ${section.title}`, ranch, [section])}>
+              <button onClick={() => printReport(`Reporte de ${section.title}`, ranch, [section], chartsForSection(section.title))}>
                 <FileDown size={17} />
                 Vista previa
               </button>
               <button
-                onClick={() => void downloadReport(`Reporte de ${section.title}`, ranch, [section])}
+                onClick={() => void downloadReport(`Reporte de ${section.title}`, ranch, [section], chartsForSection(section.title))}
               >
                 <Download size={17} />
                 Descargar PDF
