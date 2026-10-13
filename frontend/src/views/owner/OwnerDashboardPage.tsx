@@ -3884,11 +3884,7 @@ function printReport(title: string, ranch: string, sections: ReportSection[], ch
       <tbody>${section.rows.length ? section.rows.map((row) => `<tr>${row.map((cell) => `<td>${safeHtml(cell)}</td>`).join('')}</tr>`).join('') : `<tr><td colspan="${section.headers.length}">Sin registros disponibles</td></tr>`}</tbody></table></div></section>${sectionCharts}`;
     })
     .join('');
-  const standaloneCharts = isGeneralReport ? '' : charts.map((visual) => {
-    const visible = visual.data.filter((item) => item.value > 0).slice(0, 10);
-    const peak = Math.max(1, ...visible.map((item) => item.value));
-    return `<section class="chart"><h2>${safeHtml(visual.title)}</h2><div class="bars">${visible.length ? visible.map((item) => `<div><span>${safeHtml(item.label)}</span><i style="width:${(item.value / peak) * 100}%;background:#188754"></i><b>${safeHtml(visual.money ? money(item.value) : item.value)}</b></div>`).join('') : '<p class="count">Sin datos para el periodo seleccionado.</p>'}</div><div class="axis"><span>Categoría</span><span>${visual.money ? 'Monto (Bs)' : 'Cantidad'}</span></div></section>`;
-  }).join('');
+  const standaloneCharts = isGeneralReport ? '' : charts.map(chartHtml).join('');
   popup.document
     .write(`<!doctype html><html lang="es"><head><meta charset="utf-8"><title>${safeHtml(title)}</title><style>
     @page{size:A4 landscape;margin:12mm}*{box-sizing:border-box}body{max-width:1500px;margin:0 auto;padding:24px clamp(18px,4vw,64px);font:12px Arial,sans-serif;color:#17352c;background:#f7f9f8}header,section{background:#fff}header{padding:22px 24px 16px;border:1px solid #d7e1dc;border-radius:12px;margin-bottom:24px;box-shadow:inset 0 -3px #14683f}h1{margin:0 0 7px;font-size:25px}h2{margin:0;padding:20px 20px 3px;font-size:17px;color:#14683f}.meta,.count{color:#6a625b}.count{padding:0 20px}.bars{padding:16px 20px}.bars div{display:grid;grid-template-columns:minmax(120px,220px) 1fr minmax(55px,auto);gap:8px;align-items:center;margin:7px 0}.bars i{height:13px;border-radius:99px}.axis{display:flex;padding:0 20px 14px;justify-content:space-between;color:#6a625b;font-size:10px;font-weight:bold}.donut-layout{display:flex;align-items:center;justify-content:center;gap:34px;padding:18px 24px 24px}.donut{width:150px;height:150px;border-radius:50%;display:grid;place-items:center;position:relative}.donut:after{content:'';position:absolute;width:82px;height:82px;border-radius:50%;background:#fff}.donut span{position:relative;z-index:1;font-size:18px;font-weight:700}.legend{min-width:260px}.legend div{display:grid;grid-template-columns:12px 1fr auto;gap:8px;align-items:center;margin:9px 0}.legend i{width:12px;height:12px;border-radius:50%}.table{margin:0 20px 20px;overflow:auto;border:1px solid #ddd6cd;border-radius:8px}table{border-collapse:collapse;width:100%;table-layout:auto}th,td{padding:9px 12px;border-bottom:1px solid #e5ded6;text-align:left;vertical-align:top;overflow-wrap:anywhere}th{background:#f3f6f4;font-size:10px;text-transform:uppercase}section{max-width:1320px;margin:0 auto 24px;padding-bottom:1px;border:1px solid #d7e1dc;border-radius:12px;break-inside:avoid}@media(max-width:700px){body{padding:12px}.table{margin:0 10px 12px}h2,.count{padding-left:10px;padding-right:10px}.donut-layout{align-items:flex-start;flex-direction:column}}@media print{body{max-width:none;padding:0;background:#fff}header,section{border-left:0;border-right:0}.table{overflow:visible}}
@@ -3981,18 +3977,7 @@ async function downloadReport(title: string, ranch: string, sections: ReportSect
     document.addImage(canvas.toDataURL('image/png'), 'PNG', 14, cursor + 4, 135, 54);
     cursor += 64;
   };
-  if (!isGeneralReport) charts.forEach((visual) => {
-    const visible = visual.data.filter((item) => item.value > 0).slice(0, 10);
-    if (cursor + 14 + visible.length * 6 > 190) { document.addPage(); cursor = 16; }
-    const peak = Math.max(1, ...visible.map((item) => item.value));
-    document.setTextColor(20, 104, 63); document.setFontSize(12); document.text(visual.title, 14, cursor); cursor += 6;
-    visible.forEach((item) => {
-      document.setTextColor(23, 53, 44); document.setFontSize(7); document.text(item.label.slice(0, 28), 14, cursor + 3);
-      document.setFillColor(24, 135, 84); document.roundedRect(62, cursor, (item.value / peak) * 115, 4, 2, 2, 'F');
-      document.text(visual.money ? money(item.value) : String(item.value), 181, cursor + 3); cursor += 6;
-    });
-    document.setTextColor(92, 105, 98); document.setFontSize(7); document.text('Categoría', 14, cursor + 2); document.text(visual.money ? 'Monto (Bs)' : 'Cantidad', 181, cursor + 2); cursor += 10;
-  });
+  if (!isGeneralReport) charts.forEach(addChart);
   cursor += 4;
   for (const section of sections) {
     if (cursor > 175) {

@@ -331,13 +331,16 @@ export function CattleScreen() {
               <Card style={styles.animalCard}>
                 <View style={styles.animalHeader}>
                   <Pressable
-                    style={{ flex: 1, marginRight: spacing.s2 }}
+                    style={styles.animalDetailLink}
                     onPress={() => setDetail(a)}
                     accessibilityRole="button"
                     accessibilityLabel={`Ver detalle del animal ${text(a.code)}`}
+                    accessibilityHint="Abre la ficha completa y su plan de alimentación"
                   >
                     <Text style={[styles.animalCode, styles.link]}>{text(a.code)}</Text>
-                    <Text style={styles.animalMeta}>Caravana {text(a.earTag)}</Text>
+                    <Text style={styles.animalMeta} numberOfLines={2}>
+                      Caravana {text(a.earTag)} · Toca para ver la ficha
+                    </Text>
                   </Pressable>
                   <Badge>{text(a.healthStatus, 'ACTIVE')}</Badge>
                 </View>
@@ -358,6 +361,7 @@ export function CattleScreen() {
                     variant="secondary"
                     icon={Eye}
                     onPress={() => setDetail(a)}
+                    style={styles.cardAction}
                   />
                   {canWrite && (
                     <Button
@@ -365,6 +369,7 @@ export function CattleScreen() {
                       label="Editar"
                       variant="secondary"
                       onPress={() => openEdit(a)}
+                      style={styles.cardAction}
                     />
                   )}
                   {canWrite && canManage && (
@@ -373,6 +378,7 @@ export function CattleScreen() {
                       label="Eliminar / Vendido"
                       variant="secondary"
                       onPress={() => confirmRemove(a)}
+                      style={styles.cardAction}
                     />
                   )}
                 </View>
@@ -501,6 +507,12 @@ const makeStyles = ({ colors, ui, bottomInset }: AppTheme) =>
       alignItems: 'flex-start',
     },
     animalCode: { fontSize: 17, fontWeight: '700', color: colors.text },
+    animalDetailLink: {
+      flex: 1,
+      minHeight: 44,
+      marginRight: spacing.s2,
+      justifyContent: 'center',
+    },
     animalMeta: { fontSize: 13, color: colors.muted },
     animalActions: {
       flexDirection: 'row',
@@ -508,6 +520,7 @@ const makeStyles = ({ colors, ui, bottomInset }: AppTheme) =>
       gap: spacing.s2,
       marginTop: spacing.s2,
     },
+    cardAction: { flexGrow: 1, flexBasis: '46%' },
     fabWrap: {
       position: 'absolute',
       bottom: spacing.s4 + bottomInset,

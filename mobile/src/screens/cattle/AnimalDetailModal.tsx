@@ -140,7 +140,7 @@ const makeStyles = ({ colors, ui }: AppTheme) =>
       backgroundColor: colors.surface,
     },
     factLabel: { fontSize: 12, fontWeight: '600', color: colors.muted },
-    factValue: { fontSize: 15, fontWeight: '700', color: colors.text },
+    factValue: { fontSize: 15, fontWeight: '700', color: colors.text, flexShrink: 1 },
     sectionTitle: {
       flexDirection: 'row',
       alignItems: 'center',
@@ -160,5 +160,12 @@ const makeStyles = ({ colors, ui }: AppTheme) =>
     },
     itemName: { fontSize: 14, fontWeight: '700', color: colors.text },
     row: { flexDirection: 'row', justifyContent: 'space-between', gap: spacing.s2 },
-    rowValue: { fontSize: 13, fontWeight: '600', color: colors.text },
+    rowValue: {
+      flexShrink: 1,
+      maxWidth: '48%',
+      fontSize: 13,
+      fontWeight: '600',
+      color: colors.text,
+      textAlign: 'right',
+    },
   });

@@ -238,6 +238,10 @@ export function ReportsScreen() {
     const moduleName = section.title === 'Zonas y corrales' ? 'Zonas' : section.title;
     return [section, ...summarySections.filter((chart) => chart.module === moduleName)];
   });
+  const sectionsForModule = (section: ReportSection) => {
+    const moduleName = section.title === 'Zonas y corrales' ? 'Zonas' : section.title;
+    return [section, ...summarySections.filter((chart) => chart.module === moduleName)];
+  };
 
   return (
     <View style={styles.page}>
@@ -284,12 +288,20 @@ export function ReportsScreen() {
                 <Button
                   label="Vista previa"
                   variant="secondary"
-                  onPress={() => previewReport(`Reporte de ${section.title}`, ranch, [section])}
+                  onPress={() =>
+                    previewReport(
+                      `Reporte de ${section.title}`,
+                      ranch,
+                      sectionsForModule(section),
+                    )
+                  }
                 />
                 <Button
                   label="Descargar PDF"
                   variant="secondary"
-                  onPress={() => download(`Reporte de ${section.title}`, [section])}
+                  onPress={() =>
+                    download(`Reporte de ${section.title}`, sectionsForModule(section))
+                  }
                 />
               </View>
             </Card>
