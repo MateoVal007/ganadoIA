@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Text, TextInput, View, StyleSheet, type TextInputProps } from 'react-native';
 import { radius, spacing } from '../../theme/tokens';
 import { useTheme, useThemedStyles, type AppTheme } from '../../theme/ThemeContext';
+import { DateField } from './DateField';
 
 type Props = TextInputProps & { label: string; error?: string; hint?: string };
 
@@ -10,6 +11,17 @@ export function TextField({ label, error, hint, style, onFocus, onBlur, ...props
   const { colors } = useTheme();
   const styles = useThemedStyles(makeStyles);
   const [focused, setFocused] = useState(false);
+  if (/AAAA-MM-DD|^(Desde|Hasta)\b/.test(label)) {
+    return (
+      <DateField
+        label={label}
+        value={String(props.value ?? '')}
+        onChange={(value) => props.onChangeText?.(value)}
+        disabled={props.editable === false}
+        placeholder={props.placeholder}
+      />
+    );
+  }
   return (
     <View style={styles.wrap}>
       <Text style={styles.label}>{label}</Text>

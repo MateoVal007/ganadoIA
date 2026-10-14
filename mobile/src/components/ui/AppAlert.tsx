@@ -43,7 +43,11 @@ export function AlertHost() {
 
   const press = (button: AlertButton) => {
     close();
-    void button.onPress?.();
+    Promise.resolve()
+      .then(() => button.onPress?.())
+      .catch(() => {
+        Alert.alert('No se pudo completar la acción', 'Inténtalo nuevamente.');
+      });
   };
   const cancel = current.buttons.find((button) => button.style === 'cancel');
   const stacked = current.buttons.length > 2;

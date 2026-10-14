@@ -1,0 +1,91 @@
+import { DateTimePickerAndroid } from '@react-native-community/datetimepicker';
+import { Pressable, Text, View } from 'react-native';
+import { CalendarDays } from 'lucide-react-native';
+import { useTheme } from '../../theme/ThemeContext';
+import { Alert } from './AppAlert';
+
+export function DateField({
+  label,
+  value,
+  onChange,
+  disabled,
+  placeholder,
+}: {
+  label: string;
+  value: string;
+  onChange: (value: string) => void;
+  disabled?: boolean;
+  placeholder?: string;
+}) {
+  const theme = useTheme();
+  const withTime = /hora|HH:mm/i.test(label);
+  const cleanLabel = label.replace(/\s*\([^)]*(?:AAAA|HH:mm)[^)]*\)/g, '');
+  const parsed = new Date(value.replace(' ', 'T') + (value.length === 10 ? 'T12:00:00' : ''));
+  const initial = Number.isNaN(parsed.getTime()) ? new Date() : parsed;
+  const commit = (date: Date) => {
+    const local = new Date(date.getTime() - date.getTimezoneOffset() * 60_000);
+    onChange(
+      local
+        .toISOString()
+        .slice(0, withTime ? 16 : 10)
+        .replace('T', ' '),
+    );
+  };
+  const open = () => {
+    try {
+      DateTimePickerAndroid.open({
+        value: initial,
+        mode: 'date',
+        onChange: (event, date) => {
+          if (event.type !== 'set' || !date) return;
+          if (!withTime) {
+            commit(date);
+            return;
+          }
+          DateTimePickerAndroid.open({
+            value: date,
+            mode: 'time',
+            is24Hour: true,
+            onChange: (timeEvent, time) => {
+              if (timeEvent.type === 'set' && time) commit(time);
+            },
+          });
+        },
+      });
+    } catch {
+      Alert.alert('No se pudo abrir el calendario', 'Vuelve a intentar seleccionar la fecha.');
+    }
+  };
+  return (
+    <View style={{ gap: 6 }}>
+      <Text style={{ color: theme.colors.text, fontSize: 14, fontWeight: '600' }}>
+        {cleanLabel}
+      </Text>
+      <Pressable
+        disabled={disabled}
+        onPress={open}
+        accessibilityRole="button"
+        accessibilityLabel={`${cleanLabel}: ${value || 'Seleccionar fecha'}`}
+        style={{
+          minHeight: 48,
+          paddingHorizontal: 14,
+          paddingVertical: 10,
+          borderWidth: 1,
+          borderColor: theme.colors.inputBorder,
+          borderRadius: 12,
+          backgroundColor: theme.colors.inputBg,
+          flexDirection: 'row',
+          alignItems: 'center',
+          gap: 10,
+        }}
+      >
+        <CalendarDays size={20} color={theme.colors.green700} />
+        <Text style={{ flex: 1, color: theme.colors.text, fontSize: 16 }}>
+          {value
+            ? `${initial.toLocaleDateString('es-BO')}${withTime ? ` · ${value.slice(11, 16)}` : ''}`
+            : placeholder || 'Seleccionar fecha'}
+        </Text>
+      </Pressable>
+    </View>
+  );
+}

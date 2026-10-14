@@ -592,7 +592,7 @@ function LinePanel({
             ))}
             <SvgText x={left + innerWidth / 2} y={height - 1} fontSize={9} fontWeight="600" fill={colors.muted} textAnchor="middle">Fecha</SvgText>
             <SvgText x={9} y={top + innerHeight / 2} fontSize={9} fontWeight="600" fill={colors.muted} textAnchor="middle" rotation={-90} origin={`9, ${top + innerHeight / 2}`}>{yLabel}</SvgText>
-            <Path d={area} fill={`url(#${gradientId})`} />
+            {points.length > 0 && <Path d={area} fill={`url(#${gradientId})`} />}
             {point && (
               <Line
                 x1={point.x}
@@ -603,7 +603,7 @@ function LinePanel({
                 strokeDasharray="4 4"
               />
             )}
-            <Path d={path} fill="none" stroke={series.color} strokeWidth={2.5} />
+            {points.length > 0 && <Path d={path} fill="none" stroke={series.color} strokeWidth={2.5} />}
             {points.map((item, index) => (
               <Circle
                 key={index}

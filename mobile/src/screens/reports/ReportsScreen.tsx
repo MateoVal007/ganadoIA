@@ -65,6 +65,13 @@ export function ReportsScreen() {
       Alert.alert('No se pudo guardar', getFormError(caught));
     }
   };
+  const preview = async (title: string, reportSections: ReportSection[]) => {
+    try {
+      await previewReport(title, ranch, reportSections);
+    } catch (caught) {
+      Alert.alert('No se pudo abrir el reporte', getFormError(caught));
+    }
+  };
 
   const sections: ReportSection[] = useMemo(() => {
     if (!data) return [];
@@ -271,7 +278,7 @@ export function ReportsScreen() {
             <Button
               label="Vista previa general"
               variant="secondary"
-              onPress={() => previewReport('Reporte general del rancho', ranch, generalSections)}
+              onPress={() => void preview('Reporte general del rancho', generalSections)}
             />
             <Button
               label="Descargar PDF general"
@@ -289,9 +296,8 @@ export function ReportsScreen() {
                   label="Vista previa"
                   variant="secondary"
                   onPress={() =>
-                    previewReport(
+                    preview(
                       `Reporte de ${section.title}`,
-                      ranch,
                       sectionsForModule(section),
                     )
                   }
