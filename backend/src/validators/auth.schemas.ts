@@ -21,15 +21,21 @@ const personName = (field: string) =>
     .max(100)
     .regex(/^[\p{L}][\p{L}\s'-]*$/u, `${field} contiene caracteres no permitidos.`);
 
+export const phoneSchema = z
+  .string()
+  .trim()
+  .regex(/^[+]?\d[\d\s-]{5,18}\d$/, 'Ingresa un teléfono válido.')
+  .refine(
+    (value) => value.replace(/\D/g, '').length <= 15,
+    'El teléfono no puede superar 15 dígitos.',
+  );
+
 export const registerSchema = z
   .object({
     firstName: personName('El nombre'),
     lastName: personName('El apellido'),
     email,
-    phone: z
-      .string()
-      .trim()
-      .regex(/^[+]?\d[\d\s-]{5,18}\d$/, 'Ingresa un teléfono válido.'),
+    phone: phoneSchema,
     country: z.enum(['Bolivia', 'Argentina', 'México'], {
       message: 'El país debe ser Bolivia, Argentina o México.',
     }),

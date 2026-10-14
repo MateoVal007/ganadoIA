@@ -5,6 +5,7 @@ import { jsonView } from '../views/json.view.js';
 import { z } from 'zod';
 import { collaboratorService } from '../services/collaborator.service.js';
 import { roleActionsService } from '../services/role-actions.service.js';
+import { phoneSchema } from '../validators/auth.schemas.js';
 
 const animalSchema = z.object({
   code: z.string().trim().min(1).max(100),
@@ -176,7 +177,7 @@ const planCountrySchema = z.enum(['Bolivia', 'Argentina', 'México', 'Mexico', '
 const profileSchema = z.object({
   firstName: z.string().trim().min(2).max(100),
   lastName: z.string().trim().min(2).max(100),
-  phone: z.string().trim().max(30).optional(),
+  phone: z.union([phoneSchema, z.literal('')]).optional(),
   country: z.enum(['Bolivia', 'Argentina', 'México', 'Chile']).optional(),
   profileImageData: z
     .string()

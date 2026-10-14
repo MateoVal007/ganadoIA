@@ -5,6 +5,7 @@ import { AppError } from '../middleware/error-handler.js';
 import { feedingConsumptionService } from './feeding-consumption.service.js';
 import { currencyForCountry, normalizeCountry } from './currency.service.js';
 import { assertWithinLimit, planLimits } from '../modules/subscriptions/plan-limits.js';
+import { withUniquePhone } from './phone-validation.service.js';
 
 type RoleName = 'Propietario' | 'Co-Propietario' | 'Veterinario' | 'Colaborador' | 'Socio';
 
@@ -95,19 +96,21 @@ export const roleActionsService = {
       profileImageData?: string;
     },
   ) {
-    const [result] = await databasePool.execute<ResultSetHeader>(
-      "UPDATE users SET first_name=?,last_name=?,phone=?,country=?,profile_image_data=COALESCE(?,profile_image_data),updated_at=NOW() WHERE id=? AND status='ACTIVE'",
-      [
-        input.firstName,
-        input.lastName,
-        input.phone ?? null,
-        input.country ?? null,
-        input.profileImageData ?? null,
-        userId,
-      ],
-    );
-    if (!result.affectedRows) throw new AppError(404, 'No se encontró el perfil activo.');
-    return { message: 'Perfil actualizado correctamente.', profile: input };
+    return withUniquePhone(input.phone, userId, async (connection, phone) => {
+      const [result] = await connection.execute<ResultSetHeader>(
+        "UPDATE users SET first_name=?,last_name=?,phone=?,country=?,profile_image_data=COALESCE(?,profile_image_data),updated_at=NOW() WHERE id=? AND status='ACTIVE'",
+        [
+          input.firstName,
+          input.lastName,
+          phone,
+          input.country ?? null,
+          input.profileImageData ?? null,
+          userId,
+        ],
+      );
+      if (!result.affectedRows) throw new AppError(404, 'No se encontró el perfil activo.');
+      return { message: 'Perfil actualizado correctamente.', profile: { ...input, phone } };
+    });
   },
   async deleteAnimal(userId: number, animalId: number, ranchId: number) {
     await access(userId, ranchId, ['Propietario', 'Co-Propietario']);

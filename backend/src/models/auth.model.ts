@@ -4,6 +4,7 @@ import { databasePool } from '../config/database.js';
 import { AppError } from '../middleware/error-handler.js';
 import { assertWithinLimit, planLimitsById } from '../modules/subscriptions/plan-limits.js';
 import type { AuthCodePurpose, AuthCodeRecord, UserRecord } from './auth.types.js';
+import { withUniquePhone } from '../services/phone-validation.service.js';
 
 type UserRow = RowDataPacket & UserRecord;
 type CodeRow = RowDataPacket & AuthCodeRecord;
@@ -91,21 +92,23 @@ export const authRepository = {
     passwordHash: string;
     mustChangePassword?: boolean;
   }): Promise<number> {
-    const [result] = await databasePool.execute<ResultSetHeader>(
-      `INSERT INTO users
+    return withUniquePhone(input.phone, null, async (connection, phone) => {
+      const [result] = await connection.execute<ResultSetHeader>(
+        `INSERT INTO users
          (first_name, last_name, email, phone, country, password_hash, must_change_password)
        VALUES (?, ?, ?, ?, ?, ?, ?)`,
-      [
-        input.firstName,
-        input.lastName,
-        input.email,
-        input.phone ?? null,
-        input.country ?? null,
-        input.passwordHash,
-        input.mustChangePassword ?? false,
-      ],
-    );
-    return result.insertId;
+        [
+          input.firstName,
+          input.lastName,
+          input.email,
+          phone,
+          input.country ?? null,
+          input.passwordHash,
+          input.mustChangePassword ?? false,
+        ],
+      );
+      return result.insertId;
+    });
   },
 
   async deleteUser(id: number) {
