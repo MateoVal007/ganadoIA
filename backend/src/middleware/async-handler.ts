@@ -4,13 +4,22 @@ import { randomUUID } from 'node:crypto';
 
 export const asyncHandler = (handler: RequestHandler): RequestHandler => {
   return (request, response, next) => {
+    Promise.resolve()
+      .then(() => handler(request, response, next))
+      .catch(next);
+  };
+};
+
+/** Solo para controladores finales que generan la respuesta JSON de una escritura. */
+export const idempotentHandler = (handler: RequestHandler): RequestHandler => {
+  return (request, response, next) => {
     const key = request.get('Idempotency-Key') ?? randomUUID();
     if (
       !request.auth?.sub ||
       !request.originalUrl.startsWith('/api/owner/') ||
       request.method === 'GET'
     ) {
-      Promise.resolve(handler(request, response, next)).catch(next);
+      asyncHandler(handler)(request, response, next);
       return;
     }
     const sendJson = response.json.bind(response);
@@ -25,7 +34,7 @@ export const asyncHandler = (handler: RequestHandler): RequestHandler => {
       { method: request.method, path: request.originalUrl, body: request.body },
       async () => {
         await handler(request, response, (error) => {
-          if (error) throw error;
+          throw error ?? new Error('Un controlador idempotente no puede delegar con next().');
         });
         return { status: response.statusCode, body };
       },

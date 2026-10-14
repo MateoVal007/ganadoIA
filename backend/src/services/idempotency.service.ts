@@ -58,9 +58,12 @@ export async function idempotentOperation(
       result = await transactionLocks.run(locks, () =>
         requestTransaction.run(transactionConnection(connection), operation),
       );
+      const responseBody = JSON.stringify(result.body);
+      if (responseBody === undefined)
+        throw new Error('La operación idempotente terminó sin respuesta JSON.');
       await connection.execute(
         'UPDATE api_operations SET response_status=?,response_body=? WHERE user_id=? AND operation_key=?',
-        [result.status, JSON.stringify(result.body), userId, key],
+        [result.status, responseBody, userId, key],
       );
     }
     await connection.commit();

@@ -13,8 +13,9 @@ import {
   monetaryValue,
 } from '../src/validators/record-validation.js';
 import { withUniquePhone } from '../src/services/phone-validation.service.js';
-import { asyncHandler } from '../src/middleware/async-handler.js';
+import { idempotentHandler } from '../src/middleware/async-handler.js';
 import { AppError, errorHandler } from '../src/middleware/error-handler.js';
+import { requireActiveSubscription } from '../src/modules/subscriptions/subscription-access.js';
 
 // Tabla aislada y claves de prueba: nunca inserta animales, vacunas ni usuarios reales.
 const table = `qa_integrity_${randomUUID().replaceAll('-', '')}`;
@@ -92,14 +93,14 @@ try {
     request.auth = { sub: '0', email: 'qa@example.invalid', purpose: 'access' };
     next();
   });
-  app.post(
-    '/api/owner/qa',
-    asyncHandler(async (request, response) => {
-      const result = await write(request.body.fail ? 'http-rollback' : 'http');
-      if (request.body.fail) throw new AppError(400, 'QA validation error');
-      response.status(result.status).json(result.body);
-    }),
-  );
+  app.use('/api/owner', requireActiveSubscription);
+  const controller = idempotentHandler(async (request, response) => {
+    const result = await write(request.body.fail ? 'http-rollback' : 'http');
+    if (request.body.fail) throw new AppError(400, 'QA validation error');
+    response.status(request.method === 'PUT' ? 200 : result.status).json(result.body);
+  });
+  app.post('/api/owner/qa', controller);
+  app.put('/api/owner/qa', controller);
   app.use(errorHandler);
   const server = app.listen(0, '127.0.0.1');
   await new Promise<void>((resolve) => server.once('listening', resolve));
@@ -119,6 +120,12 @@ try {
     const replay = await send(`${prefix}http`, { weight: 300 });
     assert.equal(replay.status, 201);
     assert.deepEqual(await replay.json(), original);
+    const update = await fetch(url, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json', 'Idempotency-Key': `${prefix}http-put` },
+      body: JSON.stringify({ weight: 350 }),
+    });
+    assert.equal(update.status, 200);
     const invalid = await send(`${prefix}http-failure`, { fail: true });
     assert.equal(invalid.status, 400);
     const [rolledBack] = await rawDatabasePool.query<RowDataPacket[]>(

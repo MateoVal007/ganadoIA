@@ -1,6 +1,6 @@
 import { Router } from 'express';
 import { ownerDashboardController } from '../controllers/owner-dashboard.controller.js';
-import { asyncHandler } from '../middleware/async-handler.js';
+import { asyncHandler, idempotentHandler } from '../middleware/async-handler.js';
 import { authenticate } from '../middleware/authenticate.js';
 import { requireActiveSubscription } from '../modules/subscriptions/subscription-access.js';
 
@@ -12,7 +12,7 @@ ownerDashboardRouter.get('/data', authenticate, asyncHandler(ownerDashboardContr
 ownerDashboardRouter.put(
   '/profile',
   authenticate,
-  asyncHandler(ownerDashboardController.updateProfile),
+  idempotentHandler(ownerDashboardController.updateProfile),
 );
 ownerDashboardRouter.get(
   '/notifications',
@@ -22,106 +22,106 @@ ownerDashboardRouter.get(
 ownerDashboardRouter.post(
   '/notifications/read',
   authenticate,
-  asyncHandler(ownerDashboardController.markNotificationsRead),
+  idempotentHandler(ownerDashboardController.markNotificationsRead),
 );
 ownerDashboardRouter.post(
   '/subscription/change',
   authenticate,
-  asyncHandler(ownerDashboardController.changePlan),
+  idempotentHandler(ownerDashboardController.changePlan),
 );
 ownerDashboardRouter.put(
   '/weights/:id',
   authenticate,
-  asyncHandler(ownerDashboardController.updateWeight),
+  idempotentHandler(ownerDashboardController.updateWeight),
 );
-ownerDashboardRouter.post('/weights', asyncHandler(ownerDashboardController.createWeight));
+ownerDashboardRouter.post('/weights', idempotentHandler(ownerDashboardController.createWeight));
 ownerDashboardRouter.put(
   '/records/:entity/:id',
   authenticate,
-  asyncHandler(ownerDashboardController.updateRecord),
+  idempotentHandler(ownerDashboardController.updateRecord),
 );
 ownerDashboardRouter.post(
   '/vaccinations',
   authenticate,
-  asyncHandler(ownerDashboardController.createVaccination),
+  idempotentHandler(ownerDashboardController.createVaccination),
 );
 ownerDashboardRouter.post(
   '/treatments',
   authenticate,
-  asyncHandler(ownerDashboardController.createTreatment),
+  idempotentHandler(ownerDashboardController.createTreatment),
 );
 ownerDashboardRouter.post(
   '/vaccinations/:id/complete',
   authenticate,
-  asyncHandler(ownerDashboardController.completeVaccination),
+  idempotentHandler(ownerDashboardController.completeVaccination),
 );
 ownerDashboardRouter.post(
   '/treatments/:id/complete',
   authenticate,
-  asyncHandler(ownerDashboardController.completeTreatment),
+  idempotentHandler(ownerDashboardController.completeTreatment),
 );
 ownerDashboardRouter.post(
   '/finances',
   authenticate,
-  asyncHandler(ownerDashboardController.createFinance),
+  idempotentHandler(ownerDashboardController.createFinance),
 );
 ownerDashboardRouter.post(
   '/inventory',
   authenticate,
-  asyncHandler(ownerDashboardController.createInventory),
+  idempotentHandler(ownerDashboardController.createInventory),
 );
 ownerDashboardRouter.post(
   '/ranches',
   authenticate,
-  asyncHandler(ownerDashboardController.createRanch),
+  idempotentHandler(ownerDashboardController.createRanch),
 );
 ownerDashboardRouter.post(
   '/field-reports',
   authenticate,
-  asyncHandler(ownerDashboardController.createFieldReport),
+  idempotentHandler(ownerDashboardController.createFieldReport),
 );
 ownerDashboardRouter.post(
   '/feeding-plans',
   authenticate,
-  asyncHandler(ownerDashboardController.createFeedingPlan),
+  idempotentHandler(ownerDashboardController.createFeedingPlan),
 );
 ownerDashboardRouter.put(
   '/feeding-plans/:id',
   authenticate,
-  asyncHandler(ownerDashboardController.updateFeedingPlan),
+  idempotentHandler(ownerDashboardController.updateFeedingPlan),
 );
 ownerDashboardRouter.post(
   '/animals',
   authenticate,
-  asyncHandler(ownerDashboardController.createAnimals),
+  idempotentHandler(ownerDashboardController.createAnimals),
 );
 ownerDashboardRouter.post(
   '/animals/:id/delete',
   authenticate,
-  asyncHandler(ownerDashboardController.deleteAnimal),
+  idempotentHandler(ownerDashboardController.deleteAnimal),
 );
 ownerDashboardRouter.post(
   '/animals/:id/mark-sold',
   authenticate,
-  asyncHandler(ownerDashboardController.markAnimalSold),
+  idempotentHandler(ownerDashboardController.markAnimalSold),
 );
 ownerDashboardRouter.post(
   '/zones',
   authenticate,
-  asyncHandler(ownerDashboardController.createZone),
+  idempotentHandler(ownerDashboardController.createZone),
 );
 ownerDashboardRouter.post(
   '/collaborators/invite',
   authenticate,
-  asyncHandler(ownerDashboardController.inviteCollaborator),
+  idempotentHandler(ownerDashboardController.inviteCollaborator),
 );
 ownerDashboardRouter.post(
   '/collaborators/:id/remove',
   authenticate,
-  asyncHandler(ownerDashboardController.removeCollaborator),
+  idempotentHandler(ownerDashboardController.removeCollaborator),
 );
 ownerDashboardRouter.post(
   '/invitations/:id/respond',
   authenticate,
-  asyncHandler(ownerDashboardController.respondInvitation),
+  idempotentHandler(ownerDashboardController.respondInvitation),
 );
