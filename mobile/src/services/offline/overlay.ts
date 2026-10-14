@@ -36,6 +36,45 @@ function apply(snapshot: OwnerSnapshot, item: OutboxItem, userId: number) {
   const base = { createdBy: userId, _pending: true };
   const path = item.path;
 
+  if (item.method === 'POST' && path === '/owner/movements') {
+    const animal = animals.find((row) => Number(row.id) === Number(body.animalId));
+    if (!animal) return;
+    snapshot.movements = [
+      {
+        ...base,
+        id: localId(item.id),
+        animalId: animal.id,
+        code: animal.code,
+        earTag: animal.earTag,
+        breed: animal.breed,
+        origin: zoneName(body.originZoneId) ?? null,
+        destination: zoneName(body.destinationZoneId) ?? null,
+        movementDate: body.date,
+        reason: body.reason,
+        movementType: 'ZONE_CHANGE',
+      },
+      ...list(snapshot, 'movements'),
+    ];
+    mergeById(snapshot, 'animals', Number(animal.id), {
+      zoneId: body.destinationZoneId,
+      zone: zoneName(body.destinationZoneId),
+      feedingPlanId:
+        zones.find((zone) => Number(zone.id) === Number(body.destinationZoneId))?.feedingPlanId ??
+        null,
+      feedingPlan:
+        zones.find((zone) => Number(zone.id) === Number(body.destinationZoneId))?.feedingPlan ??
+        null,
+    });
+    snapshot.zones = zones.map((zone) => ({
+      ...zone,
+      occupancy:
+        Number(zone.occupancy ?? 0) -
+        (Number(zone.id) === Number(animal.zoneId) ? 1 : 0) +
+        (Number(zone.id) === Number(body.destinationZoneId) ? 1 : 0),
+    }));
+    return;
+  }
+
   if (item.method === 'POST' && path === '/owner/animals') {
     const created = ((body.animals as Row[]) ?? []).map((animal, index) => ({
       ...base,

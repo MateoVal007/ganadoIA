@@ -43,6 +43,19 @@ const invitationSchema = z.object({
 });
 const ranchId = z.coerce.number().int().positive();
 const animalLifecycleSchema = z.object({ ranchId });
+const movementSchema = z
+  .object({
+    ranchId,
+    animalId: ranchId,
+    originZoneId: ranchId.nullable(),
+    destinationZoneId: ranchId,
+    date: z.string().datetime(),
+    reason: z.string().trim().min(2).max(255),
+  })
+  .refine((input) => new Date(input.date).getTime() <= Date.now() + 5 * 60 * 1000, {
+    path: ['date'],
+    message: 'La fecha del movimiento no puede estar en el futuro.',
+  });
 const veterinaryCompletionSchema = z.object({ ranchId });
 const invitationResponseSchema = z.object({ accept: z.boolean() });
 const weightSchema = z
@@ -261,6 +274,12 @@ const userId = (request: Parameters<RequestHandler>[0]) => {
 };
 
 export const ownerDashboardController = {
+  createMovement: (async (request, response) =>
+    jsonView(
+      response,
+      await roleActionsService.createMovement(userId(request), movementSchema.parse(request.body)),
+      201,
+    )) satisfies RequestHandler,
   updateProfile: (async (request, response) =>
     jsonView(
       response,

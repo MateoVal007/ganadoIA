@@ -162,7 +162,6 @@ export function CattleScreen() {
           sex: form.sex,
           breed: form.breed,
           birthDate: form.birthDate || undefined,
-          zoneId: form.zoneId ? Number(form.zoneId) : undefined,
           estimatedValue: form.estimatedValue ? Number(form.estimatedValue) : undefined,
         });
       } else {
@@ -450,7 +449,8 @@ export function CattleScreen() {
             />
           )}
           <SelectField
-            label="Zona actual"
+            label={editingId ? 'Zona actual (solo lectura)' : 'Zona actual'}
+            disabled={!!editingId}
             value={form.zoneId}
             options={[
               { value: '', label: 'Sin asignar' },

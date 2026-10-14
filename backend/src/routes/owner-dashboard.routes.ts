@@ -35,6 +35,7 @@ ownerDashboardRouter.put(
   idempotentHandler(ownerDashboardController.updateWeight),
 );
 ownerDashboardRouter.post('/weights', idempotentHandler(ownerDashboardController.createWeight));
+ownerDashboardRouter.post('/movements', idempotentHandler(ownerDashboardController.createMovement));
 ownerDashboardRouter.put(
   '/records/:entity/:id',
   authenticate,

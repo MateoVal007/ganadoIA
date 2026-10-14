@@ -1,5 +1,14 @@
+import { useState } from 'react';
 import { ScrollView, Text, View, StyleSheet } from 'react-native';
 import { useOwnerData } from '../../context/OwnerDataContext';
+import { useAuth } from '../../context/AuthContext';
+import { ownerApi } from '../../services/owner/owner.api';
+import { getFormError } from '../../services/api/client';
+import { Button } from '../../components/ui/Button';
+import { TextField } from '../../components/ui/TextField';
+import { SelectField } from '../../components/ui/SelectField';
+import { DateField } from '../../components/ui/DateField';
+import { Notice } from '../../components/ui/Notice';
 import { Card } from '../../components/ui/Card';
 import { AsyncState } from '../../components/ui/AsyncState';
 import { text, num, formatDate } from '../../utils/format';
@@ -7,10 +16,83 @@ import { spacing } from '../../theme/tokens';
 
 import { useTheme, useThemedStyles, type AppTheme } from '../../theme/ThemeContext';
 
+const nowLocal = () =>
+  new Date(Date.now() - new Date().getTimezoneOffset() * 60_000)
+    .toISOString()
+    .slice(0, 16)
+    .replace('T', ' ');
+
 export function MovementsScreen() {
   const { typography } = useTheme();
   const styles = useThemedStyles(makeStyles);
   const { data, loading, error, reload } = useOwnerData();
+  const { user, token } = useAuth();
+  const canWrite = user?.role === 'FIELD_COLLABORATOR';
+  const [query, setQuery] = useState('');
+  const [animalId, setAnimalId] = useState('');
+  const [destinationId, setDestinationId] = useState('');
+  const [date, setDate] = useState(nowLocal);
+  const [reason, setReason] = useState('');
+  const [saving, setSaving] = useState(false);
+  const [notice, setNotice] = useState<{ kind: 'success' | 'error'; message: string } | null>(null);
+  const selected = data?.animals.find((animal) => text(animal.id) === animalId);
+  const needle = query.trim().toLocaleLowerCase('es');
+  const matches = (animal: Record<string, unknown>) =>
+    `${text(animal.code)} ${text(animal.earTag)} ${text(animal.breed)}`
+      .toLocaleLowerCase('es')
+      .includes(needle);
+  const submit = async () => {
+    if (!token || !data || !selected || saving) return;
+    const parsed = new Date(date.replace(' ', 'T'));
+    if (!destinationId || reason.trim().length < 2 || reason.trim().length > 255) {
+      setNotice({
+        kind: 'error',
+        message: 'Selecciona un destino y escribe un motivo de 2 a 255 caracteres.',
+      });
+      return;
+    }
+    if (!Number.isFinite(parsed.getTime()) || parsed.getTime() > Date.now() + 5 * 60 * 1000) {
+      setNotice({
+        kind: 'error',
+        message: 'Selecciona una fecha válida que no esté en el futuro.',
+      });
+      return;
+    }
+    const destination = data.zones.find((zone) => num(zone.id) === Number(destinationId));
+    if (!destination || Number(destinationId) === num(selected.zoneId)) {
+      setNotice({ kind: 'error', message: 'Selecciona una zona de destino diferente del origen.' });
+      return;
+    }
+    if (destination.capacity != null && num(destination.occupancy) >= num(destination.capacity)) {
+      setNotice({ kind: 'error', message: 'La zona o corral seleccionado alcanzó su capacidad.' });
+      return;
+    }
+    setSaving(true);
+    setNotice(null);
+    try {
+      await ownerApi.createMovement(token, {
+        ranchId: num(data.context?.ranchId),
+        animalId: num(selected.id),
+        originZoneId: selected.zoneId == null ? null : num(selected.zoneId),
+        destinationZoneId: Number(destinationId),
+        date: parsed.toISOString(),
+        reason: reason.trim(),
+      });
+      setAnimalId('');
+      setDestinationId('');
+      setReason('');
+      setDate(nowLocal());
+      setNotice({
+        kind: 'success',
+        message: 'Movimiento guardado. Si estás sin conexión, se sincronizará al reconectar.',
+      });
+      reload();
+    } catch (caught) {
+      setNotice({ kind: 'error', message: getFormError(caught) });
+    } finally {
+      setSaving(false);
+    }
+  };
   const status = loading ? 'loading' : error ? 'error' : !data ? 'empty' : 'success';
 
   return (
@@ -18,6 +100,70 @@ export function MovementsScreen() {
       <AsyncState status={status} errorMessage={error ?? undefined} onRetry={reload}>
         {data && (
           <ScrollView contentContainerStyle={styles.content}>
+            {notice && <Notice kind={notice.kind} message={notice.message} />}
+            <TextField
+              label="Buscar por código, caravana o raza"
+              value={query}
+              onChangeText={setQuery}
+            />
+            {canWrite && (
+              <Card style={{ gap: spacing.s3 }}>
+                <Text style={typography.h2}>Registrar movimiento de vacas</Text>
+                <SelectField
+                  label="Animal"
+                  value={animalId}
+                  searchable
+                  disabled={saving}
+                  options={data.animals
+                    .filter((animal) => matches(animal) || text(animal.id) === animalId)
+                    .map((animal) => ({
+                      value: text(animal.id),
+                      label: `${text(animal.code)} · Caravana ${text(animal.earTag)} · ${text(animal.breed)}`,
+                    }))}
+                  onChange={(id) => {
+                    setAnimalId(id);
+                    setDestinationId('');
+                    setDate(nowLocal());
+                  }}
+                />
+                <TextField
+                  label="Origen (solo lectura)"
+                  value={text(selected?.zone, 'Sin asignar')}
+                  editable={false}
+                />
+                <SelectField
+                  label="Zona o corral de destino"
+                  value={destinationId}
+                  disabled={!selected || saving}
+                  options={data.zones
+                    .filter((zone) => num(zone.id) !== num(selected?.zoneId))
+                    .map((zone) => ({
+                      value: text(zone.id),
+                      label: text(zone.name),
+                    }))}
+                  onChange={setDestinationId}
+                />
+                <DateField
+                  label="Fecha y hora del movimiento"
+                  value={date}
+                  onChange={setDate}
+                  disabled={saving}
+                  maxDate={nowLocal().slice(0, 10)}
+                />
+                <TextField
+                  label="Motivo"
+                  value={reason}
+                  onChangeText={setReason}
+                  maxLength={255}
+                  editable={!saving}
+                />
+                <Button
+                  label={saving ? 'Guardando…' : 'Registrar movimiento'}
+                  onPress={submit}
+                  disabled={saving || !selected || !destinationId}
+                />
+              </Card>
+            )}
             <View style={styles.metrics}>
               <Card style={styles.metricCard}>
                 <Text style={styles.metricLabel}>MOVIMIENTOS</Text>
@@ -61,8 +207,8 @@ export function MovementsScreen() {
 
             <Card style={{ gap: spacing.s2 }}>
               <Text style={typography.h2}>Historial</Text>
-              {data.movements.length ? (
-                data.movements.map((m, index) => (
+              {data.movements.filter(matches).length ? (
+                data.movements.filter(matches).map((m, index) => (
                   <View key={index} style={styles.movementRow}>
                     <Text style={styles.movementPrimary}>{text(m.code)}</Text>
                     <Text style={styles.movementMeta}>
@@ -74,7 +220,11 @@ export function MovementsScreen() {
                   </View>
                 ))
               ) : (
-                <Text style={styles.emptyText}>No hay movimientos registrados.</Text>
+                <Text style={styles.emptyText}>
+                  {query.trim()
+                    ? 'No hay movimientos para esta búsqueda.'
+                    : 'No hay movimientos registrados.'}
+                </Text>
               )}
             </Card>
           </ScrollView>

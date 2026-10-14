@@ -83,7 +83,13 @@ const screensByItemId: Record<string, React.ComponentType<any>> = {
 
 function allowedItemsForRole(role?: string) {
   const ids = role && role in sectionsByRole ? sectionsByRole[role as OwnerRole] : [];
-  return ownerNavigation.filter((item) => ids.includes(item.id));
+  return ownerNavigation
+    .filter((item) => ids.includes(item.id))
+    .map((item) =>
+      item.id === 'movimientos' && role === 'FIELD_COLLABORATOR'
+        ? { ...item, label: 'Movimiento de vacas' }
+        : item,
+    );
 }
 
 /** Título de dos líneas: sección y subtítulo, como el encabezado de cada vista web. */

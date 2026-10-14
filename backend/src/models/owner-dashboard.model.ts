@@ -171,11 +171,12 @@ export const ownerDashboardRepository = {
         [ranchId],
       ),
       rows(
-        `SELECT am.id,a.code,oz.name origin,dz.name destination,
+        `SELECT am.id,a.id animalId,a.code,a.ear_tag earTag,b.name breed,oz.name origin,dz.name destination,
         am.movement_date movementDate,am.reason,am.movement_type movementType
         FROM animal_movements am JOIN animals a ON a.id=am.animal_id
+        LEFT JOIN breeds b ON b.id=a.breed_id
         LEFT JOIN zones oz ON oz.id=am.origin_zone_id LEFT JOIN zones dz ON dz.id=am.destination_zone_id
-        WHERE a.ranch_id=? ORDER BY am.movement_date DESC LIMIT 50`,
+        WHERE a.ranch_id=? ORDER BY am.movement_date DESC,am.id DESC`,
         [ranchId],
       ),
       rows(

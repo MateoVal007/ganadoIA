@@ -53,6 +53,8 @@ const first = await offlineDb.enqueue(change);
 assert.equal(await offlineDb.enqueue(change), first);
 assert.equal((await offlineDb.outbox(7)).length, 1);
 const overlay = await load('services/offline/overlay.ts');
+const { queueLabel } = await load('services/offline/rules.ts');
+assert.equal(queueLabel('POST', '/owner/movements', {}), 'Movimiento de vacas');
 const snapshot = {
   context: { ranchId: 2 },
   animals: [{ id: 9, code: '0001', weight: 200 }],
@@ -64,6 +66,40 @@ assert.equal(shown.weights.length, 2);
 assert.equal(shown.weights[1].weight, 200);
 assert.equal(shown.animals[0].weight, 300);
 assert.equal(snapshot.weights.length, 1);
+const movementSnapshot = {
+  context: { ranchId: 2 },
+  animals: [{ id: 9, code: '0001', earTag: 'H001', breed: 'Angus', zoneId: 1, zone: 'Origen' }],
+  zones: [
+    { id: 1, name: 'Origen', occupancy: 1 },
+    { id: 2, name: 'Destino', occupancy: 0 },
+  ],
+  movements: [],
+};
+const moved = overlay.applyPendingChanges(
+  movementSnapshot,
+  [
+    {
+      id: 88,
+      method: 'POST',
+      path: '/owner/movements',
+      body: {
+        ranchId: 2,
+        animalId: 9,
+        originZoneId: 1,
+        destinationZoneId: 2,
+        date: '2026-10-13T12:00:00Z',
+        reason: 'Pastoreo',
+      },
+    },
+  ],
+  7,
+);
+assert.equal(moved.movements.length, 1);
+assert.equal(moved.movements[0].origin, 'Origen');
+assert.equal(moved.animals[0].zoneId, 2);
+assert.equal(moved.zones[0].occupancy, 0);
+assert.equal(moved.zones[1].occupancy, 1);
+assert.equal(movementSnapshot.animals[0].zoneId, 1, 'No modificar la copia base del servidor');
 
 class ApiError extends Error {
   constructor(status, message, issues, code) {

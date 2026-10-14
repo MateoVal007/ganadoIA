@@ -44,6 +44,22 @@ export type ProfileInput = {
 };
 
 export const ownerApi = {
+  createMovement: (
+    token: string,
+    input: {
+      ranchId: number;
+      animalId: number;
+      originZoneId: number | null;
+      destinationZoneId: number;
+      date: string;
+      reason: string;
+    },
+  ) =>
+    apiRequest<{ id: number; message: string }>('/owner/movements', {
+      method: 'POST',
+      body: input,
+      token,
+    }),
   data: (token: string, ranchId?: number) =>
     apiRequest<OwnerData>(`/owner/data${ranchId ? `?ranchId=${ranchId}` : ''}`, { token }),
   updateProfile: (token: string, input: ProfileInput) =>

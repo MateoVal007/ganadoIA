@@ -88,6 +88,7 @@ export const sectionsByRole: Record<OwnerRole, string[]> = {
   FIELD_COLLABORATOR: [
     'dashboard',
     'ganado',
+    'movimientos',
     'alimentacion',
     'inventario',
     'campo',

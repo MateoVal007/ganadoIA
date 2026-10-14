@@ -40,6 +40,7 @@ const rules: Array<{
   { method: 'POST', pattern: /^\/owner\/inventory$/, label: () => 'Producto de inventario' },
   { method: 'POST', pattern: /^\/owner\/vaccinations$/, label: () => 'Vacunación' },
   { method: 'POST', pattern: /^\/owner\/weights$/, label: () => 'Pesaje' },
+  { method: 'POST', pattern: /^\/owner\/movements$/, label: () => 'Movimiento de vacas' },
   { method: 'POST', pattern: /^\/owner\/treatments$/, label: () => 'Tratamiento' },
   { method: 'POST', pattern: /^\/owner\/field-reports$/, label: () => 'Reporte de campo' },
   { method: 'POST', pattern: /^\/owner\/feeding-plans$/, label: () => 'Plan de alimentación' },
