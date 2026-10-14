@@ -9,6 +9,7 @@ import { SelectField, type SelectOption } from '../ui/SelectField';
 import { TextField } from '../ui/TextField';
 import { Alert } from '../ui/AppAlert';
 import { useTheme, useThemedStyles, type AppTheme } from '../../theme/ThemeContext';
+import { localDateTimeToIso } from '../../utils/datetime';
 
 export type EditField = {
   name: string;
@@ -80,7 +81,14 @@ export function RecordEditModal({
       const raw = (values[field.name] ?? '').trim();
       if (!raw) continue;
       if (field.type === 'number') body[field.name] = Number(raw.replace(',', '.'));
-      else if (field.type === 'datetime') body[field.name] = raw.replace(' ', 'T');
+      else if (field.type === 'datetime') {
+        const iso = localDateTimeToIso(raw);
+        if (!iso) {
+          setError(`Selecciona una fecha y hora válida en ${field.label}.`);
+          return;
+        }
+        body[field.name] = iso;
+      }
       else body[field.name] = raw;
     }
     setSaving(true);
