@@ -905,13 +905,23 @@ function RecordScatterPanel({
   records,
   format,
   yLabel,
+  showTime = false,
 }: {
   title: string;
   color: string;
   records: Array<{ date: unknown; value: number; label: string }>;
   format: (value: number) => string;
   yLabel: string;
+  showTime?: boolean;
 }) {
+  const recordDate = (value: unknown) => {
+    const day = date(value);
+    if (!showTime || !value) return day;
+    const time = new Intl.DateTimeFormat('es-BO', {
+      hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23',
+    }).format(new Date(String(value)));
+    return `${day} · ${time}`;
+  };
   const [selectedRecord, setSelectedRecord] = useState<{
     date: unknown;
     value: number;
@@ -973,7 +983,7 @@ function RecordScatterPanel({
                   fill={color}
                   role="button"
                   tabIndex={0}
-                  aria-label={`Ver detalle de ${record.label}, ${format(record.value)}, ${date(record.date)}`}
+                  aria-label={`Ver detalle de ${record.label}, ${format(record.value)}, ${recordDate(record.date)}`}
                   onClick={() => setSelectedRecord(record)}
                   onKeyDown={(event) => {
                     if (event.key === 'Enter' || event.key === ' ') {
@@ -982,7 +992,7 @@ function RecordScatterPanel({
                     }
                   }}
                 >
-                  <title>{`${record.label}: ${format(record.value)} · ${date(record.date)}`}</title>
+                  <title>{`${record.label}: ${format(record.value)} · ${recordDate(record.date)}`}</title>
                 </circle>
               );
             })}
@@ -1014,7 +1024,7 @@ function RecordScatterPanel({
             <dl className={styles.pointDetailList}>
               <div><dt>Registro</dt><dd>{selectedRecord.label}</dd></div>
               <div><dt>{yLabel}</dt><dd>{format(selectedRecord.value)}</dd></div>
-              <div><dt>Fecha</dt><dd>{date(selectedRecord.date)}</dd></div>
+              <div><dt>{showTime ? 'Fecha y hora' : 'Fecha'}</dt><dd>{recordDate(selectedRecord.date)}</dd></div>
             </dl>
           </section>
         </div>
@@ -1291,6 +1301,7 @@ function DashboardChart({ data, role }: { data: OwnerData; role: AuthUser['role'
             title={`Historial de pesajes · ${selectedAnimal.label}`}
             color="#2878c8"
             records={animalWeightHistory}
+            showTime
             format={(value) => `${value.toLocaleString('es-BO', { maximumFractionDigits: 1 })} kg`}
             yLabel="Peso (kg)"
           />
@@ -1301,6 +1312,7 @@ function DashboardChart({ data, role }: { data: OwnerData; role: AuthUser['role'
           showEveryRecord && ['weights', 'income', 'expenses'].includes(activeSeries.id) ? (
             <RecordScatterPanel
               key={activeSeries.id}
+              showTime={activeSeries.id === 'weights'}
               title={activeSeries.label}
               color={activeSeries.color}
               format={(value) => formatSeriesValue(activeSeries, value)}
