@@ -34,6 +34,7 @@ ownerDashboardRouter.put(
   authenticate,
   asyncHandler(ownerDashboardController.updateWeight),
 );
+ownerDashboardRouter.post('/weights', asyncHandler(ownerDashboardController.createWeight));
 ownerDashboardRouter.put(
   '/records/:entity/:id',
   authenticate,

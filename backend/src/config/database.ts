@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { env } from './env.js';
+import { requestTransaction } from './request-transaction.js';
 
 const projectRoot = fileURLToPath(new URL('../../../', import.meta.url));
 const ssl = env.DB_SSL
@@ -14,7 +15,7 @@ const ssl = env.DB_SSL
     }
   : undefined;
 
-export const databasePool = mysql.createPool({
+export const rawDatabasePool = mysql.createPool({
   host: env.DB_HOST,
   port: env.DB_PORT,
   database: env.DB_NAME,
@@ -23,4 +24,15 @@ export const databasePool = mysql.createPool({
   ssl,
   waitForConnections: true,
   connectionLimit: 10,
+});
+
+export const databasePool = new Proxy(rawDatabasePool, {
+  get(target, property) {
+    const connection = requestTransaction.getStore();
+    if (connection && property === 'getConnection') return async () => connection;
+    if (connection && (property === 'query' || property === 'execute'))
+      return connection[property].bind(connection);
+    const value = Reflect.get(target, property);
+    return typeof value === 'function' ? value.bind(target) : value;
+  },
 });

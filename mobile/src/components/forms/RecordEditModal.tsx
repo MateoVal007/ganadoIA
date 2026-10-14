@@ -147,6 +147,8 @@ export function RecordEditModal({
               }
               value={value}
               onChangeText={set}
+              minDate={field.name === 'endDate' ? values.startDate || undefined : undefined}
+              maxDate={field.name === 'startDate' ? values.endDate || undefined : undefined}
               keyboardType={field.type === 'number' ? 'decimal-pad' : 'default'}
               multiline={field.type === 'multiline'}
               placeholder={

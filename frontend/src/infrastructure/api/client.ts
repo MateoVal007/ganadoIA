@@ -9,6 +9,35 @@ export const apiClient = axios.create({
   timeout: 10_000,
 });
 
+const pendingOperations = new Map<string, string>();
+apiClient.interceptors.request.use((config) => {
+  if (config.url?.startsWith('/owner/') && config.method !== 'get') {
+    const fingerprint = `${config.method}:${config.url}:${typeof config.data === 'string' ? config.data : JSON.stringify(config.data)}`;
+    let key = pendingOperations.get(fingerprint);
+    if (!key) {
+      key = crypto.randomUUID();
+      pendingOperations.set(fingerprint, key);
+    }
+    config.headers.set('Idempotency-Key', key);
+  }
+  return config;
+});
+function forgetOperation(key: unknown) {
+  for (const [fingerprint, saved] of pendingOperations)
+    if (saved === key) pendingOperations.delete(fingerprint);
+}
+apiClient.interceptors.response.use(
+  (response) => {
+    forgetOperation(response.config.headers.get('Idempotency-Key'));
+    return response;
+  },
+  (error: unknown) => {
+    if (axios.isAxiosError(error) && error.response && error.response.status < 500)
+      forgetOperation(error.config?.headers.get('Idempotency-Key'));
+    return Promise.reject(error);
+  },
+);
+
 // Si la suscripción vence, se conserva la sesión y se limita el acceso hasta su renovación.
 apiClient.interceptors.response.use(undefined, (error: unknown) => {
   const data = axios.isAxiosError(error)

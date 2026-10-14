@@ -3,6 +3,7 @@ import { databasePool } from '../config/database.js';
 import { env } from '../config/env.js';
 import { currencyService } from '../services/currency.service.js';
 import { feedingConsumptionService } from '../services/feeding-consumption.service.js';
+import { assertZoneAvailable } from '../services/animal-validation.service.js';
 import {
   activeAnimals,
   assertWithinLimit,
@@ -147,7 +148,7 @@ export const ownerDashboardRepository = {
         WHERE fa.zone_id=a.current_zone_id AND fa.status='ACTIVE' AND fp.status IN ('ACTIVE','PAUSED') ORDER BY fa.id DESC LIMIT 1) feedingPlanId,
         (SELECT fp.name FROM feeding_assignments fa JOIN feeding_plans fp ON fp.id=fa.feeding_plan_id
         WHERE fa.zone_id=a.current_zone_id AND fa.status='ACTIVE' AND fp.status IN ('ACTIVE','PAUSED') ORDER BY fa.id DESC LIMIT 1) feedingPlan,
-        (SELECT aw.weight_kg FROM animal_weights aw WHERE aw.animal_id=a.id ORDER BY aw.weighing_date DESC LIMIT 1) weight
+        (SELECT aw.weight_kg FROM animal_weights aw WHERE aw.animal_id=a.id ORDER BY aw.weighing_date DESC,aw.id DESC LIMIT 1) weight
         FROM animals a LEFT JOIN breeds b ON b.id=a.breed_id LEFT JOIN zones z ON z.id=a.current_zone_id
         WHERE a.ranch_id=? AND a.deleted_at IS NULL AND a.animal_status='ACTIVE' ORDER BY a.code`,
         [ranchId],
@@ -166,7 +167,7 @@ export const ownerDashboardRepository = {
         `SELECT aw.id,a.id animalId,a.code,a.ear_tag earTag,aw.weight_kg weight,aw.weighing_date weighingDate,
         aw.method,aw.registered_by createdBy,CONCAT(u.first_name,' ',u.last_name) responsible
         FROM animal_weights aw JOIN animals a ON a.id=aw.animal_id JOIN users u ON u.id=aw.registered_by
-        WHERE a.ranch_id=? ORDER BY aw.weighing_date DESC LIMIT 500`,
+        WHERE a.ranch_id=? ORDER BY aw.weighing_date DESC,aw.id DESC`,
         [ranchId],
       ),
       rows(
@@ -443,12 +444,12 @@ export const ownerDashboardRepository = {
         );
         if (!breed[0]) throw new OwnerDataError(`No se pudo registrar la raza ${animal.breed}.`);
         if (animal.zoneId) {
-          const [zone] = await connection.query<RowDataPacket[]>(
-            "SELECT id FROM zones WHERE id=? AND ranch_id=? AND status='ACTIVE' LIMIT 1",
-            [animal.zoneId, context[0].ranchId],
+          await assertZoneAvailable(
+            Number(context[0].ranchId),
+            animal.zoneId,
+            undefined,
+            connection,
           );
-          if (!zone[0])
-            throw new OwnerDataError('La zona seleccionada no pertenece al rancho activo.');
         }
         const [result] = await connection.execute<ResultSetHeader>(
           `INSERT INTO animals (organization_id,ranch_id,current_zone_id,breed_id,code,ear_tag,sex,birth_date,estimated_value,created_by,health_status,animal_status)

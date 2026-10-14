@@ -5,8 +5,11 @@ import { notificationService } from './services/notification.service.js';
 import { feedingConsumptionService } from './services/feeding-consumption.service.js';
 import { subscriptionPurge } from './modules/subscriptions/subscription-purge.js';
 import { billingService } from './modules/subscriptions/billing.service.js';
+import { ensureOperationStorage } from './services/idempotency.service.js';
 
 const app = createApp();
+
+await ensureOperationStorage();
 
 app.listen(env.PORT, () => {
   console.log(`GanadoIA API listening on http://localhost:${env.PORT}`);

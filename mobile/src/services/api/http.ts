@@ -39,6 +39,7 @@ export type RequestOptions = {
   body?: unknown;
   token?: string | null;
   timeoutMs?: number;
+  operationKey?: string;
 };
 
 export async function serverRequest<T>(path: string, options: RequestOptions = {}): Promise<T> {
@@ -48,6 +49,7 @@ export async function serverRequest<T>(path: string, options: RequestOptions = {
       method: options.method ?? 'GET',
       headers: {
         'Content-Type': 'application/json',
+        ...(options.operationKey ? { 'Idempotency-Key': options.operationKey } : {}),
         ...(options.token ? { Authorization: `Bearer ${options.token}` } : {}),
       },
       body: options.body !== undefined ? JSON.stringify(options.body) : undefined,

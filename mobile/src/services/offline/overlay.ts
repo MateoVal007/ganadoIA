@@ -214,13 +214,41 @@ function apply(snapshot: OwnerSnapshot, item: OutboxItem, userId: number) {
     return;
   }
   if (item.method === 'PUT' && /^\/owner\/weights\/-?\d+$/.test(path)) {
-    mergeById(snapshot, 'weights', pathId(path), {
-      weight: body.weight,
-      weighingDate: body.date,
-      method: body.method,
-      responsible: 'Tú (sin conexión)',
-      createdBy: userId,
-    });
+    const weights = list(snapshot, 'weights');
+    const previous = weights.find((row) => Number(row.id) === pathId(path));
+    snapshot.weights = [
+      {
+        ...previous,
+        ...base,
+        id: localId(item.id),
+        weight: body.weight,
+        weighingDate: body.date,
+        method: body.method,
+        responsible: 'Tú (sin conexión)',
+        createdBy: userId,
+      },
+      ...weights,
+    ];
+    mergeById(snapshot, 'animals', Number(previous?.animalId), { weight: body.weight });
+    return;
+  }
+  if (item.method === 'POST' && path === '/owner/weights') {
+    const animal = animals.find((row) => Number(row.id) === Number(body.animalId));
+    snapshot.weights = [
+      {
+        ...base,
+        id: localId(item.id),
+        animalId: body.animalId,
+        code: animal?.code,
+        earTag: animal?.earTag,
+        weight: body.weight,
+        weighingDate: body.date,
+        method: body.method,
+        responsible: 'Tú (sin conexión)',
+      },
+      ...list(snapshot, 'weights'),
+    ];
+    mergeById(snapshot, 'animals', Number(body.animalId), { weight: body.weight });
     return;
   }
   const record = /^\/owner\/records\/(\w+)\/(-?\d+)$/.exec(path);

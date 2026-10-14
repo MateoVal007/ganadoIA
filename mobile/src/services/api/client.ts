@@ -5,6 +5,7 @@ import { queueLabel, referencesLocalRecord } from '../offline/rules';
 import { offlineStore, userIdFromToken } from '../offline/store';
 
 export { ApiError, NETWORK_ERROR, onSubscriptionLock, type SubscriptionLockCode } from './http';
+const pendingOperationKeys = new Map<string, Promise<string>>();
 
 // Los datos del rancho se muestran con los cambios hechos sin conexión que aún no se subieron.
 async function withPendingChanges<T>(path: string, data: T, userId: number): Promise<T> {
@@ -51,7 +52,33 @@ export async function apiRequest<T>(path: string, options: RequestOptions = {}):
     return withPendingChanges(path, cached.data, userId);
   }
 
-  if (!offline) return serverRequest<T>(path, options);
+  const fingerprint = `${userId}:${method}:${path}:${JSON.stringify(options.body)}`;
+  if (
+    !options.operationKey &&
+    userId &&
+    path.startsWith('/owner/') &&
+    !pendingOperationKeys.has(fingerprint)
+  )
+    pendingOperationKeys.set(fingerprint, offlineDb.newOperationKey());
+  const operationKey = options.operationKey ?? (await pendingOperationKeys.get(fingerprint));
+  if (!offline) {
+    try {
+      const result = await serverRequest<T>(path, { ...options, operationKey });
+      pendingOperationKeys.delete(fingerprint);
+      return result;
+    } catch (error) {
+      if (error instanceof ApiError && error.status > 0 && error.status < 500)
+        pendingOperationKeys.delete(fingerprint);
+      if (
+        !(error instanceof ApiError) ||
+        error.code !== NETWORK_ERROR ||
+        !userId ||
+        !queueLabel(method, path, options.body)
+      )
+        throw error;
+      await offlineStore.setMode('offline');
+    }
+  }
 
   const label = queueLabel(method, path, options.body);
   if (!label)
@@ -68,7 +95,16 @@ export async function apiRequest<T>(path: string, options: RequestOptions = {}):
       undefined,
       'OFFLINE_LOCAL_RECORD',
     );
-  const outboxId = await offlineDb.enqueue({ userId, method, path, body: options.body, label });
+  if (!userId) throw new ApiError(401, 'Debes iniciar sesión.');
+  const outboxId = await offlineDb.enqueue({
+    userId,
+    method,
+    path,
+    body: options.body,
+    label,
+    operationKey,
+  });
+  pendingOperationKeys.delete(fingerprint);
   await offlineStore.refreshCounts();
   const temporaryId = localId(outboxId);
   const body = (options.body ?? {}) as { animals?: unknown[] };

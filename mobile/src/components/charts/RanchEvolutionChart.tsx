@@ -275,8 +275,8 @@ export function RanchEvolutionChart({ data, role }: { data: OwnerData; role: str
         </View>
       </View>
       <View style={styles.dateFilters}>
-        <TextField label="Desde (AAAA-MM-DD)" value={startDate} onChangeText={setStartDate} placeholder="Sin límite" />
-        <TextField label="Hasta (AAAA-MM-DD)" value={endDate} onChangeText={setEndDate} placeholder="Sin límite" />
+        <TextField label="Desde (AAAA-MM-DD)" value={startDate} onChangeText={setStartDate} placeholder="Sin límite" maxDate={endDate || undefined} />
+        <TextField label="Hasta (AAAA-MM-DD)" value={endDate} onChangeText={setEndDate} placeholder="Sin límite" minDate={startDate || undefined} />
         {customRange && <Pressable onPress={() => { setStartDate(''); setEndDate(''); }} style={styles.resetButton}><Text style={styles.resetText}>Restablecer periodo</Text></Pressable>}
       </View>
       <Pressable

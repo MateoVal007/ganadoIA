@@ -6,6 +6,7 @@ import { feedingConsumptionService } from './feeding-consumption.service.js';
 import { currencyForCountry, normalizeCountry } from './currency.service.js';
 import { assertWithinLimit, planLimits } from '../modules/subscriptions/plan-limits.js';
 import { withUniquePhone } from './phone-validation.service.js';
+import { assertZoneAvailable, assertWeighingDate } from './animal-validation.service.js';
 
 type RoleName = 'Propietario' | 'Co-Propietario' | 'Veterinario' | 'Colaborador' | 'Socio';
 
@@ -23,8 +24,9 @@ async function notifyManagers(
   referenceType: string,
   referenceId: number,
 ) {
-  await databasePool.execute(
-    `INSERT INTO notifications (user_id,organization_id,title,body,notification_type,reference_type,reference_id)
+  try {
+    await databasePool.execute(
+      `INSERT INTO notifications (user_id,organization_id,title,body,notification_type,reference_type,reference_id)
      SELECT recipients.userId,?,?,?,?,?,? FROM (
        SELECT o.owner_user_id userId FROM organizations o WHERE o.id=?
        UNION
@@ -32,18 +34,21 @@ async function notifyManagers(
        JOIN roles ro ON ro.id=ur.role_id AND ro.name='Co-Propietario'
        WHERE ou.organization_id=? AND ou.status='ACTIVE'
      ) recipients WHERE recipients.userId<>?`,
-    [
-      organizationId,
-      title,
-      body,
-      'RANCH_ACTIVITY',
-      referenceType,
-      referenceId,
-      organizationId,
-      organizationId,
-      actorId,
-    ],
-  );
+      [
+        organizationId,
+        title,
+        body,
+        'RANCH_ACTIVITY',
+        referenceType,
+        referenceId,
+        organizationId,
+        organizationId,
+        actorId,
+      ],
+    );
+  } catch (error) {
+    console.error('No se pudo crear la notificación del registro guardado:', error);
+  }
 }
 
 /**
@@ -209,12 +214,36 @@ export const roleActionsService = {
     const permission = await access(userId, ranchId, roles[entity]!);
     let result: ResultSetHeader;
     if (entity === 'animals') {
+      const [animals] = await databasePool.query<RowDataPacket[]>(
+        "SELECT id,current_zone_id FROM animals WHERE id=? AND ranch_id=? AND animal_status='ACTIVE' AND deleted_at IS NULL",
+        [id, ranchId],
+      );
+      if (!animals[0])
+        throw new AppError(404, 'El animal no está activo o no pertenece al rancho.');
+      if (input.zoneId) {
+        if (Number(input.zoneId) !== Number(animals[0].current_zone_id))
+          await assertZoneAvailable(ranchId, Number(input.zoneId), id);
+        else {
+          const [zones] = await databasePool.query<RowDataPacket[]>(
+            "SELECT id FROM zones WHERE id=? AND ranch_id=? AND status='ACTIVE'",
+            [input.zoneId, ranchId],
+          );
+          if (!zones[0])
+            throw new AppError(400, 'La zona seleccionada no pertenece al rancho activo.');
+        }
+      }
+      const [duplicates] = await databasePool.query<RowDataPacket[]>(
+        'SELECT id FROM animals WHERE organization_id=? AND id<>? AND deleted_at IS NULL AND (code=? OR ear_tag=?)',
+        [permission.organizationId, id, input.code, input.earTag],
+      );
+      if (duplicates.length)
+        throw new AppError(409, 'El código o la caravana ya están registrados.');
       await databasePool.execute(
         'INSERT IGNORE INTO breeds (name,is_active) VALUES (?,1)',
         dbValues(input.breed),
       );
       const [updated] = await databasePool.execute<ResultSetHeader>(
-        `UPDATE animals a JOIN breeds b ON b.name=? SET a.code=?,a.ear_tag=?,a.sex=?,a.breed_id=b.id,a.birth_date=?,a.current_zone_id=?,a.estimated_value=? WHERE a.id=? AND a.ranch_id=? AND (a.created_by=? OR ? IN ('Propietario','Co-Propietario'))`,
+        `UPDATE animals a JOIN breeds b ON b.name=? SET a.code=?,a.ear_tag=?,a.sex=?,a.breed_id=b.id,a.birth_date=?,a.current_zone_id=?,a.estimated_value=? WHERE a.id=? AND a.ranch_id=? AND a.deleted_at IS NULL AND a.animal_status='ACTIVE' AND (a.created_by=? OR ? IN ('Propietario','Co-Propietario'))`,
         dbValues(
           input.breed,
           input.code,
@@ -231,6 +260,24 @@ export const roleActionsService = {
       );
       result = updated;
     } else if (entity === 'zones') {
+      await databasePool.query('SELECT id FROM zones WHERE id=? AND ranch_id=? FOR UPDATE', [
+        id,
+        ranchId,
+      ]);
+      const [occupied] = await databasePool.query<RowDataPacket[]>(
+        "SELECT COUNT(*) occupancy FROM animals WHERE current_zone_id=? AND deleted_at IS NULL AND animal_status='ACTIVE'",
+        [id],
+      );
+      if (input.capacity != null && Number(input.capacity) < Number(occupied[0]?.occupancy))
+        throw new AppError(
+          409,
+          'La capacidad no puede ser menor a los animales que ya ocupan la zona.',
+        );
+      const [duplicates] = await databasePool.query<RowDataPacket[]>(
+        "SELECT id FROM zones WHERE ranch_id=? AND id<>? AND LOWER(name)=LOWER(?) AND status='ACTIVE'",
+        [ranchId, id, input.name],
+      );
+      if (duplicates.length) throw new AppError(409, 'Ya existe una zona o corral con ese nombre.');
       const [updated] = await databasePool.execute<ResultSetHeader>(
         `UPDATE zones SET name=?,zone_type=?,capacity=?,description=? WHERE id=? AND ranch_id=? AND (created_by=? OR ? IN ('Propietario','Co-Propietario'))`,
         dbValues(
@@ -249,6 +296,11 @@ export const roleActionsService = {
       const country = await organizationCountry(Number(permission.organizationId));
       assertAccountCountry(input.country, country);
       input.country = country;
+      const [duplicates] = await databasePool.query<RowDataPacket[]>(
+        'SELECT id FROM ranches WHERE organization_id=? AND id<>? AND LOWER(name)=LOWER(?) AND deleted_at IS NULL',
+        [permission.organizationId, id, input.name],
+      );
+      if (duplicates.length) throw new AppError(409, 'Ya existe un rancho con ese nombre.');
       const [updated] = await databasePool.execute<ResultSetHeader>(
         `UPDATE ranches r JOIN organizations o ON o.id=r.organization_id SET r.name=?,r.country=?,r.department=?,r.city=?,r.surface_hectares=?,r.production_type=? WHERE r.id=? AND r.id=? AND o.owner_user_id=?`,
         dbValues(
@@ -465,11 +517,7 @@ export const roleActionsService = {
     },
   ) {
     await access(userId, input.ranchId, ['Veterinario']);
-    const [animal] = await databasePool.query<RowDataPacket[]>(
-      'SELECT id FROM animals WHERE id=? AND ranch_id=? AND deleted_at IS NULL LIMIT 1',
-      [input.animalId, input.ranchId],
-    );
-    if (!animal[0]) throw new AppError(400, 'El animal no pertenece al rancho seleccionado.');
+    await assertWeighingDate(input.ranchId, input.animalId, input.date);
     const [result] = await databasePool.execute<ResultSetHeader>(
       `INSERT INTO animal_weights (animal_id,weight_kg,weighing_date,method,observations,registered_by,sync_status) VALUES (?,?,?,?,?,?,'SYNCED')`,
       [
@@ -503,6 +551,7 @@ export const roleActionsService = {
     );
     const previousWeight = weightRows[0];
     if (!previousWeight) throw new AppError(404, 'Pesaje no encontrado.');
+    await assertWeighingDate(input.ranchId, Number(previousWeight.animalId), input.date);
     const [result] = await databasePool.execute<ResultSetHeader>(
       `INSERT INTO animal_weights
        (animal_id,weight_kg,weighing_date,method,observations,registered_by,sync_status)
@@ -544,7 +593,7 @@ export const roleActionsService = {
   ) {
     const context = await access(userId, input.ranchId, ['Veterinario']);
     const [animal] = await databasePool.query<RowDataPacket[]>(
-      'SELECT id FROM animals WHERE id=? AND ranch_id=? AND deleted_at IS NULL LIMIT 1',
+      "SELECT id FROM animals WHERE id=? AND ranch_id=? AND deleted_at IS NULL AND animal_status='ACTIVE' LIMIT 1",
       [input.animalId, input.ranchId],
     );
     if (!animal[0]) throw new AppError(400, 'El animal no pertenece al rancho seleccionado.');
@@ -624,7 +673,7 @@ export const roleActionsService = {
     try {
       await connection.beginTransaction();
       const [animals] = await connection.query<RowDataPacket[]>(
-        'SELECT id FROM animals WHERE id=? AND ranch_id=? AND deleted_at IS NULL LIMIT 1',
+        "SELECT id FROM animals WHERE id=? AND ranch_id=? AND deleted_at IS NULL AND animal_status='ACTIVE' LIMIT 1",
         [input.animalId, input.ranchId],
       );
       if (!animals[0]) throw new AppError(400, 'El animal no pertenece al rancho seleccionado.');

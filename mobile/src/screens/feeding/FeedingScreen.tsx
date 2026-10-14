@@ -347,12 +347,14 @@ function FeedingPlanForm({
         <TextField
           label="Fecha inicial (AAAA-MM-DD)"
           value={form.startDate}
+          maxDate={form.endDate || undefined}
           onChangeText={(startDate) => setForm((f) => ({ ...f, startDate }))}
           placeholder="2026-09-20"
         />
         <TextField
           label="Fecha final (AAAA-MM-DD)"
           value={form.endDate}
+          minDate={form.startDate || undefined}
           onChangeText={(endDate) => setForm((f) => ({ ...f, endDate }))}
           placeholder="2026-10-20"
         />

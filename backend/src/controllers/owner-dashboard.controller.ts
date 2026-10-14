@@ -6,16 +6,21 @@ import { z } from 'zod';
 import { collaboratorService } from '../services/collaborator.service.js';
 import { roleActionsService } from '../services/role-actions.service.js';
 import { phoneSchema } from '../validators/auth.schemas.js';
+import {
+  birthDateSchema,
+  monetaryValue,
+  inventoryQuantity,
+} from '../validators/record-validation.js';
 
 const animalSchema = z.object({
   code: z.string().trim().min(1).max(100),
   earTag: z.string().trim().min(1).max(100),
   sex: z.enum(['MALE', 'FEMALE']),
   breed: z.string().trim().min(1).max(120),
-  birthDate: z.string().date().optional(),
+  birthDate: birthDateSchema.optional(),
   initialWeight: z.number().positive().max(2000).optional(),
   zoneId: z.number().int().positive().optional(),
-  estimatedValue: z.number().nonnegative().optional(),
+  estimatedValue: monetaryValue.optional(),
 });
 const animalsSchema = z.object({
   animals: z.array(animalSchema).min(1).max(1000),
@@ -32,7 +37,7 @@ const invitationSchema = z.object({
     .string()
     .trim()
     .email()
-    .max(255)
+    .max(191)
     .transform((value) => value.toLowerCase()),
   role: z.enum(['CO_OWNER', 'VETERINARIAN', 'FIELD_COLLABORATOR', 'PARTNER']),
 });
@@ -72,7 +77,7 @@ const vaccinationSchema = z
         path: ['applicationDate'],
         message: 'La fecha de aplicación no puede estar en el futuro.',
       });
-    if (input.nextDoseDate && new Date(input.nextDoseDate).getTime() < application.getTime())
+    if (input.nextDoseDate && input.nextDoseDate <= input.applicationDate.slice(0, 10))
       context.addIssue({
         code: 'custom',
         path: ['nextDoseDate'],
@@ -98,7 +103,7 @@ const financeSchema = z.object({
   ranchId,
   type: z.enum(['INCOME', 'EXPENSE']),
   category: z.string().trim().min(2).max(120),
-  amount: z.number().positive(),
+  amount: z.number().positive().max(999_999_999_999.99),
   currency: z.enum(['BOB', 'ARS', 'MXN', 'CLP', 'USD']),
   date: z.string().datetime(),
   description: z.string().trim().max(255).optional(),
@@ -109,9 +114,9 @@ const inventorySchema = z.object({
   name: z.string().trim().min(2).max(150),
   category: z.literal('FOOD'),
   unit: z.string().trim().min(1).max(30),
-  quantity: z.number().nonnegative(),
-  minimumStock: z.number().nonnegative().optional(),
-  unitCost: z.number().nonnegative().optional(),
+  quantity: inventoryQuantity,
+  minimumStock: inventoryQuantity.optional(),
+  unitCost: monetaryValue.optional(),
   description: z.string().trim().max(2000).optional(),
 });
 const ranchSchema = z.object({
@@ -217,7 +222,7 @@ const vaccinationUpdateSchema = z
         path: ['applicationDate'],
         message: 'La fecha de aplicación no puede estar en el futuro.',
       });
-    if (input.nextDoseDate && new Date(input.nextDoseDate).getTime() < application.getTime())
+    if (input.nextDoseDate && input.nextDoseDate <= input.applicationDate.slice(0, 10))
       context.addIssue({
         code: 'custom',
         path: ['nextDoseDate'],

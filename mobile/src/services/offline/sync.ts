@@ -76,7 +76,18 @@ export async function goOffline(token: string, ranchIds: number[]) {
  * todo desde el servidor y recién entonces cambia de modo. Si se corta la red a mitad de camino,
  * lo que falta queda guardado y la app sigue sin conexión.
  */
-export async function synchronize(token: string, ranchIds: number[]) {
+const activeSyncs = new Map<number, Promise<{ ok: boolean; failed?: number }>>();
+export function synchronize(token: string, ranchIds: number[]) {
+  const userId = userIdFromToken(token);
+  if (!userId) return Promise.resolve({ ok: false });
+  const active = activeSyncs.get(userId);
+  if (active) return active;
+  const run = synchronizeChanges(token, ranchIds).finally(() => activeSyncs.delete(userId));
+  activeSyncs.set(userId, run);
+  return run;
+}
+
+async function synchronizeChanges(token: string, ranchIds: number[]) {
   const userId = userIdFromToken(token);
   if (!userId) return { ok: false };
   const items = await offlineDb.outbox(userId, 'PENDING');
@@ -98,6 +109,7 @@ export async function synchronize(token: string, ranchIds: number[]) {
         body: item.body,
         token,
         timeoutMs: 30000,
+        operationKey: item.operationKey,
       });
       // Solo se borra del teléfono después de que el servidor confirmó el cambio.
       await offlineDb.remove(item.id);
@@ -125,7 +137,15 @@ export async function synchronize(token: string, ranchIds: number[]) {
   try {
     await downloadRanches(token, userId, ranchIds, () => undefined);
   } catch {
-    // Los cambios ya se subieron; si falla la descarga, se recargará al abrir cada pantalla.
+    await offlineStore.refreshCounts();
+    offlineStore.setSync({
+      phase: 'error',
+      done: items.length,
+      total,
+      message:
+        'Los cambios enviados se guardaron, pero no se pudo actualizar la copia del teléfono. Reintenta sincronizar; no se volverán a registrar.',
+    });
+    return { ok: false, failed };
   }
   await offlineStore.setMode('online');
   await offlineStore.markSynced();

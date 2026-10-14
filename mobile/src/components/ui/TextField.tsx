@@ -4,10 +4,26 @@ import { radius, spacing } from '../../theme/tokens';
 import { useTheme, useThemedStyles, type AppTheme } from '../../theme/ThemeContext';
 import { DateField } from './DateField';
 
-type Props = TextInputProps & { label: string; error?: string; hint?: string };
+type Props = TextInputProps & {
+  label: string;
+  error?: string;
+  hint?: string;
+  minDate?: string;
+  maxDate?: string;
+};
 
 // Campo con etiqueta visible, borde verde al enfocarse y error debajo del propio campo.
-export function TextField({ label, error, hint, style, onFocus, onBlur, ...props }: Props) {
+export function TextField({
+  label,
+  error,
+  hint,
+  style,
+  onFocus,
+  onBlur,
+  minDate,
+  maxDate,
+  ...props
+}: Props) {
   const { colors } = useTheme();
   const styles = useThemedStyles(makeStyles);
   const [focused, setFocused] = useState(false);
@@ -19,6 +35,15 @@ export function TextField({ label, error, hint, style, onFocus, onBlur, ...props
         onChange={(value) => props.onChangeText?.(value)}
         disabled={props.editable === false}
         placeholder={props.placeholder}
+        minDate={minDate}
+        maxDate={
+          maxDate ??
+          (/nacimiento|Fecha y hora|aplicación/i.test(label)
+            ? new Date(Date.now() - new Date().getTimezoneOffset() * 60_000)
+                .toISOString()
+                .slice(0, 10)
+            : undefined)
+        }
       />
     );
   }

@@ -256,8 +256,8 @@ export function ReportsScreen() {
         <ScrollView contentContainerStyle={styles.content}>
           <Card style={styles.filters}>
             <Text style={styles.sectionTitle}>Periodo del reporte</Text>
-            <TextField label="Fecha inicial (AAAA-MM-DD)" value={startDate} onChangeText={setStartDate} />
-            <TextField label="Fecha final (AAAA-MM-DD)" value={endDate} onChangeText={setEndDate} />
+            <TextField label="Fecha inicial (AAAA-MM-DD)" value={startDate} onChangeText={setStartDate} maxDate={endDate} />
+            <TextField label="Fecha final (AAAA-MM-DD)" value={endDate} onChangeText={setEndDate} minDate={startDate} maxDate={localDate()} />
           </Card>
           {visualReports.map((visual) => {
             const visible = visual.data.filter((item) => item.value > 0).slice(0, 8);

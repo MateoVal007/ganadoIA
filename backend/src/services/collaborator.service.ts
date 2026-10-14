@@ -33,6 +33,9 @@ export const collaboratorService = {
     const context = contexts[0];
     if (!context)
       throw new AppError(403, 'Solo el propietario del rancho puede invitar colaboradores.');
+    await databasePool.query('SELECT id FROM organizations WHERE id=? FOR UPDATE', [
+      context.organizationId,
+    ]);
     // Cuenta colaboradores activos e invitados pendientes contra el plan vigente.
     const [members] = await databasePool.query<RowDataPacket[]>(
       `SELECT COUNT(DISTINCT user_id) used FROM organization_users

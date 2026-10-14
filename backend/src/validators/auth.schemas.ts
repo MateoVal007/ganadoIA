@@ -1,9 +1,11 @@
 import { z } from 'zod';
+import { birthDateSchema, monetaryValue } from './record-validation.js';
 
 const email = z
   .string()
   .trim()
   .email('Ingresa un correo electrónico válido.')
+  .max(191, 'El correo no puede superar 191 caracteres.')
   .transform((value) => value.toLowerCase());
 const password = z
   .string()
@@ -103,10 +105,10 @@ export const onboardingSchema = z.object({
         earTag: z.string().trim().min(1).max(100),
         breed: z.string().trim().min(1).max(120),
         sex: z.enum(['Hembra', 'Macho']),
-        birthDate: z.string().date().optional(),
+        birthDate: birthDateSchema.optional(),
         initialWeight: z.number().positive().max(2000).optional(),
         zoneEntryId: z.string().uuid().optional(),
-        estimatedValue: z.number().nonnegative().optional(),
+        estimatedValue: monetaryValue.optional(),
       }),
     )
     .max(1000),

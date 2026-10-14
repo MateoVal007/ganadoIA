@@ -16,6 +16,7 @@ export type OutboxItem = {
   createdAt: number;
   status: 'PENDING' | 'FAILED';
   error: string | null;
+  operationKey: string;
 };
 
 type OutboxRow = Omit<OutboxItem, 'body'> & { body: string | null };
@@ -47,6 +48,15 @@ function db() {
       );
       CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT NOT NULL);
     `);
+    const columns = await instance.getAllAsync<{ name: string }>('PRAGMA table_info(outbox)');
+    if (!columns.some((column) => column.name === 'operation_key'))
+      await instance.execAsync('ALTER TABLE outbox ADD COLUMN operation_key TEXT');
+    await instance.execAsync(
+      'UPDATE outbox SET operation_key=lower(hex(randomblob(16))) WHERE operation_key IS NULL',
+    );
+    await instance.execAsync(
+      'CREATE UNIQUE INDEX IF NOT EXISTS outbox_operation ON outbox(user_id,operation_key)',
+    );
     return instance;
   })();
   return database;
@@ -58,6 +68,13 @@ const parse = (row: OutboxRow): OutboxItem => ({
 });
 
 export const offlineDb = {
+  async newOperationKey() {
+    const result = await (
+      await db()
+    ).getFirstAsync<{ key: string }>('SELECT lower(hex(randomblob(16))) key');
+    if (!result) throw new Error('No se pudo identificar el cambio local.');
+    return result.key;
+  },
   async readCache<T>(userId: number, key: string) {
     const row = await (
       await db()
@@ -79,25 +96,39 @@ export const offlineDb = {
       Date.now(),
     );
   },
-  async enqueue(item: Omit<OutboxItem, 'id' | 'createdAt' | 'status' | 'error'>) {
+  async enqueue(
+    item: Omit<OutboxItem, 'id' | 'createdAt' | 'status' | 'error' | 'operationKey'> & {
+      operationKey?: string;
+    },
+  ) {
     const result = await (
       await db()
     ).runAsync(
-      'INSERT INTO outbox (user_id,method,path,body,label,created_at) VALUES (?,?,?,?,?,?)',
+      'INSERT OR IGNORE INTO outbox (user_id,method,path,body,label,created_at,operation_key) VALUES (?,?,?,?,?,?,COALESCE(?,lower(hex(randomblob(16)))))',
       item.userId,
       item.method,
       item.path,
       item.body === undefined ? null : JSON.stringify(item.body),
       item.label,
       Date.now(),
+      item.operationKey ?? null,
     );
-    return result.lastInsertRowId;
+    if (result.changes) return result.lastInsertRowId;
+    const existing = await (
+      await db()
+    ).getFirstAsync<{ id: number }>(
+      'SELECT id FROM outbox WHERE user_id=? AND operation_key=?',
+      item.userId,
+      item.operationKey ?? '',
+    );
+    if (!existing) throw new Error('No se pudo guardar el cambio local.');
+    return existing.id;
   },
   async outbox(userId: number, status?: OutboxItem['status']) {
     const rows = await (
       await db()
     ).getAllAsync<OutboxRow>(
-      `SELECT id,user_id userId,method,path,body,label,created_at createdAt,status,error
+      `SELECT id,user_id userId,method,path,body,label,created_at createdAt,status,error,operation_key operationKey
        FROM outbox WHERE user_id=? ${status ? 'AND status=?' : ''} ORDER BY id`,
       ...(status ? [userId, status] : [userId]),
     );

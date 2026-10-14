@@ -10,12 +10,16 @@ export function DateField({
   onChange,
   disabled,
   placeholder,
+  minDate,
+  maxDate,
 }: {
   label: string;
   value: string;
   onChange: (value: string) => void;
   disabled?: boolean;
   placeholder?: string;
+  minDate?: string;
+  maxDate?: string;
 }) {
   const theme = useTheme();
   const withTime = /hora|HH:mm/i.test(label);
@@ -24,6 +28,11 @@ export function DateField({
   const initial = Number.isNaN(parsed.getTime()) ? new Date() : parsed;
   const commit = (date: Date) => {
     const local = new Date(date.getTime() - date.getTimezoneOffset() * 60_000);
+    const day = local.toISOString().slice(0, 10);
+    if ((minDate && day < minDate) || (maxDate && day > maxDate)) {
+      Alert.alert('Fecha fuera del rango', 'Selecciona una fecha dentro del periodo permitido.');
+      return;
+    }
     onChange(
       local
         .toISOString()
@@ -36,6 +45,8 @@ export function DateField({
       DateTimePickerAndroid.open({
         value: initial,
         mode: 'date',
+        minimumDate: minDate ? new Date(`${minDate}T00:00:00`) : undefined,
+        maximumDate: maxDate ? new Date(`${maxDate}T23:59:59`) : undefined,
         onChange: (event, date) => {
           if (event.type !== 'set' || !date) return;
           if (!withTime) {

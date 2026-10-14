@@ -107,7 +107,15 @@ export const errorHandler: ErrorRequestHandler = (error, _request, response, _ne
     'code' in error &&
     error.code === 'ER_DUP_ENTRY'
   ) {
-    response.status(409).json({ message: 'Ya existe una cuenta con ese correo.' });
+    const detail = 'sqlMessage' in error ? String(error.sqlMessage) : '';
+    const message = /email/i.test(detail)
+      ? 'Ya existe una cuenta con ese correo.'
+      : /ear_tag|caravana/i.test(detail)
+        ? 'La caravana ya está registrada.'
+        : /code|codigo/i.test(detail)
+          ? 'El código ya está registrado.'
+          : 'Ya existe un registro con esos datos. Revisa el código, nombre o identificador.';
+    response.status(409).json({ message });
     return;
   }
 

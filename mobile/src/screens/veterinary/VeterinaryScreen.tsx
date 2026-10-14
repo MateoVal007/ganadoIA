@@ -669,12 +669,14 @@ export function VeterinaryScreen() {
               <TextField
                 label="Fecha inicial (AAAA-MM-DD)"
                 value={treatmentForm.startDate}
+                maxDate={treatmentForm.endDate || undefined}
                 onChangeText={(v) => setTreatmentForm((f) => ({ ...f, startDate: v }))}
                 placeholder="2026-09-20"
               />
               <TextField
                 label="Fecha final (AAAA-MM-DD, opcional)"
                 value={treatmentForm.endDate}
+                minDate={treatmentForm.startDate || undefined}
                 onChangeText={(v) => setTreatmentForm((f) => ({ ...f, endDate: v }))}
                 placeholder="2026-09-30"
               />

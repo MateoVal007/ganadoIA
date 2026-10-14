@@ -2,6 +2,7 @@ import type { PoolConnection } from 'mysql2/promise';
 import type { RowDataPacket } from 'mysql2';
 import { databasePool } from '../config/database.js';
 import { AppError } from '../middleware/error-handler.js';
+import { transactionLocks } from '../config/request-transaction.js';
 
 export const normalizePhone = (phone: string) => phone.trim().replace(/[\s-]/g, '');
 
@@ -36,7 +37,11 @@ export async function withUniquePhone<T>(
     return await write(connection, normalized);
   } finally {
     try {
-      if (locked) await connection.query('SELECT RELEASE_LOCK(?)', [lockName]);
+      if (locked && lockName) {
+        const deferred = transactionLocks.getStore();
+        if (deferred) deferred.add(lockName);
+        else await connection.query('SELECT RELEASE_LOCK(?)', [lockName]);
+      }
     } finally {
       connection.release();
     }
