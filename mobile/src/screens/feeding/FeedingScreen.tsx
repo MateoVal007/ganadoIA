@@ -382,7 +382,9 @@ function FeedingPlanForm({
                 label="Buscar alimento"
                 value={foodSearch}
                 onChangeText={setFoodSearch}
-                placeholder="Buscar alimento por nombre o código"
+                placeholder="Nombre o código"
+                hint="Busca un alimento por su nombre o código."
+                multiline={false}
               />
               {search !== '' && (
                 <View style={styles.suggestions} accessibilityLabel="Sugerencias de alimentos">

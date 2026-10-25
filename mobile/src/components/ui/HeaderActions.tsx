@@ -53,7 +53,7 @@ export function NotificationBell({ onPress }: { onPress: () => void }) {
 }
 
 /** Punto verde cuando hay conexión; si no, el aviso de modo sin conexión toma su lugar. */
-function ConnectionStatus({ onPress }: { onPress: () => void }) {
+export function ConnectionStatus({ onPress }: { onPress: () => void }) {
   const { colors } = useTheme();
   const { mode, failed } = useOffline();
   if (mode !== 'online' || failed) return <ConnectionPill onPress={onPress} />;
@@ -64,13 +64,13 @@ function ConnectionStatus({ onPress }: { onPress: () => void }) {
   );
 }
 
-type OwnerProps = { onOpenMenu: () => void; onOpenNotifications?: () => void };
+type OwnerProps = { onOpenMenu: () => void; onOpenNotifications?: () => void; showConnection?: boolean };
 
-export function OwnerHeaderActions({ onOpenMenu, onOpenNotifications }: OwnerProps) {
+export function OwnerHeaderActions({ onOpenMenu, onOpenNotifications, showConnection = true }: OwnerProps) {
   const styles = useThemedStyles(makeStyles);
   return (
     <View style={styles.row}>
-      <ConnectionStatus onPress={onOpenMenu} />
+      {showConnection && <ConnectionStatus onPress={onOpenMenu} />}
       {onOpenNotifications && <NotificationBell onPress={onOpenNotifications} />}
       <ThemeToggle />
     </View>

@@ -279,15 +279,27 @@ export function RanchEvolutionChart({ data, role }: { data: OwnerData; role: str
         <TextField label="Hasta (AAAA-MM-DD)" value={endDate} onChangeText={setEndDate} placeholder="Sin límite" minDate={startDate || undefined} />
         {customRange && <Pressable onPress={() => { setStartDate(''); setEndDate(''); }} style={styles.resetButton}><Text style={styles.resetText}>Restablecer periodo</Text></Pressable>}
       </View>
-      <Pressable
-        accessibilityRole="checkbox"
-        accessibilityState={{ checked: showEveryRecord }}
-        onPress={() => setShowEveryRecord((current) => !current)}
-        style={[styles.detailToggle, showEveryRecord && styles.detailToggleActive]}
-      >
-        <View style={[styles.check, showEveryRecord && styles.checkActive]} />
-        <Text style={styles.chipText}>Mostrar cada registro individual</Text>
-      </Pressable>
+     {selectedIds.includes('weights') && (
+        <Pressable
+          accessibilityRole="checkbox"
+          accessibilityState={{ checked: showEveryRecord }}
+          onPress={() => setShowEveryRecord((current) => !current)}
+          style={[
+            styles.detailToggle,
+            showEveryRecord && styles.detailToggleActive,
+          ]}
+        >
+          <View
+            style={[
+              styles.check,
+              showEveryRecord && styles.checkActive,
+            ]}
+          />
+          <Text style={styles.chipText}>
+            Mostrar cada pesaje individual
+          </Text>
+        </Pressable>
+      )}
 
       <View style={styles.animalSearch}>
         <Text style={styles.panelTitle}>Historial de pesajes por vaca</Text>
@@ -481,7 +493,7 @@ function LinePanel({
   const [width, setWidth] = useState(0);
   const [active, setActive] = useState<number | null>(null);
   const height = 200;
-  const left = 44;
+  const left = 58;
   const right = 14;
   const top = 16;
   const bottom = 28;
@@ -591,7 +603,18 @@ function LinePanel({
               </SvgText>
             ))}
             <SvgText x={left + innerWidth / 2} y={height - 1} fontSize={9} fontWeight="600" fill={colors.muted} textAnchor="middle">Fecha</SvgText>
-            <SvgText x={9} y={top + innerHeight / 2} fontSize={9} fontWeight="600" fill={colors.muted} textAnchor="middle" rotation={-90} origin={`9, ${top + innerHeight / 2}`}>{yLabel}</SvgText>
+            <SvgText
+                x={12}
+                y={top + innerHeight / 2}
+                fontSize={9}
+                fontWeight="600"
+                fill={colors.muted}
+                textAnchor="middle"
+                rotation={-90}
+                origin={`12, ${top + innerHeight / 2}`}
+              >
+                {yLabel}
+              </SvgText>
             {points.length > 0 && <Path d={area} fill={`url(#${gradientId})`} />}
             {point && (
               <Line

@@ -41,6 +41,7 @@ export function MovementsScreen() {
     `${text(animal.code)} ${text(animal.earTag)} ${text(animal.breed)}`
       .toLocaleLowerCase('es')
       .includes(needle);
+  const visibleMovements = data?.movements.filter(matches) ?? [];
   const submit = async () => {
     if (!token || !data || !selected || saving) return;
     const parsed = new Date(date.replace(' ', 'T'));
@@ -101,11 +102,6 @@ export function MovementsScreen() {
         {data && (
           <ScrollView contentContainerStyle={styles.content}>
             {notice && <Notice kind={notice.kind} message={notice.message} />}
-            <TextField
-              label="Buscar por código, caravana o raza"
-              value={query}
-              onChangeText={setQuery}
-            />
             {canWrite && (
               <Card style={{ gap: spacing.s3 }}>
                 <Text style={typography.h2}>Registrar movimiento de vacas</Text>
@@ -114,12 +110,10 @@ export function MovementsScreen() {
                   value={animalId}
                   searchable
                   disabled={saving}
-                  options={data.animals
-                    .filter((animal) => matches(animal) || text(animal.id) === animalId)
-                    .map((animal) => ({
+                  options={data.animals.map((animal) => ({
                       value: text(animal.id),
                       label: `${text(animal.code)} · Caravana ${text(animal.earTag)} · ${text(animal.breed)}`,
-                    }))}
+                  }))}
                   onChange={(id) => {
                     setAnimalId(id);
                     setDestinationId('');
@@ -207,8 +201,17 @@ export function MovementsScreen() {
 
             <Card style={{ gap: spacing.s2 }}>
               <Text style={typography.h2}>Historial</Text>
-              {data.movements.filter(matches).length ? (
-                data.movements.filter(matches).map((m, index) => (
+              <TextField
+                label="Buscar en el historial"
+                placeholder="Código, caravana o raza"
+                value={query}
+                onChangeText={setQuery}
+              />
+              <Text style={styles.movementMeta}>
+                {visibleMovements.length} de {data.movements.length} movimientos
+              </Text>
+              {visibleMovements.length ? (
+                visibleMovements.map((m, index) => (
                   <View key={index} style={styles.movementRow}>
                     <Text style={styles.movementPrimary}>{text(m.code)}</Text>
                     <Text style={styles.movementMeta}>

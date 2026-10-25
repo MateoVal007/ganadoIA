@@ -5,7 +5,7 @@ import {
   type DrawerContentComponentProps,
 } from '@react-navigation/drawer';
 import { Image, Modal, Pressable, ScrollView, Text, View, StyleSheet } from 'react-native';
-import { LogOut, ChevronDown, X } from 'lucide-react-native';
+import { LogOut, ChevronDown, Menu, X } from 'lucide-react-native';
 import {
   ownerNavigation,
   sectionsByRole,
@@ -38,7 +38,8 @@ import { ReportsScreen } from '../screens/reports/ReportsScreen';
 import { SubscriptionScreen } from '../screens/subscription/SubscriptionScreen';
 import { WeightsScreen } from '../screens/cattle/WeightsScreen';
 import { MovementsScreen } from '../screens/ranches/MovementsScreen';
-import { OwnerHeaderActions } from '../components/ui/HeaderActions';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { ConnectionStatus, OwnerHeaderActions } from '../components/ui/HeaderActions';
 import { NotificationsScreen } from '../screens/dashboard/NotificationsScreen';
 import { FieldReportsScreen } from '../screens/collaborators/FieldReportsScreen';
 import { SupportScreen } from '../screens/collaborators/SupportScreen';
@@ -92,20 +93,35 @@ function allowedItemsForRole(role?: string) {
     );
 }
 
-/** Título de dos líneas: sección y subtítulo, como el encabezado de cada vista web. */
-function SectionHeaderTitle({ id }: { id: string }) {
+/** Cabecera compartida: las acciones nunca compiten con la descripción. */
+function SectionHeader({ id, onOpenMenu, onOpenNotifications }: {
+  id: string;
+  onOpenMenu: () => void;
+  onOpenNotifications?: () => void;
+}) {
   const styles = useThemedStyles(makeStyles);
+  const { colors } = useTheme();
+  const insets = useSafeAreaInsets();
   const [title, subtitle] = sectionTitles[id] ?? [id, ''];
   return (
-    <View style={styles.headerTitle}>
-      <Text style={styles.headerTitleText} numberOfLines={1}>
-        {title}
-      </Text>
-      {subtitle !== '' && (
-        <Text style={styles.headerSubtitle} numberOfLines={1}>
-          {subtitle}
-        </Text>
-      )}
+    <View style={[styles.sectionHeader, {
+      paddingTop: insets.top + 6,
+      paddingLeft: Math.max(insets.left, 12),
+      paddingRight: Math.max(insets.right, 12),
+    }]}>
+      <View style={styles.headerTopRow}>
+        <Pressable onPress={onOpenMenu} accessibilityRole="button"
+          accessibilityLabel="Abrir menú" style={styles.menuButton}>
+          <Menu size={24} color={colors.text} />
+        </Pressable>
+        <Text style={styles.headerTitleText}>{title}</Text>
+        <OwnerHeaderActions onOpenMenu={onOpenMenu}
+          onOpenNotifications={onOpenNotifications} showConnection={false} />
+      </View>
+      <View style={styles.headerDetails}>
+        {subtitle !== '' && <Text style={styles.headerSubtitle}>{subtitle}</Text>}
+        <ConnectionStatus onPress={onOpenMenu} />
+      </View>
     </View>
   );
 }
@@ -345,7 +361,13 @@ function InnerNavigator() {
             key={item.id}
             name={item.label}
             component={screensByItemId[item.id] ?? Placeholder}
-            options={{ headerTitle: () => <SectionHeaderTitle id={item.id} /> }}
+            options={{
+              header: ({ navigation }) => (
+                <SectionHeader id={item.id} onOpenMenu={() => navigation.openDrawer()}
+                  onOpenNotifications={hasNotifications
+                    ? () => navigation.navigate('Notificaciones') : undefined} />
+              ),
+            }}
           />
         ))}
       </Drawer.Navigator>
@@ -391,9 +413,20 @@ const makeStyles = ({ colors, drawerStyles }: AppTheme) =>
       color: colors.muted,
       marginTop: spacing.s2,
     },
-    headerTitle: { flexShrink: 1 },
-    headerTitleText: { fontSize: 16, fontWeight: '700', color: colors.text },
-    headerSubtitle: { fontSize: 11, color: colors.muted },
+    sectionHeader: {
+      backgroundColor: colors.chrome,
+      paddingBottom: 8,
+      borderBottomWidth: StyleSheet.hairlineWidth,
+      borderBottomColor: colors.border,
+    },
+    headerTopRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+    menuButton: { width: 40, height: 44, alignItems: 'center', justifyContent: 'center' },
+    headerDetails: {
+      flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center',
+      columnGap: 8, rowGap: 4, paddingTop: 3,
+    },
+    headerTitleText: { flex: 1, minWidth: 0, fontSize: 16, fontWeight: '700', color: colors.text },
+    headerSubtitle: { flexGrow: 1, flexShrink: 1, flexBasis: 200, fontSize: 11, color: colors.muted },
     ranchSwitcherName: { fontSize: 15, fontWeight: '600', color: colors.text },
     modalPage: { flex: 1, backgroundColor: colors.background },
     modalHeader: {

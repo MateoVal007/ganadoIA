@@ -20,16 +20,16 @@ export const platformAdminRepository = {
         `SELECT o.id organizationId,o.name organization,o.country,o.city,o.status organizationStatus,
          o.created_at registeredAt,u.id ownerId,CONCAT(u.first_name,' ',u.last_name) owner,u.email,u.profile_image_data profileImageData,
          u.updated_at lastAccess,p.name plan,p.code planCode,s.status subscriptionStatus,s.end_date endDate,
-         COALESCE(MAX(CASE WHEN pl.limit_code='MEMBERS' THEN pl.limit_value END),0) memberLimit,
-         COUNT(DISTINCT CASE WHEN ou.user_id<>o.owner_user_id AND ou.status='ACTIVE' THEN ou.user_id END) membersUsed,
-         COUNT(DISTINCT r.id) ranches,COUNT(DISTINCT a.id) animals
+         COALESCE((SELECT MAX(pl.limit_value) FROM plan_limits pl WHERE pl.plan_id=p.id AND pl.limit_code='MEMBERS'),0) memberLimit,
+         (SELECT COUNT(DISTINCT ou.user_id) FROM organization_users ou
+          WHERE ou.organization_id=o.id AND ou.user_id<>o.owner_user_id AND ou.status='ACTIVE') membersUsed,
+         (SELECT COUNT(*) FROM ranches r WHERE r.organization_id=o.id AND r.status='ACTIVE') ranches,
+         (SELECT COUNT(*) FROM animals a JOIN ranches r ON r.id=a.ranch_id
+          WHERE r.organization_id=o.id AND r.status='ACTIVE' AND a.animal_status='ACTIVE' AND a.deleted_at IS NULL) animals
          FROM organizations o JOIN users u ON u.id=o.owner_user_id
          LEFT JOIN subscriptions s ON s.id=(SELECT sx.id FROM subscriptions sx WHERE sx.organization_id=o.id ORDER BY FIELD(sx.status,'ACTIVE','TRIAL','PAYMENT_PENDING','EXPIRED','CANCELLED'),sx.id DESC LIMIT 1)
-         LEFT JOIN plans p ON p.id=s.plan_id LEFT JOIN plan_limits pl ON pl.plan_id=p.id
-         LEFT JOIN organization_users ou ON ou.organization_id=o.id
-         LEFT JOIN ranches r ON r.organization_id=o.id AND r.status='ACTIVE'
-         LEFT JOIN animals a ON a.ranch_id=r.id AND a.animal_status='ACTIVE' AND a.deleted_at IS NULL
-         WHERE o.deleted_at IS NULL GROUP BY o.id,u.id,p.id,s.id ORDER BY o.created_at DESC`,
+         LEFT JOIN plans p ON p.id=s.plan_id
+         WHERE o.deleted_at IS NULL ORDER BY o.created_at DESC`,
       ),
       databasePool.query<RowDataPacket[]>(
         `SELECT p.id,p.code,p.name,p.description,p.monthly_price monthlyPrice,p.annual_price annualPrice,

@@ -1,4 +1,4 @@
-import { RefreshControl, ScrollView, Text, View, StyleSheet, Pressable } from 'react-native';
+import { RefreshControl, ScrollView, Text, View, StyleSheet } from 'react-native';
 import { useOwnerData } from '../../context/OwnerDataContext';
 import { useAuth } from '../../context/AuthContext';
 import { ownerApi } from '../../services/owner/owner.api';
@@ -9,14 +9,14 @@ import { MetricTile } from '../../components/ui/MetricTile';
 import { RanchEvolutionChart } from '../../components/charts/RanchEvolutionChart';
 import { Bell, Map, Stethoscope, Tag } from 'lucide-react-native';
 import { text, num } from '../../utils/format';
-import { spacing, radius } from '../../theme/tokens';
+import { spacing } from '../../theme/tokens';
 
 import { useTheme, useThemedStyles, type AppTheme } from '../../theme/ThemeContext';
 
 export function DashboardScreen() {
   const { colors, typography } = useTheme();
   const styles = useThemedStyles(makeStyles);
-  const { data, loading, error, reload, selectRanch } = useOwnerData();
+  const { data, loading, error, reload } = useOwnerData();
   const { user, token } = useAuth();
 
   const respondInvitation = async (id: number, accept: boolean) => {
@@ -63,30 +63,6 @@ export function DashboardScreen() {
                     </View>
                   </View>
                 ))}
-              </Card>
-            )}
-
-            {user && user.role !== 'RANCH_OWNER' && user.role !== 'CO_OWNER' && (
-              <Card>
-                <Text style={typography.h2}>Ranchos asignados</Text>
-                <Text style={[typography.body, { color: colors.muted }]}>
-                  Selecciona el rancho en el que deseas trabajar.
-                </Text>
-                <View style={styles.ranchGrid}>
-                  {data.ranches.map((ranch) => (
-                    <Pressable
-                      key={text(ranch.ranchId)}
-                      style={styles.ranchCard}
-                      onPress={() => selectRanch(num(ranch.ranchId))}
-                    >
-                      <Text style={styles.ranchName}>{text(ranch.ranchName)}</Text>
-                      <Text style={styles.ranchMeta}>{text(ranch.organizationName)}</Text>
-                      <Text style={styles.ranchMeta}>
-                        {text(ranch.city)} · {text(ranch.country)}
-                      </Text>
-                    </Pressable>
-                  ))}
-                </View>
               </Card>
             )}
 
@@ -166,16 +142,6 @@ const makeStyles = ({ colors, ui }: AppTheme) =>
     },
     invitationTitle: { fontSize: 16, fontWeight: '700', color: colors.text },
     invitationSubtitle: { fontSize: 13, color: colors.muted },
-    ranchGrid: { gap: spacing.s3, marginTop: spacing.s3 },
-    ranchCard: {
-      borderWidth: 1,
-      borderColor: colors.border,
-      borderRadius: radius.md,
-      padding: spacing.s4,
-      gap: 2,
-    },
-    ranchName: { fontSize: 16, fontWeight: '700', color: colors.text },
-    ranchMeta: { fontSize: 13, color: colors.muted },
     metrics: { ...ui.metrics, flexDirection: 'row', flexWrap: 'wrap', gap: spacing.s3 },
     listRow: {
       ...ui.listRow,
