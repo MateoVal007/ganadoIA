@@ -2,7 +2,7 @@ import type { RequestHandler } from 'express';
 import { z } from 'zod';
 import { AppError } from '../middleware/error-handler.js';
 import { platformAdminRepository } from '../models/platform-admin.model.js';
-import { billingService } from '../modules/subscriptions/billing.service.js';
+import { billingService } from '../services/billing.service.js';
 import { jsonView } from '../views/json.view.js';
 
 const planSchema = z.object({

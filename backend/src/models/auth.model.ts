@@ -2,7 +2,7 @@ import type { ResultSetHeader, RowDataPacket } from 'mysql2';
 import type { PoolConnection } from 'mysql2/promise';
 import { databasePool } from '../config/database.js';
 import { AppError } from '../middleware/error-handler.js';
-import { assertWithinLimit, planLimitsById } from '../modules/subscriptions/plan-limits.js';
+import { assertWithinLimit, planLimitsById } from './plan-limits.model.js';
 import type { AuthCodePurpose, AuthCodeRecord, UserRecord } from './auth.types.js';
 import { withUniquePhone } from '../services/phone-validation.service.js';
 

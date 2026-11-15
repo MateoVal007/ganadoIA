@@ -1,6 +1,6 @@
 import { useCallback, useRef, useState, type FormEvent } from 'react';
 import { Navigate, useNavigate } from 'react-router-dom';
-import { FeedbackToast, type FeedbackNotice } from '../../components/FeedbackToast';
+import { FeedbackToast, type FeedbackNotice } from '../components/FeedbackToast';
 import { authApi } from '../../controllers/auth.controller';
 import type { RegisterUserInput } from '../../models/auth.model';
 import { getFormError } from '../auth/form-error';

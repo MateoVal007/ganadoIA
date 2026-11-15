@@ -1,10 +1,10 @@
 import { useState } from 'react';
 import { Headphones, LogOut, Menu, UserRound, X } from 'lucide-react';
 import { Navigate, useNavigate, useParams } from 'react-router-dom';
-import { FeedbackToast, type FeedbackNotice } from '../../components/FeedbackToast';
-import { ProfileSettings } from '../../components/ProfileSettings';
-import { SupportCenter } from '../../components/SupportCenter';
-import { ThemeToggle } from '../../components/ThemeToggle';
+import { FeedbackToast, type FeedbackNotice } from '../components/FeedbackToast';
+import { ProfileSettings } from '../components/ProfileSettings';
+import { SupportCenter } from '../components/SupportCenter';
+import { ThemeToggle } from '../components/ThemeToggle';
 import { persistentSession } from '../../models/session.model';
 import styles from './SupportDashboardPage.module.css';
 import logoMark from '../../assets/brand/logo-mark.png';

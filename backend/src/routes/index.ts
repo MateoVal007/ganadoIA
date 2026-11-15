@@ -1,8 +1,8 @@
 import { Router } from 'express';
 import { authRouter } from './auth.routes.js';
 import { chatRouter } from './chat.routes.js';
-import { healthRouter } from '../modules/health/health.routes.js';
-import { billingRouter } from '../modules/subscriptions/billing.routes.js';
+import { healthRouter } from './health.routes.js';
+import { billingRouter } from './billing.routes.js';
 import { ownerDashboardRouter } from './owner-dashboard.routes.js';
 import { platformAdminRouter } from './platform-admin.routes.js';
 import { supportRouter } from './support.routes.js';

@@ -56,23 +56,23 @@ import {
 } from 'lucide-react';
 import { ownerDashboardApi, type OwnerData } from '../../controllers/owner-dashboard.controller';
 import { billingApi, type BillingStatus } from '../../controllers/billing.controller';
-import { PlanCard } from '../../components/PlanCard';
+import { PlanCard } from '../components/PlanCard';
 import { describeLimits, usdPrice } from '../../utils/plan-format';
 import { planTheme, planThemeStyle } from '../../utils/plan-theme';
 import { useMobileNav } from '../../hooks/useMobileNav';
-import { PageSkeleton } from '../../components/PageSkeleton';
+import { PageSkeleton } from '../components/PageSkeleton';
 import logoMark from '../../assets/brand/logo-mark.png';
 import { ownerNavigation, type OwnerSection } from '../../models/owner-dashboard.model';
 import { persistentSession } from '../../models/session.model';
 import type { AuthUser } from '../../models/auth.model';
 import { ranchLocations } from '../../models/ranch-locations.model';
 import { getFormError } from '../auth/form-error';
-import { FeedbackToast } from '../../components/FeedbackToast';
-import { ThemeToggle } from '../../components/ThemeToggle';
-import { ProfileSettings } from '../../components/ProfileSettings';
-import { SupportCenter } from '../../components/SupportCenter';
-import { ChatAssistant } from '../../components/ChatAssistant';
-import { RanchChat } from '../../components/RanchChat';
+import { FeedbackToast } from '../components/FeedbackToast';
+import { ThemeToggle } from '../components/ThemeToggle';
+import { ProfileSettings } from '../components/ProfileSettings';
+import { SupportCenter } from '../components/SupportCenter';
+import { ChatAssistant } from '../components/ChatAssistant';
+import { RanchChat } from '../components/RanchChat';
 import styles from './OwnerDashboard.module.css';
 
 const icons: Record<OwnerSection, LucideIcon> = {

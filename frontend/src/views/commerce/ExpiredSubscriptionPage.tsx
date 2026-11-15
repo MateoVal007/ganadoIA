@@ -1,9 +1,9 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { Navigate, useNavigate } from 'react-router-dom';
 import { AlertTriangle, LogOut, Trash2 } from 'lucide-react';
-import { PlanCard } from '../../components/PlanCard';
+import { PlanCard } from '../components/PlanCard';
 import { describeLimits } from '../../utils/plan-format';
-import { StripePaymentForm } from '../../components/StripePaymentForm';
+import { StripePaymentForm } from '../components/StripePaymentForm';
 import {
   billingApi,
   type BillingPeriod,

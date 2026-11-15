@@ -30,14 +30,14 @@ import {
 } from '../../controllers/platform-admin.controller';
 import { persistentSession } from '../../models/session.model';
 import { getFormError } from '../auth/form-error';
-import { FeedbackToast } from '../../components/FeedbackToast';
-import { ThemeToggle } from '../../components/ThemeToggle';
-import { ProfileSettings } from '../../components/ProfileSettings';
+import { FeedbackToast } from '../components/FeedbackToast';
+import { ThemeToggle } from '../components/ThemeToggle';
+import { ProfileSettings } from '../components/ProfileSettings';
 import styles from './PlatformAdmin.module.css';
 import { AdminPlans } from './AdminPlans';
 import logoMark from '../../assets/brand/logo-mark.png';
 import { useMobileNav } from '../../hooks/useMobileNav';
-import { PageSkeleton } from '../../components/PageSkeleton';
+import { PageSkeleton } from '../components/PageSkeleton';
 
 type Section =
   'dashboard' | 'clientes' | 'planes' | 'suscripciones' | 'pagos' | 'soporte' | 'perfil';

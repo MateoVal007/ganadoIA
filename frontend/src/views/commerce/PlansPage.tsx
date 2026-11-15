@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { PlanCard } from '../../components/PlanCard';
+import { PlanCard } from '../components/PlanCard';
 import { describeLimits, usdPrice } from '../../utils/plan-format';
 import { ownerDashboardApi } from '../../controllers/owner-dashboard.controller';
 import { persistentSession } from '../../models/session.model';

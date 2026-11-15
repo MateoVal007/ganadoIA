@@ -1,7 +1,7 @@
 import bcrypt from 'bcrypt';
 import crypto from 'node:crypto';
 import { databasePool } from '../config/database.js';
-import { assertWithinLimit, planLimits } from '../modules/subscriptions/plan-limits.js';
+import { assertWithinLimit, planLimits } from '../models/plan-limits.model.js';
 import { env } from '../config/env.js';
 import { AppError } from '../middleware/error-handler.js';
 import { authRepository } from '../models/auth.model.js';

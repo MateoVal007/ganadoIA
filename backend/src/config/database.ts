@@ -9,9 +9,12 @@ const projectRoot = fileURLToPath(new URL('../../../', import.meta.url));
 const ssl = env.DB_SSL
   ? {
       rejectUnauthorized: env.DB_SSL_REJECT_UNAUTHORIZED,
-      ca: env.DB_SSL_CA_PATH
-        ? readFileSync(resolve(projectRoot, env.DB_SSL_CA_PATH), 'utf8')
-        : undefined,
+      // DB_SSL_CA admite el certificado PEM pegado como variable (útil en Render, sin archivo).
+      ca: env.DB_SSL_CA
+        ? env.DB_SSL_CA.replace(/\\n/g, '\n')
+        : env.DB_SSL_CA_PATH
+          ? readFileSync(resolve(projectRoot, env.DB_SSL_CA_PATH), 'utf8')
+          : undefined,
     }
   : undefined;
 
@@ -23,7 +26,14 @@ export const rawDatabasePool = mysql.createPool({
   password: env.DB_PASSWORD,
   ssl,
   waitForConnections: true,
-  connectionLimit: 10,
+  connectionLimit: env.DB_POOL_LIMIT,
+  // Libera conexiones ociosas y mantiene vivas las activas: evita errores por conexiones que el
+  // servidor gestionado (Aiven) cierra tras un tiempo sin uso.
+  maxIdle: env.DB_POOL_LIMIT,
+  idleTimeout: 60_000,
+  enableKeepAlive: true,
+  keepAliveInitialDelay: 10_000,
+  connectTimeout: 10_000,
 });
 
 export const databasePool = new Proxy(rawDatabasePool, {

@@ -4,7 +4,7 @@ import { databasePool } from '../config/database.js';
 import { AppError } from '../middleware/error-handler.js';
 import { feedingConsumptionService } from './feeding-consumption.service.js';
 import { currencyForCountry, normalizeCountry } from './currency.service.js';
-import { assertWithinLimit, planLimits } from '../modules/subscriptions/plan-limits.js';
+import { assertWithinLimit, planLimits } from '../models/plan-limits.model.js';
 import { withUniquePhone } from './phone-validation.service.js';
 import { assertZoneAvailable, assertWeighingDate } from './animal-validation.service.js';
 

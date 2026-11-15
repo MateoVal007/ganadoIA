@@ -18,6 +18,10 @@ const transporter = () =>
       env.SMTP_USER && env.SMTP_PASSWORD
         ? { user: env.SMTP_USER, pass: env.SMTP_PASSWORD }
         : undefined,
+    // Un servidor SMTP lento no debe dejar la petición del usuario colgada indefinidamente.
+    connectionTimeout: 10_000,
+    greetingTimeout: 10_000,
+    socketTimeout: 20_000,
   });
 
 type MailOptions = { from: string; to: string; subject: string; text: string };
@@ -43,6 +47,7 @@ const sendWithBrevo = async (options: MailOptions) => {
       subject: options.subject,
       textContent: options.text,
     }),
+    signal: AbortSignal.timeout(15_000),
   });
   if (!response.ok) throw new Error(`Brevo respondió ${response.status}: ${await response.text()}`);
 };

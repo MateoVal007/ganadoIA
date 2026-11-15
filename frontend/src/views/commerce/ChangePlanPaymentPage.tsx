@@ -1,6 +1,6 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { Navigate, useNavigate } from 'react-router-dom';
-import { StripePaymentForm } from '../../components/StripePaymentForm';
+import { StripePaymentForm } from '../components/StripePaymentForm';
 import { billingApi, type BillingPeriod } from '../../controllers/billing.controller';
 import { persistentSession } from '../../models/session.model';
 import { getFormError } from '../auth/form-error';

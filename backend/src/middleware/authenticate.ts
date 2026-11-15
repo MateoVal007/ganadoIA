@@ -27,7 +27,9 @@ export const authenticate: RequestHandler = (request, _response, next) => {
   }
 
   try {
-    const payload = jwt.verify(token, env.JWT_SECRET) as AccessTokenPayload;
+    const payload = jwt.verify(token, env.JWT_SECRET, {
+      algorithms: ['HS256'],
+    }) as AccessTokenPayload;
     if (payload.purpose !== 'access' || !payload.sub) {
       throw new Error('Invalid token purpose');
     }

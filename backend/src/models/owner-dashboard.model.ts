@@ -8,7 +8,7 @@ import {
   activeAnimals,
   assertWithinLimit,
   planLimits,
-} from '../modules/subscriptions/plan-limits.js';
+} from './plan-limits.model.js';
 
 const rows = async (sql: string, values: unknown[] = []) => {
   const [result] = await databasePool.query<RowDataPacket[]>(sql, values);

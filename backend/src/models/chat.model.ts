@@ -1,7 +1,7 @@
 import type { ResultSetHeader, RowDataPacket } from 'mysql2';
 import { databasePool } from '../config/database.js';
 import { AppError } from '../middleware/error-handler.js';
-import { planLimits } from '../modules/subscriptions/plan-limits.js';
+import { planLimits } from './plan-limits.model.js';
 
 export type ChatRole = 'Propietario' | 'Co-Propietario' | 'Veterinario' | 'Colaborador' | 'Socio';
 

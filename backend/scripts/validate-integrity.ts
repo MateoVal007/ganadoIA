@@ -15,7 +15,7 @@ import {
 import { withUniquePhone } from '../src/services/phone-validation.service.js';
 import { idempotentHandler } from '../src/middleware/async-handler.js';
 import { AppError, errorHandler } from '../src/middleware/error-handler.js';
-import { requireActiveSubscription } from '../src/modules/subscriptions/subscription-access.js';
+import { requireActiveSubscription } from '../src/middleware/require-active-subscription.js';
 
 // Tabla aislada y claves de prueba: nunca inserta animales, vacunas ni usuarios reales.
 const table = `qa_integrity_${randomUUID().replaceAll('-', '')}`;

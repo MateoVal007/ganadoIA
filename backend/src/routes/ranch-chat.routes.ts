@@ -2,7 +2,7 @@ import { Router } from 'express';
 import { ranchChatController } from '../controllers/ranch-chat.controller.js';
 import { asyncHandler } from '../middleware/async-handler.js';
 import { authenticate } from '../middleware/authenticate.js';
-import { requireActiveSubscription } from '../modules/subscriptions/subscription-access.js';
+import { requireActiveSubscription } from '../middleware/require-active-subscription.js';
 
 export const ranchChatRouter = Router();
 ranchChatRouter.use(authenticate, requireActiveSubscription);

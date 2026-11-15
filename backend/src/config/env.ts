@@ -40,6 +40,14 @@ const envSchema = z.object({
   STRIPE_SECRET_KEY: z.string().optional(),
   STRIPE_WEBHOOK_SECRET: z.string().optional(),
   STRIPE_PUBLISHABLE_KEY: z.string().optional(),
+  DB_SSL_CA: z.string().optional(),
+  DB_POOL_LIMIT: z.coerce.number().int().min(1).max(200).default(10),
+  TRUST_PROXY_HOPS: z.coerce.number().int().min(0).max(10).default(1),
+  RATE_LIMIT_PER_MINUTE: z.coerce.number().int().min(10).default(600),
 });
 
 export const env = envSchema.parse(process.env);
+
+// En producción no se puede arrancar con el secreto de ejemplo: cualquiera podría firmar sesiones.
+if (env.NODE_ENV === 'production' && env.JWT_SECRET === 'development-only-secret')
+  throw new Error('JWT_SECRET debe definirse en producción.');

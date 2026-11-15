@@ -12,8 +12,8 @@ import {
   Trash2,
   X,
 } from 'lucide-react';
-import { ColorPicker } from '../../components/ColorPicker';
-import { PlanCard } from '../../components/PlanCard';
+import { ColorPicker } from '../components/ColorPicker';
+import { PlanCard } from '../components/PlanCard';
 import {
   platformAdminApi,
   type PlanInput,

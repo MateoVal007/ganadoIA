@@ -2,7 +2,7 @@ import { Router } from 'express';
 import { ownerDashboardController } from '../controllers/owner-dashboard.controller.js';
 import { asyncHandler, idempotentHandler } from '../middleware/async-handler.js';
 import { authenticate } from '../middleware/authenticate.js';
-import { requireActiveSubscription } from '../modules/subscriptions/subscription-access.js';
+import { requireActiveSubscription } from '../middleware/require-active-subscription.js';
 
 export const ownerDashboardRouter = Router();
 ownerDashboardRouter.get('/plans', asyncHandler(ownerDashboardController.plans));

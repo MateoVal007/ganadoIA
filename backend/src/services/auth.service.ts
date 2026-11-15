@@ -9,7 +9,7 @@ import {
   MEMBER_LOCKED_CODE,
   MEMBER_LOCKED_MESSAGE,
   subscriptionAccess,
-} from '../modules/subscriptions/subscription-access.js';
+} from './subscription-access.service.js';
 import type { AuthCodePurpose, AuthCodeRecord, UserRecord } from '../models/auth.types.js';
 import {
   assertMailConfigured,
@@ -60,17 +60,8 @@ const validateCode = async (record: AuthCodeRecord | null, code: string) => {
   return record;
 };
 
-const temporaryPassword = (firstName: string, lastName: string, phone?: string) => {
-  const clean = (value: string) =>
-    value
-      .normalize('NFD')
-      .replace(/[\u0300-\u036f]/g, '')
-      .replace(/[^a-zA-Z]/g, '');
-  const first = clean(firstName).slice(0, 3);
-  const last = clean(lastName).slice(0, 3);
-  const digits = (phone ?? '').replace(/\D/g, '').slice(-4).padStart(4, '0');
-  return `${first}${last}${digits}!${crypto.randomInt(10, 100)}Aa`;
-};
+// Contraseña temporal aleatoria (antes se derivaba del nombre y el teléfono y era adivinable).
+const temporaryPassword = () => `Ganado-${crypto.randomBytes(6).toString('hex')}!Aa1`;
 
 const signAccessToken = (user: UserRecord) =>
   jwt.sign({ email: user.email, purpose: 'access' }, env.JWT_SECRET, {
@@ -90,7 +81,7 @@ export const authService = {
       throw new AppError(409, 'Ya existe una cuenta con ese correo.');
     }
     assertMailConfigured();
-    const generatedPassword = temporaryPassword(input.firstName, input.lastName, input.phone);
+    const generatedPassword = temporaryPassword();
     const passwordHash = await bcrypt.hash(generatedPassword, BCRYPT_ROUNDS);
     const userId = await authRepository.createUser({
       ...input,
@@ -175,7 +166,9 @@ export const authService = {
   async resetPassword(resetToken: string, newPassword: string) {
     let payload: jwt.JwtPayload;
     try {
-      payload = jwt.verify(resetToken, env.JWT_SECRET) as jwt.JwtPayload;
+      payload = jwt.verify(resetToken, env.JWT_SECRET, {
+        algorithms: ['HS256'],
+      }) as jwt.JwtPayload;
     } catch {
       throw new AppError(400, 'La autorización de recuperación expiró.');
     }
