@@ -4,6 +4,7 @@ import jwt, { type SignOptions } from 'jsonwebtoken';
 import { env } from '../config/env.js';
 import { AppError } from '../middleware/error-handler.js';
 import { authRepository } from '../models/auth.model.js';
+import { sessionService } from './session.service.js';
 import { normalizeCountry } from './currency.service.js';
 import {
   MEMBER_LOCKED_CODE,
@@ -187,10 +188,18 @@ export const authService = {
       await bcrypt.hash(newPassword, BCRYPT_ROUNDS),
       record.id,
     );
+    // Recuperación por correo: se cierran todas las sesiones (se vuelve a iniciar sesión igual).
+    await sessionService.revokeOtherSessions(Number(payload.sub), null);
     return { message: 'Contraseña actualizada correctamente.' };
   },
 
-  async changePassword(userId: number, currentPassword: string, newPassword: string) {
+  /** currentToken: la sesión desde la que se cambia la contraseña, que sigue abierta. */
+  async changePassword(
+    userId: number,
+    currentPassword: string,
+    newPassword: string,
+    currentToken: string | null = null,
+  ) {
     const user = await authRepository.findUserById(userId);
     if (user?.must_change_password && !user.email_verified_at) {
       throw new AppError(403, 'Primero debes verificar tu correo electrónico.');
@@ -205,6 +214,8 @@ export const authService = {
       user.id,
       await bcrypt.hash(newPassword, BCRYPT_ROUNDS),
     );
+    // Se cierran las sesiones de otros dispositivos; la actual sigue abierta.
+    await sessionService.revokeOtherSessions(user.id, currentToken);
     return { message: 'Contraseña actualizada correctamente.' };
   },
 

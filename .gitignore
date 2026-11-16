@@ -6,6 +6,8 @@ coverage/
 !.env.example
 *.log
 *.pem
+# Certificado CA público del proyecto de Aiven (no es secreto): verifica la conexión TLS a MySQL.
+!database/certs/aiven-ca.pem
 npm-debug.log*
 pnpm-debug.log*
 .DS_Store

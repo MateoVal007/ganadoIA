@@ -9,6 +9,12 @@ import { withUniquePhone } from '../services/phone-validation.service.js';
 type UserRow = RowDataPacket & UserRecord;
 type CodeRow = RowDataPacket & AuthCodeRecord;
 
+const isMissingColumn = (error: unknown) =>
+  typeof error === 'object' &&
+  error !== null &&
+  'code' in error &&
+  error.code === 'ER_BAD_FIELD_ERROR';
+
 export const authRepository = {
   async cleanupStaleUnverifiedUsers() {
     const connection = await databasePool.getConnection();
@@ -199,6 +205,45 @@ export const authRepository = {
       'UPDATE users SET password_hash = ?, must_change_password = FALSE WHERE id = ?',
       [passwordHash, userId],
     );
+  },
+
+  /**
+   * Registra el cambio de contraseña: las sesiones emitidas antes dejan de valer, salvo la que se
+   * identifica con keepHash (la del dispositivo desde el que se cambió). Sin la migración 030 no
+   * revoca nada, para no impedir el cambio de contraseña.
+   */
+  async revokeSessions(userId: number, keepHash: string | null, changedAt: number) {
+    try {
+      // changedAt viene del reloj de la API (el mismo que fecha las sesiones), no del de MySQL:
+      // si los relojes difieren unos segundos, una sesión anterior al cambio parecería posterior.
+      await databasePool.query(
+        'UPDATE users SET password_changed_at = FROM_UNIXTIME(?), session_keep_hash = ? WHERE id = ?',
+        [changedAt, keepHash, userId],
+      );
+    } catch (error) {
+      if (!isMissingColumn(error)) throw error;
+      console.warn('Falta la migración 030: no se revocaron las sesiones anteriores.');
+    }
+  },
+
+  /** Fecha (segundos Unix) del último cambio de contraseña y la sesión que se conservó. */
+  async sessionRevocation(
+    userId: number,
+  ): Promise<{ changedAt: number | null; keepHash: string | null }> {
+    try {
+      const [rows] = await databasePool.query<RowDataPacket[]>(
+        'SELECT UNIX_TIMESTAMP(password_changed_at) changedAt, session_keep_hash keepHash FROM users WHERE id = ? LIMIT 1',
+        [userId],
+      );
+      const row = rows[0];
+      return {
+        changedAt: row?.changedAt == null ? null : Number(row.changedAt),
+        keepHash: row?.keepHash ? String(row.keepHash) : null,
+      };
+    } catch (error) {
+      if (isMissingColumn(error)) return { changedAt: null, keepHash: null };
+      throw error;
+    }
   },
 
   async completeOnboarding(userId: number) {

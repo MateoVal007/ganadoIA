@@ -29,7 +29,9 @@ services:
       - key: DB_SSL
         value: "true"
       - key: DB_SSL_REJECT_UNAUTHORIZED
-        value: "false"
+        value: "true"
+      - key: DB_SSL_CA_PATH
+        value: database/certs/aiven-ca.pem
       - key: SMTP_HOST
         sync: false
       - key: SMTP_PORT

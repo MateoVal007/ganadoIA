@@ -80,4 +80,7 @@ Consume la misma API que la web sin compartir componentes visuales, porque React
 - **Contraseñas temporales** aleatorias; imágenes solo como mapa de bits (sin SVG).
 - **Resistencia:** pool MySQL configurable (`DB_POOL_LIMIT`) con keep-alive y cierre de ociosas, tiempos máximos en correo y servicios externos, `trust proxy` para Render y cierre ordenado con `SIGTERM` en cada despliegue.
 - **Web:** los paneles pesados se cargan por ruta (`React.lazy`), reduciendo el bundle inicial.
-- **Pendiente:** verificar el certificado TLS de MySQL en producción (`DB_SSL_REJECT_UNAUTHORIZED=true` con `DB_SSL_CA`), revocación de sesiones al cambiar la contraseña (requiere migración) y reemplazar `xlsx`, que no tiene versión corregida en npm.
+- **TLS con MySQL verificado:** `database/certs/aiven-ca.pem` (CA pública del proyecto de Aiven) con `DB_SSL_REJECT_UNAUTHORIZED=true`.
+- **Sesiones:** al cambiar la contraseña se cierran las sesiones de otros dispositivos (la actual sigue abierta); al recuperarla por correo se cierran todas (migración `030`).
+- **Conexiones cortadas:** las lecturas (`SELECT`) se reintentan una vez con otra conexión; las escrituras no, para no duplicarlas.
+- **Pendiente:** reemplazar `xlsx`, que no tiene versión corregida en npm.

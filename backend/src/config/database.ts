@@ -36,6 +36,32 @@ export const rawDatabasePool = mysql.createPool({
   connectTimeout: 10_000,
 });
 
+// Errores de una conexión que el servidor (o la red) cerró: el pool la descarta y abre otra.
+const CONNECTION_ERRORS = new Set(['PROTOCOL_CONNECTION_LOST', 'ECONNRESET', 'EPIPE', 'ETIMEDOUT']);
+const sqlText = (statement: unknown) =>
+  typeof statement === 'string'
+    ? statement
+    : String((statement as { sql?: unknown } | null)?.sql ?? '');
+/** Solo las lecturas se reintentan: repetir una escritura podría guardarla dos veces. */
+const isRead = (statement: unknown) =>
+  /^\s*SELECT\b/i.test(sqlText(statement)) && !/GET_LOCK|RELEASE_LOCK/i.test(sqlText(statement));
+const isConnectionError = (error: unknown) =>
+  typeof error === 'object' &&
+  error !== null &&
+  'code' in error &&
+  CONNECTION_ERRORS.has(String(error.code));
+
+const retryReadOnce =
+  <T extends (...args: never[]) => Promise<unknown>>(run: T) =>
+  async (...args: Parameters<T>) => {
+    try {
+      return await run(...args);
+    } catch (error) {
+      if (!isRead(args[0]) || !isConnectionError(error)) throw error;
+      return run(...args);
+    }
+  };
+
 export const databasePool = new Proxy(rawDatabasePool, {
   get(target, property) {
     const connection = requestTransaction.getStore();
@@ -43,6 +69,8 @@ export const databasePool = new Proxy(rawDatabasePool, {
     if (connection && (property === 'query' || property === 'execute'))
       return connection[property].bind(connection);
     const value = Reflect.get(target, property);
+    if (property === 'query' || property === 'execute')
+      return retryReadOnce((value as (...args: never[]) => Promise<unknown>).bind(target));
     return typeof value === 'function' ? value.bind(target) : value;
   },
 });

@@ -1,4 +1,5 @@
 import type { RequestHandler } from 'express';
+import { bearerToken } from '../middleware/authenticate.js';
 import { AppError } from '../middleware/error-handler.js';
 import {
   changePasswordSchema,
@@ -54,7 +55,12 @@ export const authController = {
     const input = changePasswordSchema.parse(request.body);
     jsonView(
       response,
-      await authService.changePassword(userId(request), input.currentPassword, input.newPassword),
+      await authService.changePassword(
+        userId(request),
+        input.currentPassword,
+        input.newPassword,
+        bearerToken(request),
+      ),
     );
   }) satisfies RequestHandler,
   requestIdentityVerification: (async (request, response) => {
