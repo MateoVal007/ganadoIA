@@ -6,6 +6,19 @@ import { transactionLocks } from '../config/request-transaction.js';
 
 export const normalizePhone = (phone: string) => phone.trim().replace(/[\s-]/g, '');
 
+// Códigos de los países donde opera la app. Un mismo número puede estar guardado con código
+// (+59175985105) o sin él (75985105): ambos se comparan por su parte nacional.
+const COUNTRY_CODES = ['591', '54', '52', '56'];
+const MIN_INTERNATIONAL_DIGITS = 11;
+
+/** Dígitos del número sin el código de país (si lo tiene). */
+export const nationalDigits = (phone: string) => {
+  const digits = phone.replace(/\D/g, '');
+  if (digits.length >= MIN_INTERNATIONAL_DIGITS)
+    for (const code of COUNTRY_CODES) if (digits.startsWith(code)) return digits.slice(code.length);
+  return digits;
+};
+
 /** Serializa registro y edición del mismo teléfono, incluso entre instancias de la API. */
 export async function withUniquePhone<T>(
   phone: string | undefined,
@@ -13,9 +26,9 @@ export async function withUniquePhone<T>(
   write: (connection: PoolConnection, phone: string | null) => Promise<T>,
 ): Promise<T> {
   const normalized = phone ? normalizePhone(phone) : null;
-  const digits = normalized?.replace(/^\+/, '');
+  const national = normalized ? nationalDigits(normalized) : null;
   const connection = await databasePool.getConnection();
-  const lockName = digits ? `ganadoia:phone:${digits}` : null;
+  const lockName = national ? `ganadoia:phone:${national}` : null;
   let locked = false;
   try {
     if (lockName) {
@@ -24,13 +37,15 @@ export async function withUniquePhone<T>(
       ]);
       locked = Number(locks[0]?.acquired) === 1;
       if (!locked) throw new AppError(503, 'No se pudo validar el teléfono. Inténtalo nuevamente.');
-      const [duplicates] = await connection.query<RowDataPacket[]>(
-        `SELECT id FROM users
-         WHERE REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(TRIM(phone), '+', ''), ' ', ''), '-', ''), CHAR(9), ''), CHAR(10), ''), CHAR(13), '') = ?
-         AND deleted_at IS NULL AND (? IS NULL OR id <> ?) LIMIT 1`,
-        [digits, userId, userId],
+      // Candidatos cuyo número termina en la parte nacional; luego se confirma comparando la parte
+      // nacional exacta para no confundir números distintos que solo comparten el final.
+      const [candidates] = await connection.query<RowDataPacket[]>(
+        `SELECT id,phone FROM users
+         WHERE REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(TRIM(phone), '+', ''), ' ', ''), '-', ''), CHAR(9), ''), CHAR(10), ''), CHAR(13), '') LIKE CONCAT('%', ?)
+         AND deleted_at IS NULL AND (? IS NULL OR id <> ?)`,
+        [national, userId, userId],
       );
-      if (duplicates.length) {
+      if (candidates.some((candidate) => nationalDigits(String(candidate.phone)) === national)) {
         throw new AppError(409, 'Ya existe una cuenta con ese teléfono.', 'PHONE_ALREADY_USED');
       }
     }

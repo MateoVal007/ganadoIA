@@ -4,17 +4,21 @@ import { env } from '../config/env.js';
 import { currencyService } from '../services/currency.service.js';
 import { feedingConsumptionService } from '../services/feeding-consumption.service.js';
 import { assertZoneAvailable } from '../services/animal-validation.service.js';
-import {
-  activeAnimals,
-  assertWithinLimit,
-  planLimits,
-} from './plan-limits.model.js';
+import { activeAnimals, assertWithinLimit, planLimits } from './plan-limits.model.js';
 
 const rows = async (sql: string, values: unknown[] = []) => {
   const [result] = await databasePool.query<RowDataPacket[]>(sql, values);
   return result;
 };
-export class OwnerDataError extends Error {}
+export class OwnerDataError extends Error {
+  /** 409 por defecto (conflicto de datos); 403 cuando el usuario no tiene permiso. */
+  constructor(
+    message: string,
+    public readonly statusCode: 403 | 409 = 409,
+  ) {
+    super(message);
+  }
+}
 
 export const ownerDashboardRepository = {
   notifications(userId: number) {
@@ -46,8 +50,10 @@ export const ownerDashboardRepository = {
   },
 
   async data(userId: number, selectedRanchId?: number, lockedOrganizationIds: number[] = []) {
-    const pendingInvitations = await rows(
-      `SELECT i.id,o.name organizationName,r.name ranchName,ro.name role,i.expires_at expiresAt
+    // Invitaciones, ranchos y razas no dependen entre sí: se piden a la vez.
+    const [pendingInvitations, allRanches, breeds] = await Promise.all([
+      rows(
+        `SELECT i.id,o.name organizationName,r.name ranchName,ro.name role,i.expires_at expiresAt
        FROM invitations i
        JOIN users u ON LOWER(u.email)=LOWER(i.email) AND u.id=?
        JOIN organization_users ou ON ou.organization_id=i.organization_id
@@ -57,11 +63,9 @@ export const ownerDashboardRepository = {
        LEFT JOIN roles ro ON ro.id=i.requested_role_id
        WHERE i.status='PENDING' AND i.expires_at>NOW()
        ORDER BY i.created_at DESC`,
-      [userId],
-    );
-    // Los ranchos de organizaciones con la suscripción vencida no se muestran a sus colaboradores.
-    const ranches = (
-      await rows(
+        [userId],
+      ),
+      rows(
         `SELECT o.id organizationId, o.name organizationName,o.owner_user_id ownerUserId,
       o.country organizationCountry,
       CONCAT(owner.first_name,' ',owner.last_name) ownerName,
@@ -77,8 +81,13 @@ export const ownerDashboardRepository = {
         )
       ) ORDER BY r.id ASC`,
         [userId, userId],
-      )
-    ).filter((ranch) => !lockedOrganizationIds.includes(Number(ranch.organizationId)));
+      ),
+      rows('SELECT id,name FROM breeds WHERE is_active=1 ORDER BY name'),
+    ]);
+    // Los ranchos de organizaciones con la suscripción vencida no se muestran a sus colaboradores.
+    const ranches = allRanches.filter(
+      (ranch) => !lockedOrganizationIds.includes(Number(ranch.organizationId)),
+    );
     const current = selectedRanchId
       ? (ranches.find((ranch) => Number(ranch.ranchId) === selectedRanchId) ?? ranches[0])
       : ranches[0];
@@ -86,7 +95,7 @@ export const ownerDashboardRepository = {
       return {
         context: null,
         ranches,
-        breeds: await rows('SELECT id,name FROM breeds WHERE is_active=1 ORDER BY name'),
+        breeds,
         animals: [],
         zones: [],
         weights: [],
@@ -108,143 +117,76 @@ export const ownerDashboardRepository = {
       };
     const organizationId = Number(current.organizationId);
     const ranchId = Number(current.ranchId);
-    // Descuenta del inventario los días de alimentación transcurridos desde la última consulta.
-    await feedingConsumptionService
-      .processDue(ranchId)
-      .catch((error) => console.error('No se pudo registrar el consumo de alimentación:', error));
-    // Al llegar la fecha prevista el tratamiento queda cerrado de forma persistente.
-    await databasePool.execute<ResultSetHeader>(
-      `UPDATE treatments t JOIN animals a ON a.id=t.animal_id
+    // Mantenimiento automático (consumo diario de alimentación y cierre de tratamientos vencidos):
+    // las dos tareas tocan tablas distintas y corren a la vez.
+    const maintenance = Promise.all([
+      // Descuenta del inventario los días de alimentación transcurridos desde la última consulta.
+      feedingConsumptionService
+        .processDue(ranchId)
+        .catch((error) => console.error('No se pudo registrar el consumo de alimentación:', error)),
+      // Al llegar la fecha prevista el tratamiento queda cerrado de forma persistente.
+      databasePool.query<ResultSetHeader>(
+        `UPDATE treatments t JOIN animals a ON a.id=t.animal_id
        SET t.treatment_status='COMPLETED',t.actual_end_date=t.expected_end_date
        WHERE a.ranch_id=? AND t.treatment_status NOT IN ('COMPLETED','CANCELLED')
          AND t.expected_end_date IS NOT NULL AND t.expected_end_date<=CURRENT_DATE`,
-      [ranchId],
-    );
-    const breeds = await rows('SELECT id,name FROM breeds WHERE is_active=1 ORDER BY name');
-    const [
-      animals,
-      zones,
-      weights,
-      movements,
-      treatments,
-      vaccinations,
-      inventory,
-      finances,
-      notifications,
-      collaborators,
-      subscription,
-      vaccines,
-      vaccineCatalog,
-      financialCategories,
-      fieldReports,
-      feedingPlans,
-      feedingRecords,
-    ] = await Promise.all([
-      rows(
-        `SELECT a.id, a.code, a.ear_tag earTag, a.sex,
-        b.name breed, a.birth_date birthDate, a.estimated_value estimatedValue,
-        a.health_status healthStatus,a.created_by createdBy,z.name zone,a.current_zone_id zoneId,
-        (SELECT fp.id FROM feeding_assignments fa JOIN feeding_plans fp ON fp.id=fa.feeding_plan_id
-        WHERE fa.zone_id=a.current_zone_id AND fa.status='ACTIVE' AND fp.status IN ('ACTIVE','PAUSED') ORDER BY fa.id DESC LIMIT 1) feedingPlanId,
-        (SELECT fp.name FROM feeding_assignments fa JOIN feeding_plans fp ON fp.id=fa.feeding_plan_id
-        WHERE fa.zone_id=a.current_zone_id AND fa.status='ACTIVE' AND fp.status IN ('ACTIVE','PAUSED') ORDER BY fa.id DESC LIMIT 1) feedingPlan,
-        (SELECT aw.weight_kg FROM animal_weights aw WHERE aw.animal_id=a.id ORDER BY aw.weighing_date DESC,aw.id DESC LIMIT 1) weight
-        FROM animals a LEFT JOIN breeds b ON b.id=a.breed_id LEFT JOIN zones z ON z.id=a.current_zone_id
-        WHERE a.ranch_id=? AND a.deleted_at IS NULL AND a.animal_status='ACTIVE' ORDER BY a.code`,
         [ranchId],
       ),
-      rows(
-        `SELECT z.id,z.name,z.zone_type zoneType,z.capacity,z.description,z.created_by createdBy,COUNT(a.id) occupancy,
-        (SELECT fp.id FROM feeding_assignments fa JOIN feeding_plans fp ON fp.id=fa.feeding_plan_id
-        WHERE fa.zone_id=z.id AND fa.status='ACTIVE' AND fp.status IN ('ACTIVE','PAUSED') ORDER BY fa.id DESC LIMIT 1) feedingPlanId,
-        (SELECT fp.name FROM feeding_assignments fa JOIN feeding_plans fp ON fp.id=fa.feeding_plan_id
-        WHERE fa.zone_id=z.id AND fa.status='ACTIVE' AND fp.status IN ('ACTIVE','PAUSED') ORDER BY fa.id DESC LIMIT 1) feedingPlan
-        FROM zones z LEFT JOIN animals a ON a.current_zone_id=z.id AND a.animal_status='ACTIVE'
-        WHERE z.ranch_id=? AND z.status='ACTIVE' GROUP BY z.id ORDER BY z.id`,
-        [ranchId],
-      ),
+    ]);
+    // Lecturas que no dependen del mantenimiento: arrancan ya, en paralelo con él.
+    const independentReads = Promise.all([
       rows(
         `SELECT aw.id,a.id animalId,a.code,a.ear_tag earTag,aw.weight_kg weight,aw.weighing_date weighingDate,
-        aw.method,aw.registered_by createdBy,CONCAT(u.first_name,' ',u.last_name) responsible
-        FROM animal_weights aw JOIN animals a ON a.id=aw.animal_id JOIN users u ON u.id=aw.registered_by
-        WHERE a.ranch_id=? ORDER BY aw.weighing_date DESC,aw.id DESC`,
+              aw.method,aw.registered_by createdBy,CONCAT(u.first_name,' ',u.last_name) responsible
+              FROM animal_weights aw JOIN animals a ON a.id=aw.animal_id JOIN users u ON u.id=aw.registered_by
+              WHERE a.ranch_id=? ORDER BY aw.weighing_date DESC,aw.id DESC`,
         [ranchId],
       ),
       rows(
         `SELECT am.id,a.id animalId,a.code,a.ear_tag earTag,b.name breed,oz.name origin,dz.name destination,
-        am.movement_date movementDate,am.reason,am.movement_type movementType
-        FROM animal_movements am JOIN animals a ON a.id=am.animal_id
-        LEFT JOIN breeds b ON b.id=a.breed_id
-        LEFT JOIN zones oz ON oz.id=am.origin_zone_id LEFT JOIN zones dz ON dz.id=am.destination_zone_id
-        WHERE a.ranch_id=? ORDER BY am.movement_date DESC,am.id DESC`,
-        [ranchId],
-      ),
-      rows(
-        `SELECT t.id,a.id animalId,a.code,a.ear_tag earTag,a.sex,b.name breed,
-        a.birth_date birthDate,z.name zone,t.name,t.description,t.observations,
-        t.start_date startDate,
-        t.expected_end_date expectedEndDate,t.actual_end_date actualEndDate,
-        CASE
-          WHEN t.treatment_status NOT IN ('COMPLETED','CANCELLED')
-            AND t.expected_end_date IS NOT NULL AND t.expected_end_date<=CURRENT_DATE
-          THEN 'COMPLETED'
-          ELSE t.treatment_status
-        END status,t.veterinarian_id createdBy,t.updated_at updatedAt
-        FROM treatments t JOIN animals a ON a.id=t.animal_id
-        LEFT JOIN breeds b ON b.id=a.breed_id LEFT JOIN zones z ON z.id=a.current_zone_id
-        WHERE a.ranch_id=? ORDER BY t.updated_at DESC,t.id DESC`,
+              am.movement_date movementDate,am.reason,am.movement_type movementType
+              FROM animal_movements am JOIN animals a ON a.id=am.animal_id
+              LEFT JOIN breeds b ON b.id=a.breed_id
+              LEFT JOIN zones oz ON oz.id=am.origin_zone_id LEFT JOIN zones dz ON dz.id=am.destination_zone_id
+              WHERE a.ranch_id=? ORDER BY am.movement_date DESC,am.id DESC`,
         [ranchId],
       ),
       rows(
         `SELECT va.id,a.code,v.name vaccine,va.application_date applicationDate,
-        va.next_dose_date nextDoseDate,va.dose,va.dose_unit doseUnit,va.application_route route,
-        va.observations,va.completion_status completionStatus,va.completed_at completedAt,
-        va.veterinarian_id createdBy,va.updated_at updatedAt
-        FROM vaccinations va JOIN animals a ON a.id=va.animal_id JOIN vaccines v ON v.id=va.vaccine_id
-        WHERE a.ranch_id=? ORDER BY va.updated_at DESC,va.id DESC`,
+              va.next_dose_date nextDoseDate,va.dose,va.dose_unit doseUnit,va.application_route route,
+              va.observations,va.completion_status completionStatus,va.completed_at completedAt,
+              va.veterinarian_id createdBy,va.updated_at updatedAt
+              FROM vaccinations va JOIN animals a ON a.id=va.animal_id JOIN vaccines v ON v.id=va.vaccine_id
+              WHERE a.ranch_id=? ORDER BY va.updated_at DESC,va.id DESC`,
         [ranchId],
       ),
       rows(
-        `SELECT i.id,i.item_code code,i.name,CASE WHEN i.category='OTHER' THEN COALESCE(i.custom_category,'Otro') ELSE i.category END category,i.unit,i.minimum_stock minimumStock,
-        i.unit_cost unitCost,i.description,i.created_by createdBy,COALESCE(SUM(b.quantity),0) quantity,MIN(b.expiration_date) expirationDate
-        FROM inventory_items i LEFT JOIN inventory_batches b ON b.inventory_item_id=i.id
-        LEFT JOIN warehouses w ON w.id=b.warehouse_id
-        WHERE i.organization_id=? AND i.is_active=1 AND (w.ranch_id=? OR b.id IS NULL)
-        GROUP BY i.id ORDER BY i.item_code`,
-        [organizationId, ranchId],
-      ),
-      rows(
         `SELECT ft.id,fc.name category,ft.transaction_type type,ft.amount,ft.currency,
-        ft.transaction_date transactionDate,ft.description,ft.registered_by createdBy
-        FROM financial_transactions ft JOIN financial_categories fc ON fc.id=ft.category_id
-        WHERE ft.organization_id=? AND (ft.ranch_id=? OR ft.ranch_id IS NULL)
-        ORDER BY ft.transaction_date DESC LIMIT 100`,
+              ft.transaction_date transactionDate,ft.description,ft.registered_by createdBy
+              FROM financial_transactions ft JOIN financial_categories fc ON fc.id=ft.category_id
+              WHERE ft.organization_id=? AND (ft.ranch_id=? OR ft.ranch_id IS NULL)
+              ORDER BY ft.transaction_date DESC LIMIT 100`,
         [organizationId, ranchId],
-      ),
-      rows(
-        `SELECT id,title,body,notification_type type,is_read isRead,created_at createdAt
-        FROM notifications WHERE user_id=? ORDER BY created_at DESC LIMIT 50`,
-        [userId],
       ),
       rows(
         `SELECT ou.id,ou.user_id userId,CONCAT(u.first_name,' ',u.last_name) name,u.email,u.profile_image_data profileImageData,
-        COALESCE(GROUP_CONCAT(DISTINCT ro.name),'Colaborador') role,
-        CASE WHEN u.email_verified_at IS NULL THEN 'PENDING' ELSE ou.status END status,
-        u.updated_at lastAccess
-        FROM organization_users ou JOIN users u ON u.id=ou.user_id
-        LEFT JOIN user_roles ur ON ur.organization_user_id=ou.id LEFT JOIN roles ro ON ro.id=ur.role_id
-        WHERE ou.organization_id=? AND ou.status IN ('ACTIVE','INVITED')
-        GROUP BY ou.id ORDER BY FIELD(ou.status,'INVITED','ACTIVE'),u.first_name`,
+              COALESCE(GROUP_CONCAT(DISTINCT ro.name),'Colaborador') role,
+              CASE WHEN u.email_verified_at IS NULL THEN 'PENDING' ELSE ou.status END status,
+              u.updated_at lastAccess
+              FROM organization_users ou JOIN users u ON u.id=ou.user_id
+              LEFT JOIN user_roles ur ON ur.organization_user_id=ou.id LEFT JOIN roles ro ON ro.id=ur.role_id
+              WHERE ou.organization_id=? AND ou.status IN ('ACTIVE','INVITED')
+              GROUP BY ou.id ORDER BY FIELD(ou.status,'INVITED','ACTIVE'),u.first_name`,
         [organizationId],
       ),
       rows(
         `SELECT s.id,p.name plan,p.code planCode,p.card_color cardColor,p.card_metallic cardMetallic,
-        s.billing_period billingPeriod,s.start_date startDate,
-        s.end_date endDate,s.next_billing_date nextBillingDate,s.currency,s.status,
-        s.cancel_at_period_end cancelAtPeriodEnd,s.stripe_subscription_id IS NOT NULL managedByStripe,
-        JSON_OBJECTAGG(pl.limit_code,pl.limit_value) limits
-        FROM subscriptions s JOIN plans p ON p.id=s.plan_id LEFT JOIN plan_limits pl ON pl.plan_id=p.id
-        WHERE s.organization_id=? AND s.status IN ('TRIAL','ACTIVE','PAYMENT_FAILED') GROUP BY s.id ORDER BY s.id DESC LIMIT 1`,
+              s.billing_period billingPeriod,s.start_date startDate,
+              s.end_date endDate,s.next_billing_date nextBillingDate,s.currency,s.status,
+              s.cancel_at_period_end cancelAtPeriodEnd,s.stripe_subscription_id IS NOT NULL managedByStripe,
+              JSON_OBJECTAGG(pl.limit_code,pl.limit_value) limits
+              FROM subscriptions s JOIN plans p ON p.id=s.plan_id LEFT JOIN plan_limits pl ON pl.plan_id=p.id
+              WHERE s.organization_id=? AND s.status IN ('TRIAL','ACTIVE','PAYMENT_FAILED') GROUP BY s.id ORDER BY s.id DESC LIMIT 1`,
         [organizationId],
       ),
       rows(
@@ -260,35 +202,109 @@ export const ownerDashboardRepository = {
         `SELECT fr.id,fr.description,fr.image_data imageData,fr.created_at createdAt,fr.submitted_by createdBy,CONCAT(u.first_name,' ',u.last_name) author FROM field_reports fr JOIN users u ON u.id=fr.submitted_by WHERE fr.ranch_id=? ORDER BY fr.created_at DESC LIMIT 100`,
         [ranchId],
       ),
-      rows(
-        `SELECT fp.id,fp.name,fp.description,fp.objective,fp.start_date startDate,fp.end_date endDate,fp.status,fp.created_by createdBy,
-         (SELECT JSON_ARRAYAGG(JSON_OBJECT('inventoryItemId',fpi.inventory_item_id,'name',i.name,'unit',i.unit,
-           'dailyQuantity',fpi.daily_quantity_per_animal,'unitCost',i.unit_cost))
-          FROM feeding_plan_items fpi JOIN inventory_items i ON i.id=fpi.inventory_item_id
-          WHERE fpi.feeding_plan_id=fp.id) items,
-         (SELECT JSON_ARRAYAGG(JSON_OBJECT('zoneId',z.id,'name',z.name,'headcount',
-           (SELECT COUNT(*) FROM animals a WHERE a.current_zone_id=z.id AND a.animal_status='ACTIVE' AND a.deleted_at IS NULL)))
-          FROM feeding_assignments zfa JOIN zones z ON z.id=zfa.zone_id
-          WHERE zfa.feeding_plan_id=fp.id AND zfa.status='ACTIVE') zones
-         FROM feeding_plans fp
-         WHERE fp.organization_id=? AND EXISTS (
-           SELECT 1 FROM feeding_assignments fa WHERE fa.feeding_plan_id=fp.id AND fa.ranch_id=?
-         ) ORDER BY fp.id DESC`,
-        [organizationId, ranchId],
-      ),
-      rows(
-        `SELECT fri.id,DATE_FORMAT(fr.record_date,'%Y-%m-%d') recordDate,fp.name plan,z.name zone,
-         i.name item,fri.delivered_quantity quantity,i.unit,
-         ROUND(fri.delivered_quantity*fri.unit_cost,2) cost
-         FROM feeding_record_items fri JOIN feeding_records fr ON fr.id=fri.feeding_record_id
-         JOIN feeding_assignments fa ON fa.id=fr.feeding_assignment_id
-         JOIN feeding_plans fp ON fp.id=fa.feeding_plan_id
-         LEFT JOIN zones z ON z.id=fa.zone_id
-         JOIN inventory_items i ON i.id=fri.inventory_item_id
-         WHERE fa.ranch_id=? ORDER BY fr.record_date DESC,fri.id DESC LIMIT 100`,
-        [ranchId],
-      ),
     ]);
+    // Lecturas que reflejan el mantenimiento (inventario, alimentación, tratamientos, avisos):
+    // esperan a que termine para devolver los datos ya actualizados, como antes.
+    const dependentReads = maintenance.then(() =>
+      Promise.all([
+        rows(
+          `SELECT a.id, a.code, a.ear_tag earTag, a.sex,
+                b.name breed, a.birth_date birthDate, a.estimated_value estimatedValue,
+                a.health_status healthStatus,a.created_by createdBy,z.name zone,a.current_zone_id zoneId,
+                (SELECT fp.id FROM feeding_assignments fa JOIN feeding_plans fp ON fp.id=fa.feeding_plan_id
+                WHERE fa.zone_id=a.current_zone_id AND fa.status='ACTIVE' AND fp.status IN ('ACTIVE','PAUSED') ORDER BY fa.id DESC LIMIT 1) feedingPlanId,
+                (SELECT fp.name FROM feeding_assignments fa JOIN feeding_plans fp ON fp.id=fa.feeding_plan_id
+                WHERE fa.zone_id=a.current_zone_id AND fa.status='ACTIVE' AND fp.status IN ('ACTIVE','PAUSED') ORDER BY fa.id DESC LIMIT 1) feedingPlan,
+                (SELECT aw.weight_kg FROM animal_weights aw WHERE aw.animal_id=a.id ORDER BY aw.weighing_date DESC,aw.id DESC LIMIT 1) weight
+                FROM animals a LEFT JOIN breeds b ON b.id=a.breed_id LEFT JOIN zones z ON z.id=a.current_zone_id
+                WHERE a.ranch_id=? AND a.deleted_at IS NULL AND a.animal_status='ACTIVE' ORDER BY a.code`,
+          [ranchId],
+        ),
+        rows(
+          `SELECT z.id,z.name,z.zone_type zoneType,z.capacity,z.description,z.created_by createdBy,COUNT(a.id) occupancy,
+                (SELECT fp.id FROM feeding_assignments fa JOIN feeding_plans fp ON fp.id=fa.feeding_plan_id
+                WHERE fa.zone_id=z.id AND fa.status='ACTIVE' AND fp.status IN ('ACTIVE','PAUSED') ORDER BY fa.id DESC LIMIT 1) feedingPlanId,
+                (SELECT fp.name FROM feeding_assignments fa JOIN feeding_plans fp ON fp.id=fa.feeding_plan_id
+                WHERE fa.zone_id=z.id AND fa.status='ACTIVE' AND fp.status IN ('ACTIVE','PAUSED') ORDER BY fa.id DESC LIMIT 1) feedingPlan
+                FROM zones z LEFT JOIN animals a ON a.current_zone_id=z.id AND a.animal_status='ACTIVE'
+                WHERE z.ranch_id=? AND z.status='ACTIVE' GROUP BY z.id ORDER BY z.id`,
+          [ranchId],
+        ),
+        rows(
+          `SELECT t.id,a.id animalId,a.code,a.ear_tag earTag,a.sex,b.name breed,
+                a.birth_date birthDate,z.name zone,t.name,t.description,t.observations,
+                t.start_date startDate,
+                t.expected_end_date expectedEndDate,t.actual_end_date actualEndDate,
+                CASE
+                  WHEN t.treatment_status NOT IN ('COMPLETED','CANCELLED')
+                    AND t.expected_end_date IS NOT NULL AND t.expected_end_date<=CURRENT_DATE
+                  THEN 'COMPLETED'
+                  ELSE t.treatment_status
+                END status,t.veterinarian_id createdBy,t.updated_at updatedAt
+                FROM treatments t JOIN animals a ON a.id=t.animal_id
+                LEFT JOIN breeds b ON b.id=a.breed_id LEFT JOIN zones z ON z.id=a.current_zone_id
+                WHERE a.ranch_id=? ORDER BY t.updated_at DESC,t.id DESC`,
+          [ranchId],
+        ),
+        rows(
+          `SELECT i.id,i.item_code code,i.name,CASE WHEN i.category='OTHER' THEN COALESCE(i.custom_category,'Otro') ELSE i.category END category,i.unit,i.minimum_stock minimumStock,
+                i.unit_cost unitCost,i.description,i.created_by createdBy,COALESCE(SUM(b.quantity),0) quantity,MIN(b.expiration_date) expirationDate
+                FROM inventory_items i LEFT JOIN inventory_batches b ON b.inventory_item_id=i.id
+                LEFT JOIN warehouses w ON w.id=b.warehouse_id
+                WHERE i.organization_id=? AND i.is_active=1 AND (w.ranch_id=? OR b.id IS NULL)
+                GROUP BY i.id ORDER BY i.item_code`,
+          [organizationId, ranchId],
+        ),
+        rows(
+          `SELECT id,title,body,notification_type type,is_read isRead,created_at createdAt
+                FROM notifications WHERE user_id=? ORDER BY created_at DESC LIMIT 50`,
+          [userId],
+        ),
+        rows(
+          `SELECT fp.id,fp.name,fp.description,fp.objective,fp.start_date startDate,fp.end_date endDate,fp.status,fp.created_by createdBy,
+                 (SELECT JSON_ARRAYAGG(JSON_OBJECT('inventoryItemId',fpi.inventory_item_id,'name',i.name,'unit',i.unit,
+                   'dailyQuantity',fpi.daily_quantity_per_animal,'unitCost',i.unit_cost))
+                  FROM feeding_plan_items fpi JOIN inventory_items i ON i.id=fpi.inventory_item_id
+                  WHERE fpi.feeding_plan_id=fp.id) items,
+                 (SELECT JSON_ARRAYAGG(JSON_OBJECT('zoneId',z.id,'name',z.name,'headcount',
+                   (SELECT COUNT(*) FROM animals a WHERE a.current_zone_id=z.id AND a.animal_status='ACTIVE' AND a.deleted_at IS NULL)))
+                  FROM feeding_assignments zfa JOIN zones z ON z.id=zfa.zone_id
+                  WHERE zfa.feeding_plan_id=fp.id AND zfa.status='ACTIVE') zones
+                 FROM feeding_plans fp
+                 WHERE fp.organization_id=? AND EXISTS (
+                   SELECT 1 FROM feeding_assignments fa WHERE fa.feeding_plan_id=fp.id AND fa.ranch_id=?
+                 ) ORDER BY fp.id DESC`,
+          [organizationId, ranchId],
+        ),
+        rows(
+          `SELECT fri.id,DATE_FORMAT(fr.record_date,'%Y-%m-%d') recordDate,fp.name plan,z.name zone,
+                 i.name item,fri.delivered_quantity quantity,i.unit,
+                 ROUND(fri.delivered_quantity*fri.unit_cost,2) cost
+                 FROM feeding_record_items fri JOIN feeding_records fr ON fr.id=fri.feeding_record_id
+                 JOIN feeding_assignments fa ON fa.id=fr.feeding_assignment_id
+                 JOIN feeding_plans fp ON fp.id=fa.feeding_plan_id
+                 LEFT JOIN zones z ON z.id=fa.zone_id
+                 JOIN inventory_items i ON i.id=fri.inventory_item_id
+                 WHERE fa.ranch_id=? ORDER BY fr.record_date DESC,fri.id DESC LIMIT 100`,
+          [ranchId],
+        ),
+      ]),
+    );
+    const [
+      [
+        weights,
+        movements,
+        vaccinations,
+        finances,
+        collaborators,
+        subscription,
+        vaccines,
+        vaccineCatalog,
+        financialCategories,
+        fieldReports,
+      ],
+      [animals, zones, treatments, inventory, notifications, feedingPlans, feedingRecords],
+    ] = await Promise.all([independentReads, dependentReads]);
     return {
       context: current,
       ranches,
@@ -340,7 +356,8 @@ export const ownerDashboardRepository = {
         [userId],
       );
       const organizationId = Number(organizations[0]?.id);
-      if (!organizationId) throw new OwnerDataError('Solo el propietario puede cambiar el plan.');
+      if (!organizationId)
+        throw new OwnerDataError('Solo el propietario puede cambiar el plan.', 403);
       const [ranches] = await connection.query<RowDataPacket[]>(
         "SELECT country FROM ranches WHERE id=? AND organization_id=? AND status='ACTIVE' AND deleted_at IS NULL LIMIT 1",
         [ranchId, organizationId],
@@ -416,7 +433,7 @@ export const ownerDashboardRepository = {
          )) AND r.id=? ORDER BY r.id LIMIT 1`,
         [userId, userId, selectedRanchId],
       );
-      if (!context[0]) throw new OwnerDataError('El usuario no tiene un rancho activo.');
+      if (!context[0]) throw new OwnerDataError('El usuario no tiene un rancho activo.', 403);
       // Límite de animales del plan: se bloquea la organización para que dos cargas a la vez
       // no puedan pasarse del límite.
       const organizationId = Number(context[0].organizationId);
@@ -508,7 +525,7 @@ export const ownerDashboardRepository = {
       [userId, userId, input.ranchId],
     );
     if (!context[0])
-      throw new OwnerDataError('No tienes permiso para registrar zonas en este rancho.');
+      throw new OwnerDataError('No tienes permiso para registrar zonas en este rancho.', 403);
     const [duplicate] = await databasePool.query<RowDataPacket[]>(
       "SELECT id FROM zones WHERE ranch_id=? AND LOWER(name)=LOWER(?) AND status='ACTIVE' LIMIT 1",
       [context[0].ranchId, input.name],

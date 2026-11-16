@@ -107,7 +107,7 @@ export const ownerDashboardController = {
         ),
       );
     } catch (error) {
-      if (error instanceof OwnerDataError) throw new AppError(409, error.message);
+      if (error instanceof OwnerDataError) throw new AppError(error.statusCode, error.message);
       throw error;
     }
   }) satisfies RequestHandler,
@@ -120,7 +120,7 @@ export const ownerDashboardController = {
         201,
       );
     } catch (error) {
-      if (error instanceof OwnerDataError) throw new AppError(409, error.message);
+      if (error instanceof OwnerDataError) throw new AppError(error.statusCode, error.message);
       throw error;
     }
   }) satisfies RequestHandler,
@@ -157,7 +157,7 @@ export const ownerDashboardController = {
         201,
       );
     } catch (error) {
-      if (error instanceof OwnerDataError) throw new AppError(409, error.message);
+      if (error instanceof OwnerDataError) throw new AppError(error.statusCode, error.message);
       throw error;
     }
   }) satisfies RequestHandler,

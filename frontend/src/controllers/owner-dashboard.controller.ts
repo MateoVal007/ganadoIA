@@ -1,3 +1,4 @@
+import axios from 'axios';
 import { apiClient } from '../infrastructure/api/client';
 import { persistentSession } from '../models/session.model';
 
@@ -45,12 +46,20 @@ export const ownerDashboardApi = {
     ).data;
   },
   async data(ranchId?: number) {
-    return (
-      await apiClient.get<OwnerData>('/owner/data', {
+    // Es la consulta más pesada del panel: tiene más tiempo que el resto y, si no llega respuesta
+    // (red lenta o base recién encendida), se reintenta una vez antes de mostrar el error.
+    const request = () =>
+      apiClient.get<OwnerData>('/owner/data', {
         ...authenticated(),
         params: ranchId ? { ranchId } : undefined,
-      })
-    ).data;
+        timeout: 30_000,
+      });
+    try {
+      return (await request()).data;
+    } catch (error) {
+      if (axios.isAxiosError(error) && !error.response) return (await request()).data;
+      throw error;
+    }
   },
   async markNotificationsRead() {
     return (

@@ -1,6 +1,7 @@
 import cors from 'cors';
 import express from 'express';
 import { env } from './config/env.js';
+import { compressJson } from './middleware/compression.js';
 import { errorHandler, notFoundHandler } from './middleware/error-handler.js';
 import { rateLimit } from './middleware/rate-limit.js';
 import { securityHeaders } from './middleware/security-headers.js';
@@ -34,6 +35,7 @@ export const createApp = () => {
     billingWebhookHandler,
   );
   app.use(express.json({ limit: '5mb' }));
+  app.use(compressJson);
   // Límite general por IP: corta ráfagas abusivas sin afectar el uso normal de la app.
   app.use('/api', rateLimit({ windowMs: 60_000, max: env.RATE_LIMIT_PER_MINUTE }));
   app.use('/api', apiRouter);

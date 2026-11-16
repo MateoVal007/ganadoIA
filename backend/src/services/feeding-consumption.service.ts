@@ -261,13 +261,14 @@ export const feedingConsumptionService = {
     for (const { id } of assignments) {
       for (const alert of await processAssignment(Number(id))) await notifyShortage(alert);
     }
+    // query (no execute): una sola ida y vuelta a la base en lugar de preparar y ejecutar.
     // Las asignaciones cuya fecha final ya pasó quedan completadas, y también el plan si no le queda ninguna activa.
-    await databasePool.execute(
+    await databasePool.query(
       `UPDATE feeding_assignments SET status='COMPLETED'
        WHERE status='ACTIVE' AND end_date IS NOT NULL AND end_date<CURDATE() ${ranchId ? 'AND ranch_id=?' : ''}`,
       ranchId ? [ranchId] : [],
     );
-    await databasePool.execute(
+    await databasePool.query(
       `UPDATE feeding_plans fp SET fp.status='COMPLETED'
        WHERE fp.status='ACTIVE' AND fp.end_date IS NOT NULL AND fp.end_date<CURDATE()
        AND NOT EXISTS (SELECT 1 FROM feeding_assignments fa WHERE fa.feeding_plan_id=fp.id AND fa.status='ACTIVE')`,
