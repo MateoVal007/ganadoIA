@@ -12,6 +12,7 @@ import {
   verifyCodeSchema,
 } from '../validators/auth.schemas.js';
 import { authService } from '../services/auth.service.js';
+import { sessionService } from '../services/session.service.js';
 import { emptyView, jsonView } from '../views/json.view.js';
 
 const userId = (request: Parameters<RequestHandler>[0]) => {
@@ -38,7 +39,13 @@ export const authController = {
     const input = loginSchema.parse(request.body);
     jsonView(response, await authService.login(input.email, input.password));
   }) satisfies RequestHandler,
-  logout: ((_request, response) => emptyView(response)) satisfies RequestHandler,
+  // El token deja de valer también en el servidor (no solo se borra del dispositivo).
+  logout: (async (request, response) => {
+    const token = bearerToken(request);
+    if (token && request.auth?.sub)
+      await sessionService.revokeToken(Number(request.auth.sub), token, request.auth.exp);
+    emptyView(response);
+  }) satisfies RequestHandler,
   requestPasswordReset: (async (request, response) => {
     const input = emailSchema.parse(request.body);
     jsonView(response, await authService.requestPasswordReset(input.email));

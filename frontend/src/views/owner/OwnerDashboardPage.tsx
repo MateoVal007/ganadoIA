@@ -63,6 +63,7 @@ import { useMobileNav } from '../../hooks/useMobileNav';
 import { PageSkeleton } from '../components/PageSkeleton';
 import logoMark from '../../assets/brand/logo-mark.png';
 import { ownerNavigation, type OwnerSection } from '../../models/owner-dashboard.model';
+import { authApi } from '../../controllers/auth.controller';
 import { persistentSession } from '../../models/session.model';
 import type { AuthUser } from '../../models/auth.model';
 import { ranchLocations } from '../../models/ranch-locations.model';
@@ -5460,7 +5461,7 @@ export function OwnerDashboardPage() {
             </span>
             <button
               onClick={() => {
-                persistentSession.clear();
+                authApi.logout();
                 navigate('/');
               }}
             >

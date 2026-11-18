@@ -103,7 +103,7 @@ export function SecurityPage() {
         <button className={styles.button}>Verificar identidad</button>
       </form>
       <p>
-        <Link className={styles.link} to="/" onClick={() => persistentSession.clear()}>
+        <Link className={styles.link} to="/" onClick={() => authApi.logout()}>
           Cerrar sesión
         </Link>
       </p>

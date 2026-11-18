@@ -10,6 +10,7 @@ import {
   type SubscriptionAccess,
 } from '../../controllers/billing.controller';
 import { ownerDashboardApi } from '../../controllers/owner-dashboard.controller';
+import { authApi } from '../../controllers/auth.controller';
 import { persistentSession } from '../../models/session.model';
 import { getFormError } from '../auth/form-error';
 import styles from './Commerce.module.css';
@@ -85,7 +86,7 @@ export function ExpiredSubscriptionPage() {
   };
 
   const logout = () => {
-    persistentSession.clear();
+    authApi.logout();
     navigate('/', { replace: true });
   };
 

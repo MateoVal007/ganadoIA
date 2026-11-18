@@ -19,6 +19,8 @@ import {
 } from './code-delivery.service.js';
 
 const BCRYPT_ROUNDS = 12;
+// Hash de referencia para que el login tarde lo mismo exista o no el correo (no revela cuentas).
+const dummyPasswordHash = bcrypt.hash(crypto.randomBytes(16).toString('hex'), BCRYPT_ROUNDS);
 
 const publicUser = async (user: UserRecord) => ({
   id: user.id,
@@ -129,6 +131,7 @@ export const authService = {
       !!user &&
       ((await bcrypt.compare(password, user.password_hash)) ||
         (trimmed !== password && (await bcrypt.compare(trimmed, user.password_hash))));
+    if (!user) await bcrypt.compare(password, await dummyPasswordHash);
     if (!user || !matches) {
       throw new AppError(401, 'Correo o contraseña incorrectos.');
     }

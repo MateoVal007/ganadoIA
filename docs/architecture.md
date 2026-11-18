@@ -83,4 +83,7 @@ Consume la misma API que la web sin compartir componentes visuales, porque React
 - **TLS con MySQL verificado:** `database/certs/aiven-ca.pem` (CA pública del proyecto de Aiven) con `DB_SSL_REJECT_UNAUTHORIZED=true`.
 - **Sesiones:** al cambiar la contraseña se cierran las sesiones de otros dispositivos (la actual sigue abierta); al recuperarla por correo se cierran todas (migración `030`).
 - **Conexiones cortadas:** las lecturas (`SELECT`) se reintentan una vez con otra conexión; las escrituras no, para no duplicarlas.
+- **Sesiones (2):** "Cerrar sesión" anula el token en el servidor (migración `031`, tabla `revoked_sessions` con la huella SHA-256); las sesiones de cuentas desactivadas o eliminadas dejan de valer; el login tarda lo mismo exista o no el correo.
+- **Panel admin:** `/api/admin` exige rol de administrador de plataforma a nivel de ruta (`middleware/require-platform-admin.ts`), además de la comprobación en cada operación del modelo, con límite propio de 120 peticiones por minuto.
+- **XSS:** la web compilada incluye una política CSP (`frontend/vite.config.ts`) que solo permite scripts propios y de Stripe. No hay claves secretas en el navegador: Gemini, Stripe (secreta), Brevo y MySQL viven solo en la API.
 - **Pendiente:** reemplazar `xlsx`, que no tiene versión corregida en npm.

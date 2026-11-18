@@ -28,6 +28,7 @@ import {
   platformAdminApi,
   type PlatformAdminData,
 } from '../../controllers/platform-admin.controller';
+import { authApi } from '../../controllers/auth.controller';
 import { persistentSession } from '../../models/session.model';
 import { getFormError } from '../auth/form-error';
 import { FeedbackToast } from '../components/FeedbackToast';
@@ -622,7 +623,7 @@ export function PlatformAdminPage() {
             <ThemeToggle />
             <button
               onClick={() => {
-                persistentSession.clear();
+                authApi.logout();
                 navigate('/');
               }}
             >

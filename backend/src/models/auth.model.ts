@@ -9,11 +9,19 @@ import { withUniquePhone } from '../services/phone-validation.service.js';
 type UserRow = RowDataPacket & UserRecord;
 type CodeRow = RowDataPacket & AuthCodeRecord;
 
+// Columna o tabla de una migración aún no aplicada (030/031): la API sigue funcionando sin ella.
 const isMissingColumn = (error: unknown) =>
   typeof error === 'object' &&
   error !== null &&
   'code' in error &&
-  error.code === 'ER_BAD_FIELD_ERROR';
+  (error.code === 'ER_BAD_FIELD_ERROR' || error.code === 'ER_NO_SUCH_TABLE');
+
+export interface SessionState {
+  active: boolean;
+  changedAt: number | null;
+  keepHash: string | null;
+  revoked: boolean;
+}
 
 export const authRepository = {
   async cleanupStaleUnverifiedUsers() {
@@ -226,23 +234,54 @@ export const authRepository = {
     }
   },
 
-  /** Fecha (segundos Unix) del último cambio de contraseña y la sesión que se conservó. */
-  async sessionRevocation(
-    userId: number,
-  ): Promise<{ changedAt: number | null; keepHash: string | null }> {
+  /**
+   * Estado que decide si una sesión sigue valiendo: cuenta activa, último cambio de contraseña
+   * (segundos Unix), sesión que se conservó en ese cambio y si este token se cerró con logout.
+   * Si faltan las migraciones 030/031 solo se comprueba que la cuenta siga activa.
+   */
+  async sessionState(userId: number, tokenHash: string): Promise<SessionState> {
     try {
       const [rows] = await databasePool.query<RowDataPacket[]>(
-        'SELECT UNIX_TIMESTAMP(password_changed_at) changedAt, session_keep_hash keepHash FROM users WHERE id = ? LIMIT 1',
+        `SELECT u.status, u.deleted_at IS NOT NULL deleted,
+           UNIX_TIMESTAMP(u.password_changed_at) changedAt, u.session_keep_hash keepHash,
+           EXISTS(SELECT 1 FROM revoked_sessions rs WHERE rs.token_hash = ?) revoked
+         FROM users u WHERE u.id = ? LIMIT 1`,
+        [tokenHash, userId],
+      );
+      const row = rows[0];
+      return {
+        active: Boolean(row) && row?.status === 'ACTIVE' && !Number(row?.deleted),
+        changedAt: row?.changedAt == null ? null : Number(row.changedAt),
+        keepHash: row?.keepHash ? String(row.keepHash) : null,
+        revoked: Boolean(Number(row?.revoked ?? 0)),
+      };
+    } catch (error) {
+      if (!isMissingColumn(error)) throw error;
+      const [rows] = await databasePool.query<RowDataPacket[]>(
+        'SELECT status, deleted_at IS NOT NULL deleted FROM users WHERE id = ? LIMIT 1',
         [userId],
       );
       const row = rows[0];
       return {
-        changedAt: row?.changedAt == null ? null : Number(row.changedAt),
-        keepHash: row?.keepHash ? String(row.keepHash) : null,
+        active: Boolean(row) && row?.status === 'ACTIVE' && !Number(row?.deleted),
+        changedAt: null,
+        keepHash: null,
+        revoked: false,
       };
+    }
+  },
+
+  /** Cierra una sesión concreta (logout) hasta su expiración y limpia las ya vencidas. */
+  async revokeToken(userId: number, tokenHash: string, expiresAt: number) {
+    try {
+      await databasePool.query(
+        'INSERT IGNORE INTO revoked_sessions (token_hash, user_id, expires_at) VALUES (?, ?, FROM_UNIXTIME(?))',
+        [tokenHash, userId, expiresAt],
+      );
+      await databasePool.query('DELETE FROM revoked_sessions WHERE expires_at < NOW() LIMIT 500');
     } catch (error) {
-      if (isMissingColumn(error)) return { changedAt: null, keepHash: null };
-      throw error;
+      if (!isMissingColumn(error)) throw error;
+      console.warn('Falta la migración 031: el logout no se registró en el servidor.');
     }
   },
 

@@ -13,6 +13,15 @@ async function requireAdmin(userId: number) {
 }
 
 export const platformAdminRepository = {
+  /** Administrador de plataforma activo (no agente de soporte). */
+  async isActiveAdmin(userId: number) {
+    const [rows] = await databasePool.query<RowDataPacket[]>(
+      "SELECT id FROM platform_admins WHERE user_id=? AND admin_type<>'SUPPORT' AND is_active=1 LIMIT 1",
+      [userId],
+    );
+    return Boolean(rows[0]);
+  },
+
   async data(userId: number) {
     await requireAdmin(userId);
     const [clients, plans, subscriptions, payments, tickets, supportAgents] = await Promise.all([

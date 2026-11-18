@@ -67,6 +67,20 @@ export const authApi = {
       )
     ).data;
   },
+  /**
+   * Cierra la sesión también en el servidor (el token deja de servir) y luego en este navegador.
+   * keepalive: el aviso llega aunque la página cambie enseguida; si falla, igual se cierra aquí.
+   */
+  logout() {
+    const token = persistentSession.token();
+    if (token)
+      void fetch(`${apiClient.defaults.baseURL}/auth/logout`, {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${token}` },
+        keepalive: true,
+      }).catch(() => undefined);
+    persistentSession.clear();
+  },
 };
 
 function authenticated() {

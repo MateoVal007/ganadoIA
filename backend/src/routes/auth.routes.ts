@@ -43,7 +43,7 @@ authRouter.post(
   asyncHandler(authController.resendEmailVerification),
 );
 authRouter.post('/login', credentialLimit, asyncHandler(authController.login));
-authRouter.post('/logout', authenticate, authController.logout);
+authRouter.post('/logout', authenticate, asyncHandler(authController.logout));
 authRouter.post(
   '/password/forgot',
   mailPerIpLimit,
