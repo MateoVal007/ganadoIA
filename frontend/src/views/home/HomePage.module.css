@@ -567,6 +567,11 @@
 :global(:root[data-theme='dark']) .footer {
   background-color: #0e1512;
 }
+:global(:root[data-theme='dark']) .download {
+  border-color: rgb(139 224 178 / 32%);
+  background: #16251e;
+  color: #8be0b2;
+}
 :global(:root[data-theme='dark']) .cta h2 {
   color: #fff !important;
 }

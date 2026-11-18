@@ -12,6 +12,7 @@ import { Link } from 'react-router-dom';
 import hero from '../../assets/cattle-hero.jpg';
 import logoMark from '../../assets/brand/logo-mark.png';
 import styles from './HomePage.module.css';
+import { ThemeToggle } from '../components/ThemeToggle';
 
 const services = [
   [
@@ -62,6 +63,7 @@ export function HomePage() {
             <Link to="/planes">Planes</Link>
           </nav>
           <div className={styles.navActions}>
+            <ThemeToggle />
             <Link className={styles.login} to="/login">
               Ingresar
             </Link>

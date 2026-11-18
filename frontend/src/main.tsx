@@ -5,10 +5,10 @@ import '@fontsource-variable/geist';
 import '@fontsource-variable/source-serif-4';
 import './index.css';
 import App from './App.tsx';
+import { startAutomaticTheme } from './models/theme.model';
 
-const savedTheme = localStorage.getItem('ganadoia-theme') === 'dark' ? 'dark' : 'light';
-document.documentElement.dataset.theme = savedTheme;
-document.documentElement.style.colorScheme = savedTheme;
+// Tema automático (oscuro de 19:00 a 7:00) salvo que el usuario haya elegido otro con el botón.
+startAutomaticTheme();
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
