@@ -1,6 +1,7 @@
 import { lazy, Suspense } from 'react';
 import { Navigate, Route, Routes } from 'react-router-dom';
 import { PageSkeleton } from './views/components/PageSkeleton';
+import { ServerWakeNotice } from './views/components/ServerWakeNotice';
 import { LoginPage } from './views/auth/LoginPage';
 import { FirstAccessPage } from './views/auth/FirstAccessPage';
 import { RecoveryPage } from './views/auth/RecoveryPage';
@@ -53,27 +54,30 @@ function SessionEntry() {
 
 function App() {
   return (
-    <Suspense fallback={<PageSkeleton label="Cargando…" />}>
-      <Routes>
-        <Route path="/" element={<SessionEntry />} />
-        <Route path="/planes" element={<PlansPage />} />
-        <Route path="/login" element={<LoginPage />} />
-        <Route path="/primer-acceso" element={<FirstAccessPage />} />
-        <Route path="/registro" element={<RegisterPage />} />
-        <Route path="/pago" element={<PaymentPage />} />
-        <Route path="/pago-completado" element={<PaymentSuccessPage />} />
-        <Route path="/cambiar-plan" element={<ChangePlanPaymentPage />} />
-        <Route path="/suscripcion-vencida" element={<ExpiredSubscriptionPage />} />
-        <Route path="/activar-prueba" element={<TrialPaymentPage />} />
-        <Route path="/configuracion-inicial" element={<OnboardingPage />} />
-        <Route path="/recuperar-contrasena" element={<RecoveryPage />} />
-        <Route path="/security" element={<SecurityPage />} />
-        <Route path="/propietario/:section?" element={<OwnerDashboardPage />} />
-        <Route path="/admin/:section?" element={<PlatformAdminPage />} />
-        <Route path="/soporte/:section?" element={<SupportDashboardPage />} />
-        <Route path="*" element={<Navigate to="/login" replace />} />
-      </Routes>
-    </Suspense>
+    <>
+      <ServerWakeNotice />
+      <Suspense fallback={<PageSkeleton label="Cargando…" />}>
+        <Routes>
+          <Route path="/" element={<SessionEntry />} />
+          <Route path="/planes" element={<PlansPage />} />
+          <Route path="/login" element={<LoginPage />} />
+          <Route path="/primer-acceso" element={<FirstAccessPage />} />
+          <Route path="/registro" element={<RegisterPage />} />
+          <Route path="/pago" element={<PaymentPage />} />
+          <Route path="/pago-completado" element={<PaymentSuccessPage />} />
+          <Route path="/cambiar-plan" element={<ChangePlanPaymentPage />} />
+          <Route path="/suscripcion-vencida" element={<ExpiredSubscriptionPage />} />
+          <Route path="/activar-prueba" element={<TrialPaymentPage />} />
+          <Route path="/configuracion-inicial" element={<OnboardingPage />} />
+          <Route path="/recuperar-contrasena" element={<RecoveryPage />} />
+          <Route path="/security" element={<SecurityPage />} />
+          <Route path="/propietario/:section?" element={<OwnerDashboardPage />} />
+          <Route path="/admin/:section?" element={<PlatformAdminPage />} />
+          <Route path="/soporte/:section?" element={<SupportDashboardPage />} />
+          <Route path="*" element={<Navigate to="/login" replace />} />
+        </Routes>
+      </Suspense>
+    </>
   );
 }
 
