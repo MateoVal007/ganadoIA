@@ -161,6 +161,44 @@
   outline: 0;
   box-shadow: var(--ring);
 }
+.field [aria-invalid='true'] {
+  border-color: #c9534b;
+}
+.field [aria-invalid='true']:focus {
+  box-shadow: 0 0 0 3px rgb(201 83 75 / 18%);
+}
+.field select:disabled {
+  cursor: not-allowed;
+  opacity: 0.6;
+}
+.suggestion {
+  justify-self: start;
+  padding: 6px 12px;
+  border: 1px solid var(--green-600);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--green-600);
+  font-size: 0.8rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition:
+    background 160ms ease,
+    color 160ms ease;
+}
+.suggestion:hover,
+.suggestion:focus-visible {
+  background: var(--green-600);
+  color: #fff;
+}
+.fieldError {
+  color: #b3261e;
+  font-size: 0.8rem;
+  font-weight: 500;
+  line-height: 1.4;
+}
+:global(:root[data-theme='dark']) .fieldError {
+  color: #ffb4ab;
+}
 .field input[readonly] {
   background: var(--surface-muted);
   color: var(--muted);

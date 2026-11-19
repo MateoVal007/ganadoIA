@@ -68,6 +68,7 @@ import { persistentSession } from '../../models/session.model';
 import type { AuthUser } from '../../models/auth.model';
 import { ranchLocations } from '../../models/ranch-locations.model';
 import { getFormError } from '../auth/form-error';
+import { oldestBirthDate, todayIso, validateBirthDate } from '../../utils/birth-date';
 import { FeedbackToast } from '../components/FeedbackToast';
 import { ThemeToggle } from '../components/ThemeToggle';
 import { ProfileSettings } from '../components/ProfileSettings';
@@ -1649,9 +1650,7 @@ function Ganado({
       setOpen(false);
       onChanged();
     } catch (error) {
-      const message = (error as { response?: { data?: { message?: string } } }).response?.data
-        ?.message;
-      notify({ kind: 'error', message: message ?? 'No se pudieron guardar los animales.' });
+      notify({ kind: 'error', message: getFormError(error) });
     } finally {
       setSaving(false);
     }
@@ -1659,6 +1658,15 @@ function Ganado({
   const submit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     const form = new FormData(event.currentTarget);
+    const dateInput = event.currentTarget.elements.namedItem('birthDate') as HTMLInputElement | null;
+    const birthDateError = dateInput?.validity.badInput
+      ? 'La fecha de nacimiento está incompleta: complétala o bórrala.'
+      : validateBirthDate(text(form.get('birthDate'), ''));
+    if (birthDateError) {
+      notify({ kind: 'error', message: birthDateError });
+      dateInput?.focus();
+      return;
+    }
     create([
       {
         code: text(form.get('code'), ''),
@@ -1694,6 +1702,9 @@ function Ganado({
         );
         if (row.Zona && !zone)
           throw new Error(`Fila ${index + 2}: la zona no existe en el rancho.`);
+        const birthDateError = validateBirthDate(text(row.FechaNacimiento, ''));
+        if (birthDateError)
+          throw new Error(`Fila ${index + 2}: ${birthDateError} Usa el formato AAAA-MM-DD.`);
         return {
           code,
           earTag,
@@ -2054,7 +2065,7 @@ function Ganado({
                 </label>
                 <label>
                   Fecha de nacimiento
-                  <input name="birthDate" type="date" max={new Date().toISOString().slice(0, 10)} />
+                  <input name="birthDate" type="date" min={oldestBirthDate()} max={todayIso()} />
                 </label>
                 <label>
                   Peso inicial (kg)

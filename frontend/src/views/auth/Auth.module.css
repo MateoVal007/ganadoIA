@@ -140,8 +140,64 @@ main.panel .form {
   border-color: var(--green-600);
   box-shadow: var(--ring);
 }
-.field input:user-invalid {
+.field input:user-invalid,
+.field input[aria-invalid='true'] {
   border-color: #c9534b;
+}
+.field input[aria-invalid='true']:focus {
+  box-shadow: 0 0 0 3px rgb(201 83 75 / 18%);
+}
+.suggestion {
+  justify-self: start;
+  padding: 6px 12px;
+  border: 1px solid var(--green-600);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--green-600);
+  font-size: 0.8rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition:
+    background 160ms ease,
+    color 160ms ease;
+}
+.suggestion:hover,
+.suggestion:focus-visible {
+  background: var(--green-600);
+  color: #fff;
+}
+.fieldError {
+  color: #b3261e;
+  font-size: 0.8rem;
+  font-weight: 500;
+  line-height: 1.4;
+}
+.rules {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px 14px;
+  margin: -6px 0 0;
+  padding: 0;
+  list-style: none;
+  font-size: 0.8rem;
+}
+.rules li {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--muted);
+  transition: color 160ms ease;
+}
+.rules li[data-ok='true'] {
+  color: var(--green-600);
+}
+@media (max-width: 420px) {
+  .rules {
+    grid-template-columns: 1fr;
+  }
+}
+:global(:root[data-theme='dark']) .fieldError {
+  color: #ffb4ab;
 }
 .help {
   margin-top: -10px;

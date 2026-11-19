@@ -16,6 +16,7 @@ import { spacing, radius } from '../../theme/tokens';
 
 import { pickCattleExcel, saveCattleWorkbook } from '../../utils/cattle-excel';
 import { AnimalDetailModal } from './AnimalDetailModal';
+import { validateBirthDate } from '../../utils/birth-date';
 import { useTheme, useThemedStyles, type AppTheme } from '../../theme/ThemeContext';
 import { Alert } from '../../components/ui/AppAlert';
 import { SelectField } from '../../components/ui/SelectField';
@@ -147,9 +148,21 @@ export function CattleScreen() {
       setNotice({ kind: 'error', message: 'Completa código, caravana y raza.' });
       return;
     }
+    // Sin conexión el animal se guarda en el teléfono: una fecha imposible debe frenarse aquí.
+    const birthDateError = validateBirthDate(form.birthDate);
+    if (birthDateError) {
+      setNotice({ kind: 'error', message: `${birthDateError} Usa el formato AAAA-MM-DD.` });
+      return;
+    }
     const initialWeight = form.initialWeight ? Number(form.initialWeight) : undefined;
-    if (initialWeight !== undefined && (!Number.isFinite(initialWeight) || initialWeight <= 0 || initialWeight > 2000)) {
-      setNotice({ kind: 'error', message: 'El peso inicial debe ser mayor a 0 y no superar 2.000 kg.' });
+    if (
+      initialWeight !== undefined &&
+      (!Number.isFinite(initialWeight) || initialWeight <= 0 || initialWeight > 2000)
+    ) {
+      setNotice({
+        kind: 'error',
+        message: 'El peso inicial debe ser mayor a 0 y no superar 2.000 kg.',
+      });
       return;
     }
     setSaving(true);

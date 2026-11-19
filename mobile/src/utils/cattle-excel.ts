@@ -3,6 +3,7 @@ import * as FileSystem from 'expo-file-system/legacy';
 import * as Sharing from 'expo-sharing';
 import * as XLSX from 'xlsx';
 import type { AnimalInput } from '../services/owner/owner.api';
+import { validateBirthDate } from './birth-date';
 
 const excelHeaders = [
   'Código',
@@ -69,6 +70,10 @@ export async function pickCattleExcel(zones: Array<Record<string, unknown>>) {
     const zoneName = value(row, 'Zona').toLowerCase();
     const zone = zones.find((item) => String(item.name ?? '').toLowerCase() === zoneName);
     if (zoneName && !zone) throw new Error(`Fila ${index + 2}: la zona no existe en el rancho.`);
+    // Sin conexión los animales se guardan en el teléfono: hay que frenarlos aquí, no al sincronizar.
+    const birthDateError = validateBirthDate(value(row, 'FechaNacimiento'));
+    if (birthDateError)
+      throw new Error(`Fila ${index + 2}: ${birthDateError} Usa el formato AAAA-MM-DD.`);
     return {
       code,
       earTag,

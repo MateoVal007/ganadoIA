@@ -1,7 +1,9 @@
-import { useEffect, useState, type FormEvent } from 'react';
+import { useEffect, useState, type FocusEvent, type FormEvent } from 'react';
 import { CheckCircle2 } from 'lucide-react';
 import { Navigate } from 'react-router-dom';
 import { authApi } from '../../controllers/auth.controller';
+import { suggestEmail } from '../../utils/register-validation';
+import { ownerDashboardApi } from '../../controllers/owner-dashboard.controller';
 import type { AuthUser } from '../../models/auth.model';
 import { persistentSession } from '../../models/session.model';
 import {
@@ -15,6 +17,24 @@ import {
   type ZoneEntry,
 } from '../../models/onboarding.model';
 import { ranchLocations } from '../../models/ranch-locations.model';
+import {
+  hasErrors,
+  sanitizeDecimal,
+  sanitizeInteger,
+  sanitizeBusinessName,
+  sanitizeFreeText,
+  sanitizeIdentifier,
+  oldestBirthDate,
+  sanitizeTaxId,
+  taxIdLabel,
+  taxIdPlaceholder,
+  validateAnimal,
+  validateCollaborator,
+  validateOrganization,
+  validateZone,
+  type FieldErrors,
+} from '../../utils/onboarding-validation';
+import { setInputValue, spaceCleanup } from '../../utils/text-input';
 import { getFormError } from '../auth/form-error';
 import styles from './Onboarding.module.css';
 
@@ -98,6 +118,25 @@ export function OnboardingPage() {
   const [saving, setSaving] = useState(false);
   const [collaboratorEmail, setCollaboratorEmail] = useState('');
   const [collaboratorRole, setCollaboratorRole] = useState('FIELD_COLLABORATOR');
+  const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
+  const [memberLimit, setMemberLimit] = useState<number | null>(null);
+  // El plan elegido limita cuántos colaboradores puede tener la organización; el servidor también
+  // lo exige, pero así se avisa antes de llegar al final.
+  useEffect(() => {
+    const planCode = (sessionStorage.getItem('selectedPlan') ?? 'basic').toUpperCase();
+    ownerDashboardApi
+      .plans(draft.country)
+      .then((plans) => {
+        const plan = plans.find((item) => String(item.code).toUpperCase() === planCode);
+        const raw = plan?.limits;
+        const limits = (typeof raw === 'string' ? JSON.parse(raw) : (raw ?? {})) as Record<
+          string,
+          unknown
+        >;
+        if ('MEMBERS' in limits) setMemberLimit(Number(limits.MEMBERS));
+      })
+      .catch(() => setMemberLimit(null));
+  }, [draft.country]);
 
   if (!user || !persistentSession.token()) return <Navigate to="/login" replace />;
   if (user.onboardingCompleted) return <DashboardRedirect />;
@@ -107,29 +146,81 @@ export function OnboardingPage() {
     sessionStorage.setItem('onboardingDraft', JSON.stringify(next));
   };
 
+  const goToStep = (next: number) => {
+    setFieldErrors({});
+    setError('');
+    setStep(next);
+  };
+  // Muestra los errores del formulario y lleva el cursor al primer campo con problemas.
+  const rejectForm = (form: HTMLFormElement, errors: FieldErrors) => {
+    setFieldErrors(errors);
+    const first = Object.keys(errors).find((name) => errors[name]);
+    form.querySelector<HTMLElement>(`[name="${first}"]`)?.focus();
+  };
+  // Al corregir un campo su error desaparece, sin esperar a enviar de nuevo.
+  const clearFieldError = (event: FormEvent<HTMLFormElement>) => {
+    const name = (event.target as HTMLInputElement).name;
+    if (name && fieldErrors[name]) setFieldErrors((current) => ({ ...current, [name]: '' }));
+  };
+  // Al salir de un campo ya escrito se revisa en el momento, sin esperar a enviar el formulario.
+  const checkOnBlur =
+    (validate: (data: FormData) => FieldErrors) => (event: FocusEvent<HTMLFormElement>) => {
+      // El blur llega desde el campo que se dejó, no desde el formulario.
+      const field = event.target as unknown as HTMLInputElement;
+      if (field.validity?.badInput) {
+        setFieldErrors((current) => ({
+          ...current,
+          [field.name]: 'La fecha está incompleta: complétala o bórrala.',
+        }));
+        return;
+      }
+      if (!field.name || !field.value.trim()) return;
+      const message = validate(new FormData(event.currentTarget))[field.name] ?? '';
+      setFieldErrors((current) => ({ ...current, [field.name]: message }));
+    };
+  const keepValid = (event: FormEvent<HTMLInputElement>, clean: string) =>
+    setInputValue(event.currentTarget, clean);
+  const invalid = (name: string) => ({
+    'aria-invalid': Boolean(fieldErrors[name]),
+    'aria-describedby': fieldErrors[name] ? `${name}-error` : undefined,
+  });
+  const fieldError = (name: string) =>
+    fieldErrors[name] ? (
+      <span id={`${name}-error`} className={styles.fieldError} role="alert">
+        {fieldErrors[name]}
+      </span>
+    ) : null;
+
   const saveOrganization = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     const data = new FormData(event.currentTarget);
+    const errors = validateOrganization(data);
+    if (hasErrors(errors)) return rejectForm(event.currentTarget, errors);
     updateDraft({
       ...draft,
-      organizationName: String(data.get('organizationName')),
-      taxId: String(data.get('taxId')),
-      ranchName: String(data.get('ranchName')),
+      organizationName: String(data.get('organizationName')).trim().replace(/\s+/g, ' '),
+      taxId: String(data.get('taxId')).trim().toUpperCase(),
+      ranchName: String(data.get('ranchName')).trim().replace(/\s+/g, ' '),
       country: String(data.get('country')),
       department: String(data.get('department')),
       city: String(data.get('city')),
-      surface: String(data.get('surface')),
+      surface: String(data.get('surface')).trim().replace(/\.$/, ''),
       productionType: String(data.get('productionType')),
     });
-    setStep(2);
+    goToStep(2);
   };
 
   const addZone = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     const form = new FormData(event.currentTarget);
+    const errors = validateZone(
+      form,
+      draft.zones.map((zone) => zone.name),
+    );
+    if (hasErrors(errors)) return rejectForm(event.currentTarget, errors);
     const entry: ZoneEntry = {
       id: crypto.randomUUID(),
-      name: String(form.get('name')).trim(),
+      name: String(form.get('name')).trim().replace(/\s+/g, ' '),
       zoneType: String(form.get('zoneType')),
       capacity: Number(form.get('capacity')) || undefined,
       description: String(form.get('description')).trim() || undefined,
@@ -140,10 +231,17 @@ export function OnboardingPage() {
   const addAnimal = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     const form = new FormData(event.currentTarget);
+    const errors = validateAnimal(form, draft.animals);
+    const dateInput = event.currentTarget.elements.namedItem(
+      'birthDate',
+    ) as HTMLInputElement | null;
+    if (dateInput?.validity.badInput)
+      errors.birthDate = 'La fecha está incompleta: complétala o bórrala.';
+    if (hasErrors(errors)) return rejectForm(event.currentTarget, errors);
     const entry: AnimalEntry = {
       id: crypto.randomUUID(),
-      code: String(form.get('code')).trim(),
-      earTag: String(form.get('earTag')).trim(),
+      code: String(form.get('code')).trim().toUpperCase(),
+      earTag: String(form.get('earTag')).trim().toUpperCase(),
       breed: String(form.get('breed')),
       sex: String(form.get('sex')),
       birthDate: String(form.get('birthDate')) || undefined,
@@ -157,10 +255,16 @@ export function OnboardingPage() {
   const addCollaborator = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     const email = collaboratorEmail.trim().toLowerCase();
-    if (draft.collaborators.some((item) => item.email === email)) {
-      setError('Ese colaborador ya está en la lista.');
-      return;
-    }
+    const emailError = validateCollaborator(
+      email,
+      user.email,
+      draft.collaborators.map((item) => item.email),
+    );
+    if (emailError) return rejectForm(event.currentTarget, { collaboratorEmail: emailError });
+    if (memberLimit !== null && memberLimit >= 0 && draft.collaborators.length >= memberLimit)
+      return rejectForm(event.currentTarget, {
+        collaboratorEmail: `Tu plan permite hasta ${memberLimit} colaborador${memberLimit === 1 ? '' : 'es'}. Cambia de plan más adelante para invitar a más.`,
+      });
     const entry: CollaboratorEntry = { id: crypto.randomUUID(), email, role: collaboratorRole };
     updateDraft({ ...draft, collaborators: [...draft.collaborators, entry] });
     setCollaboratorEmail('');
@@ -218,18 +322,49 @@ export function OnboardingPage() {
           <>
             <h1>Tu organización y primer rancho</h1>
             <p>La cuenta se registrará como Propietario de rancho.</p>
-            <form className={styles.form} onSubmit={saveOrganization}>
+            <form
+              className={styles.form}
+              onSubmit={saveOrganization}
+              onInput={clearFieldError}
+              onBlur={checkOnBlur(validateOrganization)}
+              noValidate
+            >
               <label className={styles.field}>
                 Nombre de la organización *
-                <input name="organizationName" defaultValue={draft.organizationName} required />
+                <input
+                  name="organizationName"
+                  {...spaceCleanup(sanitizeBusinessName)}
+                  defaultValue={draft.organizationName}
+                  maxLength={100}
+                  placeholder="Ej. Ganadera Los Álamos"
+                  {...invalid('organizationName')}
+                />
+                {fieldError('organizationName')}
               </label>
               <label className={styles.field}>
-                NIT / CUIT / RFC
-                <input name="taxId" defaultValue={draft.taxId} />
+                {taxIdLabel[draft.country] ?? 'NIT / CUIT / RFC'} (opcional)
+                <input
+                  name="taxId"
+                  inputMode={draft.country === 'México' ? 'text' : 'numeric'}
+                  {...spaceCleanup((value) => sanitizeTaxId(value, draft.country))}
+                  defaultValue={draft.taxId}
+                  maxLength={20}
+                  placeholder={taxIdPlaceholder(draft.country)}
+                  {...invalid('taxId')}
+                />
+                {fieldError('taxId')}
               </label>
               <label className={styles.field}>
                 Nombre del primer rancho *
-                <input name="ranchName" defaultValue={draft.ranchName} required />
+                <input
+                  name="ranchName"
+                  {...spaceCleanup(sanitizeBusinessName)}
+                  defaultValue={draft.ranchName}
+                  maxLength={100}
+                  placeholder="Ej. Estancia San José"
+                  {...invalid('ranchName')}
+                />
+                {fieldError('ranchName')}
               </label>
               <div className={styles.row}>
                 <label className={styles.field}>
@@ -262,13 +397,14 @@ export function OnboardingPage() {
                     onChange={(event) =>
                       updateDraft({ ...draft, department: event.target.value, city: '' })
                     }
-                    required
+                    {...invalid('department')}
                   >
                     <option value="">Selecciona una opción</option>
                     {departments.map((item) => (
                       <option key={item}>{item}</option>
                     ))}
                   </select>
+                  {fieldError('department')}
                 </label>
               </div>
               <div className={styles.row}>
@@ -278,24 +414,32 @@ export function OnboardingPage() {
                     name="city"
                     value={draft.city}
                     onChange={(event) => updateDraft({ ...draft, city: event.target.value })}
-                    required
+                    disabled={!draft.department}
+                    {...invalid('city')}
                   >
-                    <option value="">Selecciona una opción</option>
+                    <option value="">
+                      {draft.department ? 'Selecciona una opción' : 'Elige primero el departamento'}
+                    </option>
                     {cities.map((item) => (
                       <option key={item}>{item}</option>
                     ))}
                   </select>
+                  {fieldError('city')}
                 </label>
                 <label className={styles.field}>
-                  Superficie (hectáreas)
+                  Superficie en hectáreas (opcional)
                   <input
                     name="surface"
-                    type="number"
-                    min="0.01"
-                    step="0.01"
+                    inputMode="decimal"
+                    autoComplete="off"
+                    onInput={(event) =>
+                      keepValid(event, sanitizeDecimal(event.currentTarget.value, 2, 7))
+                    }
                     defaultValue={draft.surface}
                     placeholder="Ej. 850"
+                    {...invalid('surface')}
                   />
+                  {fieldError('surface')}
                 </label>
               </div>
               <div className={styles.row}>
@@ -321,11 +465,29 @@ export function OnboardingPage() {
           <>
             <h1>Zonas y corrales</h1>
             <p className={styles.count}>{draft.zones.length} registro(s) agregado(s)</p>
-            <form className={styles.entryForm} onSubmit={addZone}>
+            <form
+              className={styles.entryForm}
+              onSubmit={addZone}
+              onInput={clearFieldError}
+              onBlur={checkOnBlur((data) =>
+                validateZone(
+                  data,
+                  draft.zones.map((zone) => zone.name),
+                ),
+              )}
+              noValidate
+            >
               <div className={styles.row}>
                 <label className={styles.field}>
                   Nombre *
-                  <input name="name" placeholder="Ej. Potrero Norte" required />
+                  <input
+                    name="name"
+                    {...spaceCleanup(sanitizeBusinessName)}
+                    placeholder="Ej. Potrero Norte"
+                    maxLength={100}
+                    {...invalid('name')}
+                  />
+                  {fieldError('name')}
                 </label>
                 <label className={styles.field}>
                   Tipo *
@@ -339,12 +501,29 @@ export function OnboardingPage() {
                 </label>
               </div>
               <label className={styles.field}>
-                Capacidad de animales
-                <input name="capacity" type="number" min="1" placeholder="Ej. 80" />
+                Capacidad de animales (opcional)
+                <input
+                  name="capacity"
+                  inputMode="numeric"
+                  autoComplete="off"
+                  onInput={(event) =>
+                    keepValid(event, sanitizeInteger(event.currentTarget.value, 6))
+                  }
+                  placeholder="Ej. 80"
+                  {...invalid('capacity')}
+                />
+                {fieldError('capacity')}
               </label>
               <label className={styles.field}>
-                Descripción
-                <textarea name="description" placeholder="Características o uso de esta zona" />
+                Descripción (opcional)
+                <textarea
+                  name="description"
+                  {...spaceCleanup(sanitizeFreeText)}
+                  maxLength={500}
+                  placeholder="Características o uso de esta zona"
+                  {...invalid('description')}
+                />
+                {fieldError('description')}
               </label>
               <button className={styles.button}>+ Agregar zona y corral</button>
             </form>
@@ -366,10 +545,13 @@ export function OnboardingPage() {
               ))}
             </ul>
             <div className={styles.actions}>
-              <button className={`${styles.button} ${styles.secondary}`} onClick={() => setStep(1)}>
+              <button
+                className={`${styles.button} ${styles.secondary}`}
+                onClick={() => goToStep(1)}
+              >
                 Atrás
               </button>
-              <button className={styles.button} onClick={() => setStep(3)}>
+              <button className={styles.button} onClick={() => goToStep(3)}>
                 Continuar
               </button>
             </div>
@@ -380,15 +562,35 @@ export function OnboardingPage() {
           <>
             <h1>Registra tus animales</h1>
             <p className={styles.count}>{draft.animals.length} animal(es) agregado(s)</p>
-            <form className={styles.entryForm} onSubmit={addAnimal}>
+            <form
+              className={styles.entryForm}
+              onSubmit={addAnimal}
+              onInput={clearFieldError}
+              onBlur={checkOnBlur((data) => validateAnimal(data, draft.animals))}
+              noValidate
+            >
               <div className={styles.row}>
                 <label className={styles.field}>
                   Código del animal *
-                  <input name="code" maxLength={100} required />
+                  <input
+                    name="code"
+                    {...spaceCleanup(sanitizeIdentifier)}
+                    maxLength={20}
+                    placeholder="Ej. A-001"
+                    {...invalid('code')}
+                  />
+                  {fieldError('code')}
                 </label>
                 <label className={styles.field}>
                   Caravana *
-                  <input name="earTag" maxLength={100} required />
+                  <input
+                    name="earTag"
+                    {...spaceCleanup(sanitizeIdentifier)}
+                    maxLength={20}
+                    placeholder="Ej. BO-12345"
+                    {...invalid('earTag')}
+                  />
+                  {fieldError('earTag')}
                 </label>
               </div>
               <div className={styles.row}>
@@ -401,7 +603,7 @@ export function OnboardingPage() {
                 </label>
                 <label className={styles.field}>
                   Raza *
-                  <select name="breed" defaultValue="" required>
+                  <select name="breed" defaultValue="" {...invalid('breed')}>
                     <option value="" disabled>
                       Selecciona una raza
                     </option>
@@ -409,21 +611,39 @@ export function OnboardingPage() {
                       <option key={item}>{item}</option>
                     ))}
                   </select>
+                  {fieldError('breed')}
                 </label>
               </div>
               <div className={styles.row}>
                 <label className={styles.field}>
-                  Fecha de nacimiento
-                  <input name="birthDate" type="date" max={new Date().toISOString().slice(0, 10)} />
+                  Fecha de nacimiento (opcional)
+                  <input
+                    name="birthDate"
+                    type="date"
+                    min={oldestBirthDate()}
+                    max={new Date().toISOString().slice(0, 10)}
+                    {...invalid('birthDate')}
+                  />
+                  {fieldError('birthDate')}
                 </label>
                 <label className={styles.field}>
-                  Peso inicial (kg)
-                  <input name="initialWeight" type="number" min="1" max="5000" step="0.01" />
+                  Peso inicial en kg (opcional)
+                  <input
+                    name="initialWeight"
+                    inputMode="decimal"
+                    autoComplete="off"
+                    placeholder="Ej. 320"
+                    onInput={(event) =>
+                      keepValid(event, sanitizeDecimal(event.currentTarget.value, 2, 4))
+                    }
+                    {...invalid('initialWeight')}
+                  />
+                  {fieldError('initialWeight')}
                 </label>
               </div>
               <div className={styles.row}>
                 <label className={styles.field}>
-                  Zona actual
+                  Zona actual (opcional)
                   <select name="zoneEntryId">
                     <option value="">Sin asignar</option>
                     {draft.zones.map((zone) => (
@@ -434,8 +654,18 @@ export function OnboardingPage() {
                   </select>
                 </label>
                 <label className={styles.field}>
-                  Valor estimado
-                  <input name="estimatedValue" type="number" min="0" step="0.01" />
+                  Valor estimado (opcional)
+                  <input
+                    name="estimatedValue"
+                    inputMode="decimal"
+                    autoComplete="off"
+                    placeholder="Ej. 4500"
+                    onInput={(event) =>
+                      keepValid(event, sanitizeDecimal(event.currentTarget.value, 2, 10))
+                    }
+                    {...invalid('estimatedValue')}
+                  />
+                  {fieldError('estimatedValue')}
                 </label>
               </div>
               <button className={styles.button}>+ Agregar animal</button>
@@ -458,14 +688,17 @@ export function OnboardingPage() {
                 </li>
               ))}
             </ul>
-            <button className={styles.skip} onClick={() => setStep(4)}>
+            <button className={styles.skip} onClick={() => goToStep(4)}>
               Omitir registro de animales
             </button>
             <div className={styles.actions}>
-              <button className={`${styles.button} ${styles.secondary}`} onClick={() => setStep(2)}>
+              <button
+                className={`${styles.button} ${styles.secondary}`}
+                onClick={() => goToStep(2)}
+              >
                 Atrás
               </button>
-              <button className={styles.button} onClick={() => setStep(4)}>
+              <button className={styles.button} onClick={() => goToStep(4)}>
                 Continuar
               </button>
             </div>
@@ -475,16 +708,49 @@ export function OnboardingPage() {
         {step === 4 && (
           <>
             <h1>Invita colaboradores</h1>
-            <p className={styles.count}>{draft.collaborators.length} invitación(es) preparada(s)</p>
-            <form className={styles.entryForm} onSubmit={addCollaborator}>
+            <p className={styles.count}>
+              {draft.collaborators.length}
+              {memberLimit !== null && memberLimit >= 0 ? ` de ${memberLimit}` : ''} invitación(es)
+              preparada(s)
+            </p>
+            <form
+              className={styles.entryForm}
+              onSubmit={addCollaborator}
+              onInput={clearFieldError}
+              onBlur={checkOnBlur((data) => ({
+                collaboratorEmail: validateCollaborator(
+                  String(data.get('collaboratorEmail') ?? ''),
+                  user.email,
+                  draft.collaborators.map((item) => item.email),
+                ),
+              }))}
+              noValidate
+            >
               <label className={styles.field}>
-                Correo del colaborador
+                Correo del colaborador *
                 <input
+                  name="collaboratorEmail"
                   type="email"
+                  inputMode="email"
+                  maxLength={191}
+                  placeholder="colaborador@gmail.com"
                   value={collaboratorEmail}
-                  onChange={(event) => setCollaboratorEmail(event.target.value)}
-                  required
+                  onChange={(event) => setCollaboratorEmail(event.target.value.replace(/\s/g, ''))}
+                  {...invalid('collaboratorEmail')}
                 />
+                {fieldError('collaboratorEmail')}
+                {fieldErrors.collaboratorEmail && suggestEmail(collaboratorEmail) && (
+                  <button
+                    type="button"
+                    className={styles.suggestion}
+                    onClick={() => {
+                      setCollaboratorEmail(suggestEmail(collaboratorEmail));
+                      setFieldErrors((current) => ({ ...current, collaboratorEmail: '' }));
+                    }}
+                  >
+                    Usar {suggestEmail(collaboratorEmail)}
+                  </button>
+                )}
               </label>
               <label className={styles.field}>
                 Rol
@@ -519,14 +785,17 @@ export function OnboardingPage() {
                 </li>
               ))}
             </ul>
-            <button className={styles.skip} onClick={() => setStep(5)}>
+            <button className={styles.skip} onClick={() => goToStep(5)}>
               Omitir invitaciones
             </button>
             <div className={styles.actions}>
-              <button className={`${styles.button} ${styles.secondary}`} onClick={() => setStep(3)}>
+              <button
+                className={`${styles.button} ${styles.secondary}`}
+                onClick={() => goToStep(3)}
+              >
                 Atrás
               </button>
-              <button className={styles.button} onClick={() => setStep(5)}>
+              <button className={styles.button} onClick={() => goToStep(5)}>
                 Continuar
               </button>
             </div>
@@ -557,7 +826,10 @@ export function OnboardingPage() {
               <strong>{draft.collaborators.length}</strong>
             </div>
             <div className={styles.actions}>
-              <button className={`${styles.button} ${styles.secondary}`} onClick={() => setStep(4)}>
+              <button
+                className={`${styles.button} ${styles.secondary}`}
+                onClick={() => goToStep(4)}
+              >
                 Atrás
               </button>
               <button className={styles.button} disabled={saving} onClick={finish}>

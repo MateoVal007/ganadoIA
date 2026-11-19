@@ -1,54 +1,172 @@
-import { useState, type FormEvent } from 'react';
+import { useCallback, useRef, useState, type FormEvent } from 'react';
 import { ChevronDown } from 'lucide-react';
-import { Link, Navigate, useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
+import { FeedbackToast, type FeedbackNotice } from '../components/FeedbackToast';
+import { authApi } from '../../controllers/auth.controller';
 import { countries, type CountryCode } from '../../models/commerce.model';
 import type { RegisterUserInput } from '../../models/auth.model';
+import {
+  cleanName,
+  phoneDigits,
+  validateEmail,
+  validatePersonName,
+  validatePhone,
+  suggestEmail,
+} from '../../utils/register-validation';
+import { tidySpaces } from '../../utils/text-input';
 import styles from './Auth.module.css';
 import { AuthShell } from './AuthShell';
+import { getFormError } from './form-error';
+
+type FieldName = 'firstName' | 'lastName' | 'email' | 'phone';
+type Values = Record<FieldName, string>;
+
+const emptyValues: Values = { firstName: '', lastName: '', email: '', phone: '' };
+
+function validate(values: Values, country: CountryCode): Values {
+  return {
+    firstName: validatePersonName(values.firstName, 'El nombre'),
+    lastName: validatePersonName(values.lastName, 'El apellido'),
+    email: validateEmail(values.email),
+    phone: validatePhone(values.phone, country),
+  };
+}
 
 export function RegisterPage() {
   const navigate = useNavigate();
   const [countryCode, setCountryCode] = useState<CountryCode>('BO');
   const [countryOpen, setCountryOpen] = useState(false);
+  const [values, setValues] = useState<Values>(emptyValues);
+  const [touched, setTouched] = useState<Partial<Record<FieldName, boolean>>>({});
+  const [notice, setNotice] = useState<FeedbackNotice | null>(null);
+  const [loading, setLoading] = useState(false);
+  const submitting = useRef(false);
+  // Si el usuario viene desde "Planes" ya eligió uno; si viene desde "Regístrate" aún no.
   const selectedPlan = sessionStorage.getItem('selectedPlan');
-  if (!selectedPlan) return <Navigate to="/planes" replace />;
+  const finishRegistration = useCallback(() => navigate('/login', { replace: true }), [navigate]);
   const country = countries.find((item) => item.code === countryCode)!;
+  const errors = validate(values, countryCode);
+  // Un campo muestra su error solo después de que el usuario salió de él o intentó enviar.
+  const visibleError = (field: FieldName) => (touched[field] ? errors[field] : '');
 
-  function continueToPayment(event: FormEvent<HTMLFormElement>) {
+  const change = (field: FieldName, value: string) =>
+    setValues((current) => ({ ...current, [field]: value }));
+  const touch = (field: FieldName) => setTouched((current) => ({ ...current, [field]: true }));
+
+  const fieldProps = (field: FieldName) => ({
+    name: field,
+    value: values[field],
+    onBlur: () => {
+      setValues((current) => ({ ...current, [field]: current[field].trim() }));
+      touch(field);
+    },
+    'aria-invalid': Boolean(visibleError(field)),
+    'aria-describedby': visibleError(field) ? `${field}-error` : undefined,
+  });
+  const errorText = (field: FieldName) =>
+    visibleError(field) ? (
+      <span id={`${field}-error`} className={styles.fieldError} role="alert">
+        {visibleError(field)}
+      </span>
+    ) : null;
+
+  async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const data = new FormData(event.currentTarget);
+    if (submitting.current) return;
+    setTouched({ firstName: true, lastName: true, email: true, phone: true });
+    const firstInvalid = (Object.keys(errors) as FieldName[]).find((field) => errors[field]);
+    if (firstInvalid) {
+      event.currentTarget.querySelector<HTMLInputElement>(`[name="${firstInvalid}"]`)?.focus();
+      return;
+    }
     const input: RegisterUserInput = {
-      firstName: String(data.get('firstName')).trim(),
-      lastName: String(data.get('lastName')).trim(),
-      email: String(data.get('email')).trim(),
-      phone: `${country.dialCode}${String(data.get('phone')).replace(/\D/g, '')}`,
+      firstName: cleanName(values.firstName),
+      lastName: cleanName(values.lastName),
+      email: values.email.trim().toLowerCase(),
+      phone: `${country.dialCode}${values.phone.replace(/\D/g, '')}`,
       country: country.name,
     };
-    sessionStorage.setItem('pendingRegistration', JSON.stringify(input));
-    navigate('/pago');
+    if (selectedPlan) {
+      sessionStorage.setItem('pendingRegistration', JSON.stringify(input));
+      navigate('/pago');
+      return;
+    }
+    // Sin plan elegido se crea la cuenta directamente; la prueba usa el plan Básico por defecto
+    // y luego puede cambiarse desde la sección de suscripción.
+    submitting.current = true;
+    setLoading(true);
+    setNotice(null);
+    try {
+      const result = await authApi.register(input);
+      setNotice({
+        kind: 'success',
+        message: result.message || 'Cuenta creada. Revisa tu correo para obtener tus credenciales.',
+      });
+    } catch (caught) {
+      setNotice({ kind: 'error', message: getFormError(caught) });
+    } finally {
+      submitting.current = false;
+      setLoading(false);
+    }
   }
 
   return (
     <AuthShell>
       <h1>Crear cuenta</h1>
       <p className={styles.subtitle}>
-        Plan {sessionStorage.getItem('selectedPlanName') ?? selectedPlan} · 20 días de prueba
-        gratis. Serás el propietario administrador de tu primer rancho.
+        {selectedPlan
+          ? `Plan ${sessionStorage.getItem('selectedPlanName') ?? selectedPlan} · 20 días de prueba gratis.`
+          : '20 días de prueba gratis, sin tarjeta.'}{' '}
+        Serás el propietario administrador de tu primer rancho.
       </p>
-      <form className={styles.form} onSubmit={continueToPayment}>
+      <form className={styles.form} onSubmit={submit} noValidate>
         <div className={styles.row}>
           <label className={styles.field}>
             Nombre
-            <input name="firstName" minLength={2} maxLength={100} required />
+            <input
+              {...fieldProps('firstName')}
+              autoComplete="given-name"
+              maxLength={50}
+              onChange={(event) =>
+                change('firstName', tidySpaces(event.target.value.replace(/\d/g, '')))
+              }
+            />
+            {errorText('firstName')}
           </label>
           <label className={styles.field}>
             Apellido
-            <input name="lastName" minLength={2} maxLength={100} required />
+            <input
+              {...fieldProps('lastName')}
+              autoComplete="family-name"
+              maxLength={50}
+              onChange={(event) =>
+                change('lastName', tidySpaces(event.target.value.replace(/\d/g, '')))
+              }
+            />
+            {errorText('lastName')}
           </label>
         </div>
         <label className={styles.field}>
           Correo
-          <input name="email" type="email" required />
+          <input
+            {...fieldProps('email')}
+            type="email"
+            autoComplete="email"
+            inputMode="email"
+            maxLength={191}
+            placeholder="nombre@gmail.com"
+            onChange={(event) => change('email', event.target.value.replace(/\s/g, ''))}
+          />
+          {errorText('email')}
+          {visibleError('email') && suggestEmail(values.email) && (
+            <button
+              type="button"
+              className={styles.suggestion}
+              onClick={() => change('email', suggestEmail(values.email))}
+            >
+              Usar {suggestEmail(values.email)}
+            </button>
+          )}
         </label>
         <div className={styles.field}>
           <span>País</span>
@@ -75,6 +193,8 @@ export function RegisterPage() {
                     onClick={() => {
                       setCountryCode(item.code);
                       setCountryOpen(false);
+                      // El largo del número cambia por país; recorta lo que ya no cabe.
+                      change('phone', values.phone.slice(0, phoneDigits[item.code]));
                     }}
                   >
                     <span className={styles.flag} data-country={item.code} aria-hidden="true" />
@@ -93,22 +213,46 @@ export function RegisterPage() {
               {country.dialCode}
             </span>
             <input
-              name="phone"
+              {...fieldProps('phone')}
               type="tel"
               inputMode="numeric"
-              pattern="[0-9]{6,14}"
-              placeholder="Número telefónico"
-              required
+              autoComplete="tel-national"
+              maxLength={phoneDigits[countryCode]}
+              placeholder={`${phoneDigits[countryCode]} dígitos`}
+              onChange={(event) =>
+                change(
+                  'phone',
+                  event.target.value.replace(/\D/g, '').slice(0, phoneDigits[countryCode]),
+                )
+              }
             />
           </div>
+          {errorText('phone')}
         </label>
-        <button className={styles.button}>Continuar</button>
+        <button className={styles.button} disabled={loading || notice?.kind === 'success'}>
+          {selectedPlan ? 'Continuar' : loading ? 'Creando tu cuenta…' : 'Crear cuenta'}
+        </button>
       </form>
       <p>
-        <Link className={styles.link} to="/planes">
-          Volver a los planes
-        </Link>
+        {selectedPlan ? (
+          <Link className={styles.link} to="/planes">
+            Volver a los planes
+          </Link>
+        ) : (
+          <>
+            ¿Ya tienes una cuenta?{' '}
+            <Link className={styles.link} to="/login">
+              Inicia sesión
+            </Link>
+          </>
+        )}
       </p>
+      {notice && (
+        <FeedbackToast
+          notice={notice}
+          onClose={notice.kind === 'success' ? finishRegistration : () => setNotice(null)}
+        />
+      )}
     </AuthShell>
   );
 }

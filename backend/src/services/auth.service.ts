@@ -247,6 +247,8 @@ export const authService = {
     if (!user) throw new AppError(404, 'Usuario no encontrado.');
     if (user.onboarding_completed)
       return { message: 'Configuración inicial completada.', onboardingCompleted: true };
+    if (input.collaborators.some((item) => item.email === user.email.toLowerCase()))
+      throw new AppError(400, 'No puedes invitarte a ti mismo como colaborador.');
     // El primer rancho queda en el país con el que se registró la cuenta.
     if (user.country && normalizeCountry(input.country) !== normalizeCountry(user.country))
       throw new AppError(
