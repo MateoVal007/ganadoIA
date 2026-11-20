@@ -3,8 +3,8 @@ import { apiRequest } from '../api/client';
 export type RanchInput = {
   name: string;
   country: string;
-  department?: string;
-  city?: string;
+  department: string;
+  city: string;
   surface?: number;
   productionType: string;
 };

@@ -81,12 +81,11 @@ function restoreDraft(country: string): OnboardingDraft {
       : [];
     const animals = Array.isArray(saved.animals)
       ? saved.animals.flatMap((animal) => {
-          if (animal.code && animal.earTag) return [animal as AnimalEntry];
+          if (animal.earTag) return [animal as AnimalEntry];
           return animal.tag && animal.breed && animal.sex
             ? [
                 {
                   id: animal.id ?? crypto.randomUUID(),
-                  code: animal.tag,
                   earTag: animal.tag,
                   breed: animal.breed,
                   sex: animal.sex,
@@ -240,7 +239,6 @@ export function OnboardingPage() {
     if (hasErrors(errors)) return rejectForm(event.currentTarget, errors);
     const entry: AnimalEntry = {
       id: crypto.randomUUID(),
-      code: String(form.get('code')).trim().toUpperCase(),
       earTag: String(form.get('earTag')).trim().toUpperCase(),
       breed: String(form.get('breed')),
       sex: String(form.get('sex')),
@@ -571,17 +569,6 @@ export function OnboardingPage() {
             >
               <div className={styles.row}>
                 <label className={styles.field}>
-                  Código del animal *
-                  <input
-                    name="code"
-                    {...spaceCleanup(sanitizeIdentifier)}
-                    maxLength={20}
-                    placeholder="Ej. A-001"
-                    {...invalid('code')}
-                  />
-                  {fieldError('code')}
-                </label>
-                <label className={styles.field}>
                   Caravana *
                   <input
                     name="earTag"
@@ -592,8 +579,6 @@ export function OnboardingPage() {
                   />
                   {fieldError('earTag')}
                 </label>
-              </div>
-              <div className={styles.row}>
                 <label className={styles.field}>
                   Sexo *
                   <select name="sex" required>
@@ -675,7 +660,7 @@ export function OnboardingPage() {
                 <li className={styles.listItem} key={item.id}>
                   <div>
                     <strong>
-                      {item.code} · Caravana {item.earTag}
+                      Caravana {item.earTag}
                     </strong>
                     <small>
                       {item.breed} · {item.sex}

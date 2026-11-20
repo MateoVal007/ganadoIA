@@ -2,6 +2,7 @@ import axios from 'axios';
 
 interface ApiErrorResponse {
   message?: string;
+  code?: string;
   issues?: Array<{ path: string; message: string }>;
 }
 
@@ -14,4 +15,13 @@ export function getFormError(error: unknown) {
     return error.response?.data.message ?? 'No fue posible conectar con el servidor.';
   }
   return 'Ocurrió un error inesperado.';
+}
+
+export function getFormFieldErrors(error: unknown) {
+  if (!axios.isAxiosError<ApiErrorResponse>(error)) return {};
+  const data = error.response?.data;
+  if (data?.code === 'RANCH_NAME_TAKEN') return { name: data.message ?? '' };
+  const errors: Record<string, string> = {};
+  for (const issue of data?.issues ?? []) errors[issue.path] ??= issue.message;
+  return errors;
 }

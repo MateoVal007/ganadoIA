@@ -189,6 +189,21 @@ export function validateSurface(raw: string) {
   return '';
 }
 
+// La edición admite un decimal incompleto mientras se escribe, por ejemplo «12.».
+export function validateRanchSurface(value: string, editing = false) {
+  if (!value) return '';
+  if (!/^\d+(\.\d*)?$/.test(value))
+    return 'Usa solo números y un separador decimal, sin espacios ni signos.';
+
+  const [integer = '', fraction] = value.split('.');
+  if (Number(value) > 1_000_000) return 'La superficie no puede superar 1.000.000 hectáreas.';
+  if (integer.length > 7) return 'Usa hasta 7 cifras antes del separador decimal.';
+  if (fraction !== undefined && (fraction.length > 2 || (!editing && !fraction)))
+    return 'Ingresa hasta 2 cifras después del separador decimal.';
+  if (!editing && Number(value) <= 0) return 'La superficie debe ser mayor a 0.';
+  return '';
+}
+
 export function validateOrganization(data: FormData): FieldErrors {
   const text = (name: string) => String(data.get(name) ?? '');
   const country = text('country');
@@ -239,20 +254,17 @@ export function sanitizeIdentifier(raw: string) {
     .slice(0, 20);
 }
 
-function validateIdentifier(raw: string, field: 'El código' | 'La caravana', taken: string[]) {
+function validateEarTag(raw: string, taken: string[]) {
+  const field = 'La caravana';
   const value = raw.trim().toUpperCase();
-  const required = field === 'El código' ? 'obligatorio' : 'obligatoria';
-  if (!value) return `${field} es ${required}.`;
+  if (!value) return `${field} es obligatoria.`;
   if (value.length < 2) return `${field} debe tener al menos 2 caracteres.`;
   if (value.length > 20) return `${field} no puede superar 20 caracteres.`;
   if (!/^[A-Z\d/-]+$/.test(value)) return `${field} solo puede contener letras, números, / y -.`;
   if (!IDENTIFIER.test(value))
     return `${field} no puede empezar ni terminar con / o -, ni tener dos seguidos.`;
   if (!/\d/.test(value)) return `${field} debe incluir al menos un número.`;
-  if (taken.includes(value))
-    return field === 'El código'
-      ? 'Ya agregaste un animal con ese código.'
-      : 'Ya agregaste un animal con esa caravana.';
+  if (taken.includes(value)) return 'Ya agregaste un animal con esa caravana.';
   return '';
 }
 
@@ -260,25 +272,18 @@ export { oldestBirthDate } from './birth-date';
 
 export function validateAnimal(
   data: FormData,
-  existing: Array<{ code: string; earTag: string }>,
+  existing: Array<{ earTag: string }>,
 ): FieldErrors {
   const text = (name: string) => String(data.get(name) ?? '').trim();
   const youngLimit = new Date(Date.now() - 60 * 86_400_000).toISOString().slice(0, 10);
   const birthDate = text('birthDate');
   const weight = text('initialWeight');
   const value = text('estimatedValue');
-  const code = validateIdentifier(
-    text('code'),
-    'El código',
-    existing.map((animal) => animal.code.toUpperCase()),
-  );
-  const earTag = validateIdentifier(
+  const earTag = validateEarTag(
     text('earTag'),
-    'La caravana',
     existing.map((animal) => animal.earTag.toUpperCase()),
   );
   return {
-    code,
     earTag,
     breed: text('breed') ? '' : 'Selecciona la raza.',
     birthDate: validateBirthDate(birthDate),

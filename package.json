@@ -21,7 +21,13 @@
     "format:check": "prettier --check ."
   },
   "devDependencies": {
+    "@types/pako": "2.0.4",
     "concurrently": "^9.2.1",
     "prettier": "^3.6.2"
+  },
+  "dependencies": {
+    "fflate": "0.8.3",
+    "pako": "2.2.0",
+    "xlsx": "https://cdn.sheetjs.com/xlsx-0.20.3/xlsx-0.20.3.tgz"
   }
 }

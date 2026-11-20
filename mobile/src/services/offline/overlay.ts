@@ -79,7 +79,7 @@ function apply(snapshot: OwnerSnapshot, item: OutboxItem, userId: number) {
     const created = ((body.animals as Row[]) ?? []).map((animal, index) => ({
       ...base,
       id: localId(item.id, index),
-      code: animal.code,
+      code: 'Pendiente de sincronizar',
       earTag: animal.earTag,
       sex: animal.sex,
       breed: animal.breed,
@@ -296,7 +296,6 @@ function apply(snapshot: OwnerSnapshot, item: OutboxItem, userId: number) {
     const id = Number(rawId);
     if (entity === 'animals')
       mergeById(snapshot, 'animals', id, {
-        code: body.code,
         earTag: body.earTag,
         sex: body.sex,
         breed: body.breed,

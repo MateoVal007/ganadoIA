@@ -1,10 +1,9 @@
 import { z } from 'zod';
 import { isRasterImage } from './image.js';
-import { phoneSchema } from './auth.schemas.js';
+import { businessName, phoneSchema } from './auth.schemas.js';
 import { birthDateSchema, monetaryValue, inventoryQuantity } from './record-validation.js';
 
 export const animalSchema = z.object({
-  code: z.string().trim().min(1).max(100),
   earTag: z.string().trim().min(1).max(100),
   sex: z.enum(['MALE', 'FEMALE']),
   breed: z.string().trim().min(1).max(120),
@@ -123,14 +122,38 @@ export const inventorySchema = z.object({
   unitCost: monetaryValue.optional(),
   description: z.string().trim().max(2000).optional(),
 });
+const ranchLocation = (message: string) =>
+  z
+    .string({ error: message })
+    .trim()
+    .min(1, message)
+    .max(100, message)
+    .refine((value) => !/[<>\p{C}]/u.test(value), message);
+
 export const ranchSchema = z.object({
-  name: z.string().trim().min(2).max(150),
-  country: z.string().trim().min(2).max(100),
-  department: z.string().trim().max(100).optional(),
-  city: z.string().trim().max(100).optional(),
-  surface: z.number().positive().max(100_000_000).optional(),
-  productionType: z.enum(['Cría', 'Leche', 'Engorde', 'Doble propósito', 'Mixto', 'Otro']),
+  name: businessName('El nombre del rancho'),
+  country: z.enum(['Bolivia', 'Argentina', 'México', 'Chile'], {
+    error: 'Selecciona el país de la cuenta.',
+  }),
+  department: ranchLocation('Selecciona un departamento, estado o provincia válido.'),
+  city: ranchLocation('Selecciona una ciudad o municipio válido.'),
+  surface: z
+    .number({ error: 'La superficie debe ser un número.' })
+    .positive()
+    .max(1_000_000)
+    .refine(
+      (value) => Number(value.toFixed(2)) === value,
+      'La superficie admite hasta 2 decimales.',
+    )
+    .optional(),
+  productionType: z.enum(
+    ['Cría', 'Leche', 'Engorde', 'Doble propósito', 'Mixto', 'Otro', 'Cría y engorde', 'Cría pura'],
+    { error: 'Selecciona un tipo de producción válido.' },
+  ),
 });
+export const ranchUpdateSchema = ranchSchema.extend({ ranchId: z.number().int().positive() });
+export type RanchInput = z.infer<typeof ranchSchema>;
+
 export const fieldReportSchema = z.object({
   ranchId,
   description: z.string().trim().min(3).max(5000),
@@ -252,7 +275,6 @@ export const treatmentUpdateSchema = z
 export const recordSchemas = {
   animals: animalSchema.omit({ initialWeight: true }).extend({ ranchId }),
   zones: zoneSchema.extend({ ranchId }),
-  ranches: ranchSchema.extend({ ranchId }),
   fieldReports: fieldReportSchema,
   vaccinations: vaccinationUpdateSchema,
   treatments: treatmentUpdateSchema,

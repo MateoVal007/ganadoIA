@@ -119,7 +119,7 @@ export const changePasswordSchema = z.object({
 });
 export const identityCodeSchema = z.object({ code });
 // Las mismas reglas viven en frontend/src/utils/onboarding-validation.ts; si cambias una, cambia ambas.
-const businessName = (field: string) =>
+export const businessName = (field: string) =>
   z
     .string()
     .transform((value) => value.trim().replace(/\s+/g, ' '))
@@ -225,7 +225,6 @@ export const onboardingSchema = z.object({
   animals: z
     .array(
       z.object({
-        code: animalIdentifier('El código'),
         earTag: animalIdentifier('La caravana'),
         breed: z.string().trim().min(1).max(120),
         sex: z.enum(['Hembra', 'Macho']),

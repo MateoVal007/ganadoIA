@@ -874,11 +874,85 @@
 }
 .cattleFilters {
   display: grid;
-  grid-template-columns: minmax(240px, 1fr) repeat(2, minmax(150px, 200px));
+  grid-template-columns: minmax(220px, 1fr) repeat(2, minmax(130px, 200px)) auto;
   gap: 10px;
 }
 .card:has(> .cattleFilters) {
   padding: 12px;
+}
+.cattleFilterButton {
+  display: inline-flex;
+  min-height: 44px;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 0 12px;
+  border: 1px solid var(--input-border);
+  border-radius: 11px;
+  background: var(--surface);
+  color: var(--text);
+  font-weight: 600;
+  white-space: nowrap;
+}
+.cattleFilterButton:hover,
+.cattleFilterButton[aria-expanded='true'] {
+  background: var(--surface-muted);
+}
+.cattleAdvancedFilters {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 230px), 1fr));
+  align-items: start;
+  gap: 14px 12px;
+  padding-top: 14px;
+  margin-top: 12px;
+  border-top: 1px solid var(--input-border);
+}
+.cattleAdvancedFilters[hidden] {
+  display: none;
+}
+.cattleRange,
+.cattleCategory {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  color: var(--text);
+  font-size: 0.875rem;
+  font-weight: 550;
+}
+.cattleCategory {
+  display: grid;
+  gap: 7px;
+}
+.cattleRange legend {
+  margin-bottom: 7px;
+  padding: 0;
+}
+.cattleRangeInputs {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+.cattleRange .fieldError {
+  display: block;
+  margin-top: 5px;
+}
+.cattleFilterFooter {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 10px;
+  font-size: 0.875rem;
+}
+.cattleFilterFooter button {
+  padding: 6px 0;
+  border: 0;
+  background: transparent;
+  color: var(--text);
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 3px;
 }
 .search {
   display: flex;
@@ -910,6 +984,8 @@
   box-shadow: var(--ring);
 }
 .cattleFilters select,
+.cattleAdvancedFilters input,
+.cattleAdvancedFilters select,
 .filters input,
 .filters select,
 .formGrid input,
@@ -933,11 +1009,11 @@
 .fieldReportForm textarea {
   resize: vertical;
 }
-:is(.cattleFilters, .filters, .formGrid, .fieldReportForm, .feedingRow)
+:is(.cattleFilters, .cattleAdvancedFilters, .filters, .formGrid, .fieldReportForm, .feedingRow)
   :is(input, select, textarea):hover {
   border-color: #b3c6bb;
 }
-:is(.cattleFilters, .filters, .formGrid, .fieldReportForm, .feedingRow)
+:is(.cattleFilters, .cattleAdvancedFilters, .filters, .formGrid, .fieldReportForm, .feedingRow)
   :is(input, select, textarea):focus {
   border-color: var(--green-600);
   outline: 0;
@@ -1239,6 +1315,16 @@
   gap: 7px;
   font-size: 0.875rem;
   font-weight: 550;
+}
+.fieldError {
+  color: var(--ranch-field-error, #b42318);
+  font-size: 0.8125rem;
+}
+:is(.formGrid, .cattleAdvancedFilters) :is(input, select)[aria-invalid='true'] {
+  border-color: var(--ranch-field-error, #b42318);
+}
+:global([data-theme='dark']) :is(.formGrid, .cattleAdvancedFilters) {
+  --ranch-field-error: #fda29b;
 }
 .fullField {
   grid-column: 1 / -1;
@@ -2671,7 +2757,7 @@ button.zone small {
 /* ───────────── Responsive ───────────── */
 @media (max-width: 1180px) {
   .cattleFilters {
-    grid-template-columns: 1fr 1fr;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto;
   }
   .cattleFilters .search {
     grid-column: 1 / -1;

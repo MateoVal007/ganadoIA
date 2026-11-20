@@ -1,3 +1,4 @@
+import { readFile } from 'node:fs/promises';
 import { createApp } from './app.js';
 import { rawDatabasePool } from './config/database.js';
 import { env } from './config/env.js';
@@ -11,6 +12,9 @@ import { ensureOperationStorage } from './services/idempotency.service.js';
 const app = createApp();
 
 await ensureOperationStorage();
+await rawDatabasePool.query(
+  await readFile(new URL('../../database/migrations/032_ranch_animal_sequences.sql', import.meta.url), 'utf8'),
+);
 
 const server = app.listen(env.PORT, () => {
   console.log(`GanadoIA API listening on http://localhost:${env.PORT}`);

@@ -1,6 +1,9 @@
 import type { ResultSetHeader, RowDataPacket } from 'mysql2';
 import type { PoolConnection } from 'mysql2/promise';
 import { databasePool } from '../config/database.js';
+import { ZodError } from 'zod';
+import ranchLocations from '../../../shared/ranch-locations.json' with { type: 'json' };
+import type { RanchInput } from '../validators/owner-dashboard.schemas.js';
 import { AppError } from '../middleware/error-handler.js';
 import { feedingConsumptionService } from './feeding-consumption.service.js';
 import { currencyForCountry, normalizeCountry } from './currency.service.js';
@@ -62,12 +65,48 @@ async function organizationCountry(organizationId: number) {
   );
   return normalizeCountry(String(rows[0]?.country ?? ''));
 }
-function assertAccountCountry(requested: unknown, accountCountry: string) {
-  if (requested && normalizeCountry(String(requested)) !== accountCountry)
-    throw new AppError(
-      400,
-      `Tu cuenta está registrada en ${accountCountry}: solo puedes registrar ranchos en ${accountCountry}. Para otro país debes crear otra cuenta.`,
+function assertRanchLocation(
+  input: RanchInput,
+  accountCountry: ReturnType<typeof normalizeCountry>,
+  previous?: { department: string | null; city: string | null },
+) {
+  function invalidLocation(field: string, message: string): never {
+    throw new ZodError([{ code: 'custom', path: [field], message }]);
+  }
+  if (input.country !== accountCountry)
+    invalidLocation('country', `El rancho debe estar en el país de tu cuenta (${accountCountry}).`);
+
+  // Las ubicaciones antiguas se pueden conservar al editar otros datos del rancho.
+  if (previous?.department?.trim() === input.department && previous.city?.trim() === input.city)
+    return;
+  const departments: Record<string, readonly string[]> = ranchLocations[accountCountry];
+  const cities = Object.hasOwn(departments, input.department)
+    ? departments[input.department]
+    : undefined;
+  if (!cities)
+    invalidLocation(
+      'department',
+      'Selecciona un departamento, estado o provincia del país de tu cuenta.',
     );
+  if (!cities.includes(input.city))
+    invalidLocation(
+      'city',
+      'Selecciona una ciudad o municipio del departamento, estado o provincia.',
+    );
+}
+
+async function assertRanchNameAvailable(
+  connection: PoolConnection,
+  organizationId: number,
+  name: string,
+  editingId = 0,
+) {
+  const [duplicates] = await connection.query<RowDataPacket[]>(
+    'SELECT id FROM ranches WHERE organization_id=? AND id<>? AND LOWER(name)=LOWER(?) AND deleted_at IS NULL LIMIT 1',
+    [organizationId, editingId, name],
+  );
+  if (duplicates.length)
+    throw new AppError(409, 'Ya existe un rancho con ese nombre.', 'RANCH_NAME_TAKEN');
 }
 
 async function access(userId: number, ranchId: number, roles: RoleName[]) {
@@ -278,7 +317,6 @@ export const roleActionsService = {
     const roles: Record<string, RoleName[]> = {
       animals: ['Propietario', 'Co-Propietario', 'Colaborador'],
       zones: ['Propietario', 'Co-Propietario'],
-      ranches: ['Propietario'],
       fieldReports: ['Colaborador'],
       vaccinations: ['Veterinario'],
       treatments: ['Veterinario'],
@@ -298,20 +336,19 @@ export const roleActionsService = {
       if (input.zoneId != null && Number(input.zoneId) !== Number(animals[0].current_zone_id))
         throw new AppError(400, 'La ubicación solo se cambia desde Movimiento de vacas.');
       const [duplicates] = await databasePool.query<RowDataPacket[]>(
-        'SELECT id FROM animals WHERE organization_id=? AND id<>? AND deleted_at IS NULL AND (code=? OR ear_tag=?)',
-        [permission.organizationId, id, input.code, input.earTag],
+        'SELECT id FROM animals WHERE organization_id=? AND id<>? AND deleted_at IS NULL AND ear_tag=?',
+        [permission.organizationId, id, input.earTag],
       );
       if (duplicates.length)
-        throw new AppError(409, 'El código o la caravana ya están registrados.');
+        throw new AppError(409, 'La caravana ya está registrada.');
       await databasePool.execute(
         'INSERT IGNORE INTO breeds (name,is_active) VALUES (?,1)',
         dbValues(input.breed),
       );
       const [updated] = await databasePool.execute<ResultSetHeader>(
-        `UPDATE animals a JOIN breeds b ON b.name=? SET a.code=?,a.ear_tag=?,a.sex=?,a.breed_id=b.id,a.birth_date=?,a.estimated_value=? WHERE a.id=? AND a.ranch_id=? AND a.deleted_at IS NULL AND a.animal_status='ACTIVE' AND (a.created_by=? OR ? IN ('Propietario','Co-Propietario'))`,
+        `UPDATE animals a JOIN breeds b ON b.name=? SET a.ear_tag=?,a.sex=?,a.breed_id=b.id,a.birth_date=?,a.estimated_value=? WHERE a.id=? AND a.ranch_id=? AND a.deleted_at IS NULL AND a.animal_status='ACTIVE' AND (a.created_by=? OR ? IN ('Propietario','Co-Propietario'))`,
         dbValues(
           input.breed,
-          input.code,
           input.earTag,
           input.sex,
           input.birthDate,
@@ -353,30 +390,6 @@ export const roleActionsService = {
           ranchId,
           userId,
           String(permission.role),
-        ),
-      );
-      result = updated;
-    } else if (entity === 'ranches') {
-      const country = await organizationCountry(Number(permission.organizationId));
-      assertAccountCountry(input.country, country);
-      input.country = country;
-      const [duplicates] = await databasePool.query<RowDataPacket[]>(
-        'SELECT id FROM ranches WHERE organization_id=? AND id<>? AND LOWER(name)=LOWER(?) AND deleted_at IS NULL',
-        [permission.organizationId, id, input.name],
-      );
-      if (duplicates.length) throw new AppError(409, 'Ya existe un rancho con ese nombre.');
-      const [updated] = await databasePool.execute<ResultSetHeader>(
-        `UPDATE ranches r JOIN organizations o ON o.id=r.organization_id SET r.name=?,r.country=?,r.department=?,r.city=?,r.surface_hectares=?,r.production_type=? WHERE r.id=? AND r.id=? AND o.owner_user_id=?`,
-        dbValues(
-          input.name,
-          input.country,
-          input.department,
-          input.city,
-          input.surface,
-          input.productionType,
-          id,
-          ranchId,
-          userId,
         ),
       );
       result = updated;
@@ -507,40 +520,75 @@ export const roleActionsService = {
       throw new AppError(403, 'Solo puedes editar registros creados por tu cuenta.');
     return { message: 'Registro actualizado correctamente.' };
   },
-  async createRanch(
-    userId: number,
-    input: {
-      name: string;
-      country: string;
-      department?: string;
-      city?: string;
-      surface?: number;
-      productionType: string;
-    },
-  ) {
+  async updateRanch(userId: number, id: number, input: RanchInput & { ranchId: number }) {
+    if (input.ranchId !== id) throw new AppError(400, 'El rancho seleccionado no coincide.');
+    const permission = await access(userId, id, ['Propietario']);
+    const organizationId = Number(permission.organizationId);
+    const connection = await databasePool.getConnection();
+    try {
+      await connection.beginTransaction();
+      // La creación y la edición bloquean primero la organización para preservar nombres únicos.
+      const [organizations] = await connection.query<RowDataPacket[]>(
+        "SELECT country FROM organizations WHERE id=? AND owner_user_id=? AND status='ACTIVE' FOR UPDATE",
+        [organizationId, userId],
+      );
+      const organization = organizations[0];
+      if (!organization) throw new AppError(403, 'Solo el propietario puede editar ranchos.');
+      const [ranches] = await connection.query<RowDataPacket[]>(
+        "SELECT department, city FROM ranches WHERE id=? AND organization_id=? AND status='ACTIVE' AND deleted_at IS NULL FOR UPDATE",
+        [id, organizationId],
+      );
+      const ranch = ranches[0];
+      if (!ranch) throw new AppError(404, 'El rancho ya no está disponible.');
+      const country = normalizeCountry(String(organization.country ?? ''));
+      assertRanchLocation(input, country, { department: ranch.department, city: ranch.city });
+      await assertRanchNameAvailable(connection, organizationId, input.name, id);
+      await connection.execute(
+        `UPDATE ranches SET name=?,country=?,department=?,city=?,surface_hectares=?,production_type=?
+         WHERE id=? AND organization_id=?`,
+        dbValues(
+          input.name,
+          country,
+          input.department,
+          input.city,
+          input.surface,
+          input.productionType,
+          id,
+          organizationId,
+        ),
+      );
+      await connection.commit();
+      return { message: 'Registro actualizado correctamente.' };
+    } catch (error) {
+      await connection.rollback();
+      throw error;
+    } finally {
+      connection.release();
+    }
+  },
+  async createRanch(userId: number, input: RanchInput) {
     const connection = await databasePool.getConnection();
     try {
       await connection.beginTransaction();
       const [organizations] = await connection.query<RowDataPacket[]>(
-        `SELECT o.id,o.country,
-          (SELECT COUNT(*) FROM ranches r WHERE r.organization_id=o.id AND r.status='ACTIVE' AND r.deleted_at IS NULL) ranchCount
-         FROM organizations o WHERE o.owner_user_id=? AND o.status='ACTIVE' LIMIT 1 FOR UPDATE`,
+        "SELECT id, country FROM organizations WHERE owner_user_id=? AND status='ACTIVE' LIMIT 1 FOR UPDATE",
         [userId],
       );
       const organization = organizations[0];
       if (!organization) throw new AppError(403, 'Solo el propietario puede crear ranchos.');
+      const organizationId = Number(organization.id);
       const accountCountry = normalizeCountry(String(organization.country ?? ''));
-      assertAccountCountry(input.country, accountCountry);
+      assertRanchLocation(input, accountCountry);
+      const [counts] = await connection.query<RowDataPacket[]>(
+        "SELECT COUNT(*) ranchCount FROM ranches WHERE organization_id=? AND status='ACTIVE' AND deleted_at IS NULL",
+        [organizationId],
+      );
       assertWithinLimit(
-        await planLimits(Number(organization.id), connection),
+        await planLimits(organizationId, connection),
         'RANCHES',
-        Number(organization.ranchCount),
+        Number(counts[0]?.ranchCount ?? 0),
       );
-      const [duplicate] = await connection.query<RowDataPacket[]>(
-        'SELECT id FROM ranches WHERE organization_id=? AND LOWER(name)=LOWER(?) AND deleted_at IS NULL LIMIT 1',
-        [organization.id, input.name],
-      );
-      if (duplicate[0]) throw new AppError(409, 'Ya existe un rancho con ese nombre.');
+      await assertRanchNameAvailable(connection, organizationId, input.name);
       const [result] = await connection.execute<ResultSetHeader>(
         `INSERT INTO ranches (organization_id,name,country,department,city,surface_hectares,production_type,status)
          VALUES (?,?,?,?,?,?,?,'ACTIVE')`,
@@ -548,8 +596,8 @@ export const roleActionsService = {
           organization.id,
           input.name,
           accountCountry,
-          input.department ?? null,
-          input.city ?? null,
+          input.department,
+          input.city,
           input.surface ?? null,
           input.productionType,
         ],

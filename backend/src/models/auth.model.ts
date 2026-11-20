@@ -1,3 +1,4 @@
+import { allocateAnimalCodes } from './animal-code.model.js';
 import type { ResultSetHeader, RowDataPacket } from 'mysql2';
 import type { PoolConnection } from 'mysql2/promise';
 import { databasePool } from '../config/database.js';
@@ -309,7 +310,6 @@ export const authRepository = {
         description?: string;
       }>;
       animals: Array<{
-        code: string;
         earTag: string;
         breed: string;
         sex: 'Hembra' | 'Macho';
@@ -348,6 +348,7 @@ export const authRepository = {
         );
         organizationId = organization.insertId;
       }
+      await connection.query('SELECT id FROM organizations WHERE id=? FOR UPDATE', [organizationId]);
       const [ranchResult] = await connection.execute<ResultSetHeader>(
         "INSERT INTO ranches (organization_id,name,country,department,city,surface_hectares,production_type,status) VALUES (?,?,?,?,?,?,?,'ACTIVE')",
         [
@@ -395,7 +396,19 @@ export const authRepository = {
         );
         savedZoneIds.set(zone.id, createdZone.insertId);
       }
-      for (const animal of input.animals) {
+      const codes = await allocateAnimalCodes(
+        connection,
+        organizationId,
+        ranchId,
+        input.ranchName,
+        input.animals.length,
+      );
+      for (const [index, animal] of input.animals.entries()) {
+        const [duplicates] = await connection.query<RowDataPacket[]>(
+          'SELECT id FROM animals WHERE organization_id=? AND ear_tag=? AND deleted_at IS NULL LIMIT 1 FOR UPDATE',
+          [organizationId, animal.earTag],
+        );
+        if (duplicates.length) throw new AppError(409, 'La caravana ya está registrada.');
         await connection.execute('INSERT IGNORE INTO breeds (name,is_active) VALUES (?,1)', [
           animal.breed,
         ]);
@@ -411,7 +424,7 @@ export const authRepository = {
             ranchId,
             animal.zoneEntryId ? (savedZoneIds.get(animal.zoneEntryId) ?? null) : null,
             breed[0].id,
-            animal.code,
+            codes[index],
             animal.earTag,
             animal.sex === 'Macho' ? 'MALE' : 'FEMALE',
             animal.birthDate ?? null,

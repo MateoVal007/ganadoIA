@@ -20,6 +20,7 @@ import {
   profileSchema,
   ranchId,
   ranchSchema,
+  ranchUpdateSchema,
   recordSchemas,
   treatmentSchema,
   vaccinationSchema,
@@ -60,16 +61,20 @@ export const ownerDashboardController = {
         'feeding',
       ])
       .parse(request.params.entity);
+    const id = ranchId.parse(request.params.id);
+    if (entity === 'ranches') {
+      jsonView(
+        response,
+        await roleActionsService.updateRanch(
+          userId(request),
+          id,
+          ranchUpdateSchema.parse(request.body),
+        ),
+      );
+      return;
+    }
     const input = recordSchemas[entity].parse(request.body);
-    jsonView(
-      response,
-      await roleActionsService.updateRecord(
-        userId(request),
-        entity,
-        ranchId.parse(request.params.id),
-        input,
-      ),
-    );
+    jsonView(response, await roleActionsService.updateRecord(userId(request), entity, id, input));
   }) satisfies RequestHandler,
   plans: (async (request, response) =>
     jsonView(

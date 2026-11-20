@@ -4,6 +4,7 @@ import { env } from '../config/env.js';
 import { currencyService } from '../services/currency.service.js';
 import { feedingConsumptionService } from '../services/feeding-consumption.service.js';
 import { assertZoneAvailable } from '../services/animal-validation.service.js';
+import { allocateAnimalCodes } from './animal-code.model.js';
 import { activeAnimals, assertWithinLimit, planLimits } from './plan-limits.model.js';
 
 const rows = async (sql: string, values: unknown[] = []) => {
@@ -407,7 +408,6 @@ export const ownerDashboardRepository = {
   async createAnimals(
     userId: number,
     animals: Array<{
-      code: string;
       earTag: string;
       sex: 'MALE' | 'FEMALE';
       breed: string;
@@ -437,6 +437,7 @@ export const ownerDashboardRepository = {
       // Límite de animales del plan: se bloquea la organización para que dos cargas a la vez
       // no puedan pasarse del límite.
       const organizationId = Number(context[0].organizationId);
+      const ranchId = Number(context[0].ranchId);
       await connection.query('SELECT id FROM organizations WHERE id=? FOR UPDATE', [
         organizationId,
       ]);
@@ -446,13 +447,24 @@ export const ownerDashboardRepository = {
         await activeAnimals(organizationId, connection),
         animals.length,
       );
-      let created = 0;
-      for (const animal of animals) {
+      const [ranches] = await connection.query<RowDataPacket[]>(
+        "SELECT name FROM ranches WHERE id=? AND organization_id=? AND status='ACTIVE' AND deleted_at IS NULL FOR UPDATE",
+        [ranchId, organizationId],
+      );
+      if (!ranches[0]) throw new OwnerDataError('El rancho ya no está activo.', 403);
+      const codes = await allocateAnimalCodes(
+        connection,
+        organizationId,
+        ranchId,
+        String(ranches[0].name),
+        animals.length,
+      );
+      for (const [index, animal] of animals.entries()) {
         const [duplicate] = await connection.query<RowDataPacket[]>(
-          'SELECT id FROM animals WHERE organization_id=? AND (code=? OR ear_tag=?) AND deleted_at IS NULL LIMIT 1',
-          [context[0].organizationId, animal.code, animal.earTag],
+          'SELECT id FROM animals WHERE organization_id=? AND ear_tag=? AND deleted_at IS NULL LIMIT 1 FOR UPDATE',
+          [organizationId, animal.earTag],
         );
-        if (duplicate[0]) throw new OwnerDataError(`El código o la caravana ya están registrados.`);
+        if (duplicate[0]) throw new OwnerDataError('La caravana ya está registrada.');
         await connection.execute('INSERT IGNORE INTO breeds (name,is_active) VALUES (?,1)', [
           animal.breed,
         ]);
@@ -473,11 +485,11 @@ export const ownerDashboardRepository = {
           `INSERT INTO animals (organization_id,ranch_id,current_zone_id,breed_id,code,ear_tag,sex,birth_date,estimated_value,created_by,health_status,animal_status)
            VALUES (?,?,?,?,?,?,?,?,?,?, 'HEALTHY','ACTIVE')`,
           [
-            context[0].organizationId,
-            context[0].ranchId,
+            organizationId,
+            ranchId,
             animal.zoneId ?? null,
             breed[0].id,
-            animal.code,
+            codes[index],
             animal.earTag,
             animal.sex,
             animal.birthDate ?? null,
@@ -490,10 +502,9 @@ export const ownerDashboardRepository = {
             "INSERT INTO animal_weights (animal_id,weight_kg,weighing_date,method,registered_by) VALUES (?,?,NOW(),'Registro inicial',?)",
             [result.insertId, animal.initialWeight, userId],
           );
-        created += 1;
       }
       await connection.commit();
-      return { created };
+      return { created: codes.length };
     } catch (error) {
       await connection.rollback();
       throw error;

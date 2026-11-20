@@ -73,9 +73,13 @@ export function CattleScreen() {
   }, [data, sexFilter, breedFilter, query]);
   const breeds = (data?.breeds ?? []).map((item) => text(item.name, '')).filter(Boolean);
 
-  const saveWorkbook = async (rows: Record<string, unknown>[], filename: string) => {
+  const saveWorkbook = async (
+    rows: Record<string, unknown>[],
+    filename: string,
+    includeCode = false,
+  ) => {
     try {
-      await saveCattleWorkbook(rows, filename);
+      await saveCattleWorkbook(rows, filename, includeCode);
     } catch (caught) {
       Alert.alert(
         'Error',
@@ -87,7 +91,6 @@ export function CattleScreen() {
     saveWorkbook(
       [
         {
-          Código: '0013',
           Caravana: 'CAR-0013',
           Sexo: 'Macho',
           Raza: 'Angus',
@@ -112,6 +115,7 @@ export function CattleScreen() {
         ValorEstimado: a.estimatedValue,
       })),
       'ganado-exportado',
+      true,
     );
   const ageOf = (birthDate: unknown) => {
     const birth = new Date(String(birthDate ?? ''));
@@ -144,8 +148,8 @@ export function CattleScreen() {
 
   const submit = async () => {
     if (!token || !data) return;
-    if (!form.code || !form.earTag || !form.breed) {
-      setNotice({ kind: 'error', message: 'Completa código, caravana y raza.' });
+    if (!form.earTag || !form.breed) {
+      setNotice({ kind: 'error', message: 'Completa la caravana y la raza.' });
       return;
     }
     // Sin conexión el animal se guarda en el teléfono: una fecha imposible debe frenarse aquí.
@@ -170,7 +174,6 @@ export function CattleScreen() {
     try {
       if (editingId) {
         await ownerApi.updateAnimal(token, editingId, ranchId, {
-          code: form.code,
           earTag: form.earTag,
           sex: form.sex,
           breed: form.breed,
@@ -179,7 +182,6 @@ export function CattleScreen() {
         });
       } else {
         const input: AnimalInput = {
-          code: form.code,
           earTag: form.earTag,
           sex: form.sex,
           breed: form.breed,
@@ -410,12 +412,7 @@ export function CattleScreen() {
             </Pressable>
           </View>
           {notice && <Notice kind={notice.kind} message={notice.message} />}
-          <TextField
-            label="Código del animal"
-            value={form.code}
-            onChangeText={(v) => setForm((f) => ({ ...f, code: v }))}
-            maxLength={100}
-          />
+          {editingId && <TextField label="Código del animal" value={form.code} editable={false} />}
           <TextField
             label="Caravana"
             value={form.earTag}

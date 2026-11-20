@@ -151,7 +151,6 @@ export interface ZoneEntry {
 }
 export interface AnimalEntry {
   id: string;
-  code: string;
   earTag: string;
   breed: string;
   sex: string;

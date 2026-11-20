@@ -1,11 +1,16 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { Modal, Pressable, ScrollView, Text, View, StyleSheet } from 'react-native';
 import { X, Warehouse, Pencil } from 'lucide-react-native';
 import { useOwnerData } from '../../context/OwnerDataContext';
 import { useAuth } from '../../context/AuthContext';
 import { ranchesApi, type RanchInput } from '../../services/owner/ranches.api';
-import { getFormError } from '../../services/api/client';
+import { ApiError, getFormError } from '../../services/api/client';
 import { ranchLocations } from '../../utils/ranch-locations';
+import {
+  sanitizeBusinessName,
+  validateBusinessName,
+  validateRanchSurface,
+} from '../../utils/ranch-validation';
 import { Card } from '../../components/ui/Card';
 import { Button } from '../../components/ui/Button';
 import { TextField } from '../../components/ui/TextField';
@@ -18,12 +23,20 @@ import { accountCountry } from '../../utils/account';
 import { useTheme, useThemedStyles, type AppTheme } from '../../theme/ThemeContext';
 import { SelectField } from '../../components/ui/SelectField';
 
-const locations = ranchLocations as unknown as Record<string, Record<string, string[]>>;
-const productionTypes = ['Cría', 'Leche', 'Engorde', 'Doble propósito', 'Mixto', 'Otro'];
+const locations: Record<string, Record<string, string[]>> = ranchLocations;
+const productionTypes = [
+  'Cría',
+  'Leche',
+  'Engorde',
+  'Doble propósito',
+  'Mixto',
+  'Otro',
+  'Cría y engorde',
+  'Cría pura',
+];
 
 type FormState = {
   name: string;
-  country: string;
   department: string;
   city: string;
   surface: string;
@@ -31,7 +44,6 @@ type FormState = {
 };
 const emptyForm: FormState = {
   name: '',
-  country: 'Bolivia',
   department: '',
   city: '',
   surface: '',
@@ -47,6 +59,8 @@ export function RanchesScreen() {
   const [editingId, setEditingId] = useState<number | null>(null);
   const [form, setForm] = useState<FormState>(emptyForm);
   const [saving, setSaving] = useState(false);
+  const surfaceDraftError = useRef('');
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [notice, setNotice] = useState<{ kind: 'success' | 'error'; message: string } | null>(null);
 
   const canManage = user?.role === 'RANCH_OWNER';
@@ -59,12 +73,37 @@ export function RanchesScreen() {
   const limit = Number(limits.RANCHES ?? 0);
   const atLimit = !!data && (limit === 0 || (limit > 0 && data.ranches.length >= limit));
 
-  const departments = Object.keys(locations[form.country] ?? {});
-  const cities = locations[form.country]?.[form.department] ?? [];
+  const subdivisions = locations[country] ?? {};
+  const departments = Object.keys(subdivisions);
+  const original = data?.ranches.find((ranch) => num(ranch.ranchId) === editingId);
+  const originalDepartment = text(original?.department, '');
+  const originalCity = text(original?.city, '');
+  if (originalDepartment && originalCity && !departments.includes(originalDepartment))
+    departments.push(originalDepartment);
+  const cities = [
+    ...(Object.hasOwn(subdivisions, form.department) ? (subdivisions[form.department] ?? []) : []),
+  ];
+  if (form.department === originalDepartment && originalCity && !cities.includes(originalCity))
+    cities.push(originalCity);
+
+  function changeField(field: keyof FormState, value: string) {
+    setForm((current) => ({
+      ...current,
+      [field]: value,
+      ...(field === 'department' ? { city: '' } : {}),
+    }));
+    setFieldErrors((current) => ({
+      ...current,
+      [field]: '',
+      ...(field === 'department' ? { city: '' } : {}),
+    }));
+  }
 
   const openCreate = () => {
     setEditingId(null);
-    setForm({ ...emptyForm, country });
+    setForm(emptyForm);
+    surfaceDraftError.current = '';
+    setFieldErrors({});
     setNotice(null);
     setModalOpen(true);
   };
@@ -73,30 +112,49 @@ export function RanchesScreen() {
     setEditingId(num(ranch.ranchId));
     setForm({
       name: text(ranch.ranchName, ''),
-      country,
       department: text(ranch.department, ''),
       city: text(ranch.city, ''),
       surface: text(ranch.surface, ''),
-      productionType: text(ranch.productionType, 'Engorde'),
+      productionType: text(ranch.productionType, ''),
     });
+    surfaceDraftError.current = '';
+    setFieldErrors({});
     setNotice(null);
     setModalOpen(true);
   };
 
+  const close = () => {
+    if (!saving) setModalOpen(false);
+  };
+
   const submit = async () => {
-    if (!token) return;
-    if (!form.name.trim()) {
-      setNotice({ kind: 'error', message: 'El nombre del rancho es obligatorio.' });
-      return;
-    }
-    setSaving(true);
+    if (!token || !canManage || saving || (!editingId && atLimit)) return;
+    const name = form.name.trim().replace(/\s+/g, ' ');
+    const surface = form.surface.trim();
+    const errors = {
+      name: validateBusinessName(name, 'El nombre del rancho'),
+      department: departments.includes(form.department)
+        ? ''
+        : 'Selecciona un departamento, estado o provincia válido.',
+      city: cities.includes(form.city)
+        ? ''
+        : 'Selecciona una ciudad o municipio del departamento, estado o provincia.',
+      surface: surfaceDraftError.current || validateRanchSurface(surface),
+      productionType: productionTypes.includes(form.productionType)
+        ? ''
+        : 'Selecciona un tipo de producción válido.',
+    };
+    setFieldErrors(errors);
     setNotice(null);
+    if (Object.values(errors).some(Boolean)) return;
+
+    setSaving(true);
     const input: RanchInput = {
-      name: form.name.trim(),
-      country: form.country,
-      department: form.department || undefined,
-      city: form.city || undefined,
-      surface: form.surface ? Number(form.surface) : undefined,
+      name,
+      country,
+      department: form.department,
+      city: form.city,
+      surface: surface ? Number(surface) : undefined,
       productionType: form.productionType,
     };
     try {
@@ -109,7 +167,19 @@ export function RanchesScreen() {
       setModalOpen(false);
       reload();
     } catch (caught) {
-      setNotice({ kind: 'error', message: getFormError(caught) });
+      if (caught instanceof ApiError && caught.code === 'RANCH_NAME_TAKEN') {
+        setFieldErrors({ name: caught.message });
+      } else {
+        const issues: Record<string, string> = {};
+        if (caught instanceof ApiError) {
+          for (const issue of caught.issues ?? []) {
+            if (Object.hasOwn(form, issue.path) || issue.path === 'country')
+              issues[issue.path] ??= issue.message;
+          }
+        }
+        if (Object.keys(issues).length) setFieldErrors(issues);
+        else setNotice({ kind: 'error', message: getFormError(caught) });
+      }
     } finally {
       setSaving(false);
     }
@@ -168,68 +238,85 @@ export function RanchesScreen() {
         )}
       </AsyncState>
 
-      <Modal visible={modalOpen} animationType="slide" onRequestClose={() => setModalOpen(false)}>
+      <Modal visible={modalOpen} animationType="slide" onRequestClose={close}>
         <ScrollView style={styles.modalPage} contentContainerStyle={styles.modalContent}>
           <View style={styles.modalHeader}>
             <Text style={typography.h1}>{editingId ? 'Editar rancho' : 'Registrar rancho'}</Text>
-            <Pressable onPress={() => setModalOpen(false)} hitSlop={8}>
+            <Pressable onPress={close} disabled={saving} accessibilityLabel="Cerrar" hitSlop={8}>
               <X size={22} color={colors.text} />
             </Pressable>
           </View>
           {notice && <Notice kind={notice.kind} message={notice.message} />}
           <TextField
-            label="Nombre del rancho"
+            label="Nombre del rancho *"
             value={form.name}
-            onChangeText={(v) => setForm((f) => ({ ...f, name: v }))}
-            maxLength={150}
+            error={fieldErrors.name}
+            editable={!saving}
+            onChangeText={(value) => changeField('name', sanitizeBusinessName(value))}
+            onBlur={() => {
+              setForm((current) => ({ ...current, name: current.name.trim() }));
+              setFieldErrors((current) => ({
+                ...current,
+                name: validateBusinessName(form.name, 'El nombre del rancho'),
+              }));
+            }}
+            maxLength={100}
           />
-          <View style={{ gap: spacing.s1 }}>
-            <Text style={styles.label}>País de la cuenta</Text>
-            <View style={styles.chipRow}>
-              {Object.keys(locations)
-                .filter((item) => item === country)
-                .map((country) => (
-                  <Pressable
-                    key={country}
-                    onPress={() => setForm((f) => ({ ...f, country, department: '', city: '' }))}
-                    style={[styles.chip, form.country === country && styles.chipActive]}
-                  >
-                    <Text
-                      style={form.country === country ? styles.chipTextActive : styles.chipText}
-                    >
-                      {country}
-                    </Text>
-                  </Pressable>
-                ))}
-            </View>
-          </View>
-          {departments.length > 0 && (
-            <SelectField
-              label="Departamento, estado o provincia"
-              value={form.department}
-              options={departments.map((item) => ({ value: item, label: item }))}
-              onChange={(department) => setForm((f) => ({ ...f, department, city: '' }))}
-            />
-          )}
-          {cities.length > 0 && (
-            <SelectField
-              label="Ciudad o municipio"
-              value={form.city}
-              options={cities.map((item) => ({ value: item, label: item }))}
-              onChange={(city) => setForm((f) => ({ ...f, city }))}
-            />
-          )}
           <TextField
-            label="Superficie (hectáreas)"
-            value={form.surface}
-            onChangeText={(v) => setForm((f) => ({ ...f, surface: v }))}
-            keyboardType="numeric"
+            label="País de la cuenta *"
+            value={country}
+            error={fieldErrors.country}
+            editable={false}
           />
           <SelectField
-            label="Tipo de producción"
+            label="Departamento, estado o provincia *"
+            value={form.department}
+            error={fieldErrors.department}
+            options={departments.map((item) => ({ value: item, label: item }))}
+            disabled={saving}
+            onChange={(department) => changeField('department', department)}
+          />
+          <SelectField
+            label="Ciudad o municipio *"
+            value={form.city}
+            error={fieldErrors.city}
+            options={cities.map((item) => ({ value: item, label: item }))}
+            disabled={saving || !cities.length}
+            onChange={(city) => changeField('city', city)}
+          />
+          <TextField
+            label="Superficie (hectáreas, opcional)"
+            value={form.surface}
+            error={fieldErrors.surface}
+            editable={!saving}
+            onChangeText={(value) => {
+              const candidate = value.replace(/,/g, '.');
+              const error = validateRanchSurface(candidate, true);
+              surfaceDraftError.current = error;
+              if (error) setFieldErrors((current) => ({ ...current, surface: error }));
+              else changeField('surface', candidate);
+            }}
+            onBlur={() =>
+              setFieldErrors((current) => ({
+                ...current,
+                surface: surfaceDraftError.current || validateRanchSurface(form.surface.trim()),
+              }))
+            }
+            onKeyPress={({ nativeEvent }) => {
+              if (!form.surface && surfaceDraftError.current && nativeEvent.key === 'Backspace') {
+                surfaceDraftError.current = '';
+                changeField('surface', '');
+              }
+            }}
+            keyboardType="decimal-pad"
+          />
+          <SelectField
+            label="Tipo de producción *"
             value={form.productionType}
+            error={fieldErrors.productionType}
             options={productionTypes.map((item) => ({ value: item, label: item }))}
-            onChange={(productionType) => setForm((f) => ({ ...f, productionType }))}
+            disabled={saving}
+            onChange={(productionType) => changeField('productionType', productionType)}
           />
           <Button
             label={saving ? 'Guardando…' : 'Guardar rancho'}
@@ -273,17 +360,4 @@ const makeStyles = ({ colors, ui, bottomInset }: AppTheme) =>
       justifyContent: 'space-between',
       alignItems: 'center',
     },
-    label: { fontSize: 14, fontWeight: '600', color: colors.text },
-    chipRow: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.s2 },
-    chip: {
-      minHeight: 44,
-      paddingHorizontal: spacing.s3,
-      borderRadius: radius.sm,
-      borderWidth: 1,
-      borderColor: colors.border,
-      justifyContent: 'center',
-    },
-    chipActive: { backgroundColor: colors.green600, borderColor: colors.green600 },
-    chipText: { color: colors.text, fontWeight: '600' },
-    chipTextActive: { color: colors.onPrimary, fontWeight: '700' },
   });

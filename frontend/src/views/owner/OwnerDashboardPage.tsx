@@ -1,5 +1,6 @@
 import {
   useEffect,
+  useId,
   useRef,
   useState,
   type FormEvent,
@@ -40,6 +41,7 @@ import {
   Scale,
   Search,
   Settings,
+  SlidersHorizontal,
   Send,
   Save,
   Stethoscope,
@@ -67,7 +69,13 @@ import { authApi } from '../../controllers/auth.controller';
 import { persistentSession } from '../../models/session.model';
 import type { AuthUser } from '../../models/auth.model';
 import { ranchLocations } from '../../models/ranch-locations.model';
-import { getFormError } from '../auth/form-error';
+import { getFormError, getFormFieldErrors } from '../auth/form-error';
+import {
+  sanitizeBusinessName,
+  validateBusinessName,
+  validateRanchSurface,
+} from '../../utils/onboarding-validation';
+import { setInputValue } from '../../utils/text-input';
 import { oldestBirthDate, todayIso, validateBirthDate } from '../../utils/birth-date';
 import { FeedbackToast } from '../components/FeedbackToast';
 import { ThemeToggle } from '../components/ThemeToggle';
@@ -179,49 +187,96 @@ const accountCountry = (data: OwnerData) =>
   text(data.context?.organizationCountry, persistentSession.user()?.country ?? 'Bolivia');
 const localCurrency = (data: OwnerData) => localCurrencies[accountCountry(data)] ?? 'BOB';
 
-function ranchLocationFields(country = 'Bolivia', department = '', city = ''): ActionField[] {
-  const departments = Object.entries(ranchLocations).flatMap(([countryName, subdivisions]) =>
-    Object.keys(subdivisions).map((name) => ({ value: name, label: name, when: countryName })),
+const ranchProductionTypes = [
+  'Cría',
+  'Leche',
+  'Engorde',
+  'Doble propósito',
+  'Mixto',
+  'Otro',
+  'Cría y engorde',
+  'Cría pura',
+];
+
+function ranchFields(country: string, ranch?: Record<string, unknown>): ActionField[] {
+  const department = text(ranch?.department, '');
+  const city = text(ranch?.city, '');
+  const subdivisions: Record<string, string[]> =
+    ranchLocations[country as keyof typeof ranchLocations] ?? {};
+  const departments = Object.keys(subdivisions).map((name) => ({ value: name, label: name }));
+  if (department && city && !Object.hasOwn(subdivisions, department))
+    departments.push({ value: department, label: department });
+  const cities = Object.entries(subdivisions).flatMap(([subdivision, locations]) =>
+    locations.map((name) => ({ value: name, label: name, when: subdivision })),
   );
   if (
     department &&
-    !departments.some((option) => option.value === department && option.when === country)
+    city &&
+    !cities.some((option) => option.value === city && option.when === department)
   )
-    departments.push({ value: department, label: department, when: country });
-  const cities = Object.values(ranchLocations).flatMap((subdivisions) =>
-    Object.entries(subdivisions as Record<string, readonly string[]>).flatMap(
-      ([subdivision, locations]) =>
-        locations.map((name) => ({ value: name, label: name, when: subdivision })),
-    ),
-  );
-  if (city && !cities.some((option) => option.value === city && option.when === department))
     cities.push({ value: city, label: city, when: department });
   return [
     {
+      name: 'name',
+      label: 'Nombre del rancho *',
+      required: true,
+      value: text(ranch?.ranchName, ''),
+      maxLength: 100,
+      clean: sanitizeBusinessName,
+      validate: (value) => validateBusinessName(value, 'El nombre del rancho'),
+    },
+    {
       name: 'country',
-      label: 'País de la cuenta',
+      label: 'País de la cuenta *',
       required: true,
       value: country,
-      // Solo el país de la cuenta: para otro país se necesita otra cuenta.
-      options: ranchCountries
-        .filter(({ value }) => value === country)
-        .map(({ value, label }) => ({ value, label })),
+      options: ranchCountries.filter(({ value }) => value === country),
+      validate: (value) => (value === country ? '' : 'Selecciona el país de la cuenta.'),
     },
     {
       name: 'department',
-      label: 'Departamento, estado o provincia',
+      label: 'Departamento, estado o provincia *',
       required: true,
-      value: department || undefined,
-      dependsOn: 'country',
+      value: ranch ? department : undefined,
       options: departments,
+      placeholder: 'Selecciona un departamento, estado o provincia',
+      validate: (value) =>
+        departments.some((option) => option.value === value)
+          ? ''
+          : 'Selecciona un departamento, estado o provincia válido.',
     },
     {
       name: 'city',
-      label: 'Ciudad o municipio',
+      label: 'Ciudad o municipio *',
       required: true,
-      value: city || undefined,
+      value: ranch ? city : undefined,
       dependsOn: 'department',
       options: cities,
+      placeholder: 'Selecciona una ciudad o municipio',
+      validate: (value, form) =>
+        cities.some((option) => option.value === value && option.when === form.get('department'))
+          ? ''
+          : 'Selecciona una ciudad o municipio del departamento, estado o provincia.',
+    },
+    {
+      name: 'surface',
+      label: 'Superficie (hectáreas, opcional)',
+      value: text(ranch?.surface, ''),
+      inputMode: 'decimal',
+      clean: (value) => value.replace(/,/g, '.'),
+      toNumber: true,
+      validateDraft: (value) => validateRanchSurface(value, true),
+      validate: (value) => validateRanchSurface(value),
+    },
+    {
+      name: 'productionType',
+      label: 'Tipo de producción *',
+      required: true,
+      value: ranch ? text(ranch.productionType, '') : undefined,
+      options: ranchProductionTypes.map((value) => ({ value, label: value })),
+      placeholder: 'Selecciona un tipo de producción',
+      validate: (value) =>
+        ranchProductionTypes.includes(value) ? '' : 'Selecciona un tipo de producción válido.',
     },
   ];
 }
@@ -283,6 +338,13 @@ type ActionField = {
   step?: string;
   min?: string;
   max?: string;
+  maxLength?: number;
+  inputMode?: 'decimal';
+  placeholder?: string;
+  clean?: (value: string) => string;
+  validateDraft?: (value: string) => string;
+  toNumber?: boolean;
+  validate?: (value: string, form: FormData) => string;
 };
 const actionDefaults = (fields: ActionField[]) => {
   const values: Record<string, string> = {};
@@ -292,7 +354,7 @@ const actionDefaults = (fields: ActionField[]) => {
     const options = field.dependsOn
       ? field.options.filter((option) => !option.when || option.when === values[field.dependsOn!])
       : field.options;
-    values[field.name] = field.value ?? options[0]?.value ?? '';
+    values[field.name] = field.value ?? (field.placeholder ? '' : (options[0]?.value ?? ''));
   }
   return values;
 };
@@ -340,7 +402,14 @@ function RoleAction({
     [saving, setSaving] = useState(false),
     [selections, setSelections] = useState<Record<string, string>>(() => actionDefaults(fields)),
     [multiSelections, setMultiSelections] = useState<Record<string, string[]>>({});
+  const formId = useId();
+  const acceptedDrafts = useRef<Record<string, string>>({});
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
+  const validatesFields = fields.some((field) => field.validate);
+
   const openForm = () => {
+    acceptedDrafts.current = {};
+    setFieldErrors({});
     setSelections(actionDefaults(fields));
     setMultiSelections({});
     setOpen(true);
@@ -353,7 +422,29 @@ function RoleAction({
   };
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const values = new FormData(event.currentTarget);
+    if (saving) return;
+    const form = event.currentTarget;
+    const values = new FormData(form);
+    if (validatesFields) {
+      const errors: Record<string, string> = {};
+      for (const field of fields) {
+        const control = form.elements.namedItem(field.name);
+        const draftError =
+          field.validateDraft && control instanceof HTMLInputElement
+            ? control.validationMessage
+            : '';
+        const error =
+          draftError || field.validate?.(String(values.get(field.name) ?? '').trim(), values);
+        if (error) errors[field.name] = error;
+      }
+      setFieldErrors(errors);
+      const firstError = Object.keys(errors)[0];
+      if (firstError) {
+        const input = form.elements.namedItem(firstError);
+        if (input instanceof HTMLElement) input.focus();
+        return;
+      }
+    }
     const input: Record<string, unknown> = { ranchId };
     for (const field of fields) {
       if (field.readOnly) continue;
@@ -367,10 +458,11 @@ function RoleAction({
         input[field.name] = selected;
         continue;
       }
-      const value = String(values.get(field.name) ?? '');
+      const raw = String(values.get(field.name) ?? '');
+      const value = field.clean ? raw.trim() : raw;
       if (!value) continue;
       input[field.name] =
-        field.type === 'number'
+        field.type === 'number' || field.toNumber
           ? Number(value)
           : field.type === 'datetime-local'
             ? new Date(value).toISOString()
@@ -407,7 +499,14 @@ function RoleAction({
       setOpen(false);
       onChanged();
     } catch (error) {
-      notify({ kind: 'error', message: getFormError(error) });
+      const issues = getFormFieldErrors(error);
+      const errors = Object.fromEntries(
+        fields
+          .filter((field) => field.validate && issues[field.name])
+          .map((field) => [field.name, issues[field.name]]),
+      );
+      if (Object.keys(errors).length) setFieldErrors(errors);
+      else notify({ kind: 'error', message: getFormError(error) });
     } finally {
       setSaving(false);
     }
@@ -436,11 +535,11 @@ function RoleAction({
           >
             <header>
               <h2>{title}</h2>
-              <button aria-label="Cerrar" onClick={() => setOpen(false)}>
+              <button aria-label="Cerrar" disabled={saving} onClick={() => setOpen(false)}>
                 <X />
               </button>
             </header>
-            <form onSubmit={submit}>
+            <form onSubmit={submit} noValidate={validatesFields}>
               <div className={styles.formGrid}>
                 {fields.map((field) => {
                   if (!isVisible(field)) return null;
@@ -480,6 +579,26 @@ function RoleAction({
                         </div>
                       </fieldset>
                     );
+                  const error = fieldErrors[field.name];
+                  const errorId = `${formId}-${field.name}-error`;
+                  const { clean, validate, validateDraft } = field;
+                  const validationProps = validate
+                    ? {
+                        'aria-invalid': Boolean(error),
+                        'aria-describedby': error ? errorId : undefined,
+                        onBlur: (event: React.FocusEvent<HTMLInputElement | HTMLSelectElement>) => {
+                          const control = event.currentTarget;
+                          if (control instanceof HTMLInputElement) {
+                            setInputValue(control, control.value.trim());
+                          }
+                          if (!control.form) return;
+                          const message =
+                            (validateDraft && control.validationMessage) ||
+                            validate(control.value, new FormData(control.form));
+                          setFieldErrors((current) => ({ ...current, [field.name]: message }));
+                        },
+                      }
+                    : {};
                   return (
                     <label key={field.name}>
                       {field.label}
@@ -506,11 +625,23 @@ function RoleAction({
                             </div>
                           )}
                           <select
+                            {...validationProps}
                             name={field.name}
                             required={field.required}
+                            disabled={validatesFields && saving}
                             value={selections[field.name] ?? ''}
                             onChange={(event) => {
                               const value = event.target.value;
+                              if (field.validate) {
+                                setFieldErrors((current) => {
+                                  const next = { ...current, [field.name]: '' };
+                                  for (const dependent of fields) {
+                                    if (dependent.dependsOn === field.name)
+                                      next[dependent.name] = '';
+                                  }
+                                  return next;
+                                });
+                              }
                               setSelections((current) => {
                                 const next = { ...current, [field.name]: value };
                                 for (const dependent of fields.filter(
@@ -524,13 +655,16 @@ function RoleAction({
                                     dependent.dependsOn === field.name ||
                                     !options.some((option) => option.value === next[dependent.name])
                                   )
-                                    next[dependent.name] = options[0]?.value ?? '';
+                                    next[dependent.name] = dependent.placeholder
+                                      ? ''
+                                      : (options[0]?.value ?? '');
                                 }
                                 return next;
                               });
                             }}
                           >
-                            {!availableOptions.length && (
+                            {field.placeholder && <option value="">{field.placeholder}</option>}
+                            {!field.placeholder && !availableOptions.length && (
                               <option value="">No hay opciones disponibles</option>
                             )}
                             {availableOptions.map((option, optionIndex) => (
@@ -542,7 +676,50 @@ function RoleAction({
                         </>
                       ) : (
                         <input
+                          {...validationProps}
                           name={field.name}
+                          disabled={validatesFields && saving}
+                          inputMode={field.inputMode}
+                          maxLength={field.maxLength}
+                          onKeyDown={
+                            validateDraft
+                              ? (event) => {
+                                  const control = event.currentTarget;
+                                  if (
+                                    !control.value &&
+                                    control.validity.customError &&
+                                    (event.key === 'Backspace' || event.key === 'Delete')
+                                  ) {
+                                    control.setCustomValidity('');
+                                    setFieldErrors((current) => ({ ...current, [field.name]: '' }));
+                                  }
+                                }
+                              : undefined
+                          }
+                          onInput={
+                            clean || validateDraft
+                              ? (event) => {
+                                  const control = event.currentTarget;
+                                  const candidate = clean?.(control.value) ?? control.value;
+                                  const draftError = validateDraft?.(candidate) ?? '';
+                                  if (draftError) {
+                                    setInputValue(
+                                      control,
+                                      acceptedDrafts.current[field.name] ?? field.value ?? '',
+                                    );
+                                  } else {
+                                    if (validateDraft)
+                                      acceptedDrafts.current[field.name] = candidate;
+                                    setInputValue(control, candidate);
+                                  }
+                                  control.setCustomValidity(draftError);
+                                  setFieldErrors((current) => ({
+                                    ...current,
+                                    [field.name]: draftError,
+                                  }));
+                                }
+                              : undefined
+                          }
                           readOnly={field.readOnly}
                           type={field.type ?? 'text'}
                           required={field.required}
@@ -552,12 +729,17 @@ function RoleAction({
                           max={field.max}
                         />
                       )}
+                      {error && (
+                        <small id={errorId} className={styles.fieldError}>
+                          {error}
+                        </small>
+                      )}
                     </label>
                   );
                 })}
               </div>
               <footer>
-                <button type="button" onClick={() => setOpen(false)}>
+                <button type="button" disabled={saving} onClick={() => setOpen(false)}>
                   Cancelar
                 </button>
                 <button className={styles.primary} disabled={saving}>
@@ -1467,7 +1649,6 @@ function Dashboard({
 }
 type Notice = { kind: 'success' | 'error'; message: string };
 type AnimalInput = {
-  code: string;
   earTag: string;
   sex: 'MALE' | 'FEMALE';
   breed: string;
@@ -1477,7 +1658,6 @@ type AnimalInput = {
   estimatedValue?: number;
 };
 const excelHeaders = [
-  'Código',
   'Caravana',
   'Sexo',
   'Raza',
@@ -1486,9 +1666,13 @@ const excelHeaders = [
   'Zona',
   'ValorEstimado',
 ];
-async function saveWorkbook(rows: Record<string, unknown>[], name: string) {
+async function saveWorkbook(
+  rows: Record<string, unknown>[],
+  name: string,
+  headers = excelHeaders,
+) {
   const XLSX = await import('xlsx');
-  const sheet = XLSX.utils.json_to_sheet(rows, { header: excelHeaders });
+  const sheet = XLSX.utils.json_to_sheet(rows, { header: headers });
   const book = XLSX.utils.book_new();
   XLSX.utils.book_append_sheet(book, sheet, 'Ganado');
   XLSX.writeFile(book, name);
@@ -1579,6 +1763,104 @@ function AnimalDetail({
     </div>
   );
 }
+type CattleRange = [min: string, max: string];
+const emptyCattleRange: CattleRange = ['', ''];
+const emptyCattleFilters = {
+  age: emptyCattleRange,
+  weight: emptyCattleRange,
+  estimatedValue: emptyCattleRange,
+  zone: '',
+  feedingPlan: '',
+  healthStatus: '',
+};
+const cattleCategories = [
+  { key: 'zone', label: 'Zona', all: 'Todas las zonas', missing: 'Sin zona' },
+  { key: 'feedingPlan', label: 'Alimentación', all: 'Todos los planes', missing: 'Sin plan' },
+  {
+    key: 'healthStatus',
+    label: 'Condición',
+    all: 'Todas las condiciones',
+    missing: 'Sin condición',
+  },
+] as const;
+const cattleCategoryValue = (value: unknown) => {
+  const label = text(value, '').trim();
+  return label ? `value:${label}` : 'missing';
+};
+const cattleNumber = (value: unknown) => {
+  if (value == null || value === '') return null;
+  const number = Number(value);
+  return Number.isFinite(number) && number >= 0 ? number : null;
+};
+function cattleAge(birthDate: unknown, today: string) {
+  if (typeof birthDate !== 'string') return null;
+  const birth = birthDate.slice(0, 10);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(birth) || birth > today) return null;
+  const years = Number(today.slice(0, 4)) - Number(birth.slice(0, 4));
+  return years - (today.slice(5) < birth.slice(5) ? 1 : 0);
+}
+function parseCattleRange(range: CattleRange, integer: boolean) {
+  const pattern = integer ? /^\d+$/ : /^\d+(?:[.,]\d+)?$/;
+  const [left, right] = range.map((value) => value.trim());
+  const parse = (value: string) =>
+    value && pattern.test(value) ? cattleNumber(value.replace(',', '.')) : null;
+  const min = parse(left);
+  const max = parse(right);
+  if ((left && min === null) || (right && max === null))
+    return {
+      min,
+      max,
+      error: integer ? 'Ingresa años enteros desde 0.' : 'Ingresa números desde 0.',
+    };
+  if (min !== null && max !== null && min > max)
+    return { min, max, error: 'El máximo debe ser igual o mayor que el mínimo.' };
+  return { min, max, error: '' };
+}
+
+function CattleRangeFilter({
+  label,
+  integer,
+  range,
+  error,
+  onChange,
+}: {
+  label: string;
+  integer: boolean;
+  range: CattleRange;
+  error: string;
+  onChange: (range: CattleRange) => void;
+}) {
+  const errorId = useId();
+  return (
+    <fieldset className={styles.cattleRange}>
+      <legend>{label}</legend>
+      <div className={styles.cattleRangeInputs}>
+        {(['Mínimo', 'Máximo'] as const).map((bound, index) => (
+          <input
+            key={bound}
+            value={range[index]}
+            inputMode={integer ? 'numeric' : 'decimal'}
+            aria-label={`${label}, ${bound.toLowerCase()}`}
+            aria-invalid={Boolean(error)}
+            aria-describedby={error ? errorId : undefined}
+            placeholder={bound}
+            onChange={(event) => {
+              const next: CattleRange = [...range];
+              next[index] = event.target.value;
+              onChange(next);
+            }}
+          />
+        ))}
+      </div>
+      {error && (
+        <small id={errorId} className={styles.fieldError}>
+          {error}
+        </small>
+      )}
+    </fieldset>
+  );
+}
+
 function Ganado({
   data,
   canWrite,
@@ -1601,19 +1883,75 @@ function Ganado({
     [animalToRemove, setAnimalToRemove] = useState<null | { id: number; code: string }>(null),
     [detail, setDetail] = useState<Record<string, unknown> | null>(null),
     [removing, setRemoving] = useState(false);
+  const [importing, setImporting] = useState(false);
   const file = useRef<HTMLInputElement>(null);
   const breeds = data.breeds.map((item) => text(item.name, '')).filter(Boolean);
+  const [filters, setFilters] = useState(emptyCattleFilters);
+  const [showFilters, setShowFilters] = useState(false);
+  const advancedFiltersId = useId();
+  const currency = localCurrency(data);
+  const today = todayLocal();
+  const quantities = [
+    { key: 'age', label: 'Edad (años)', integer: true },
+    { key: 'weight', label: 'Peso (kg)', integer: false },
+    { key: 'estimatedValue', label: `Valor estimado (${currency})`, integer: false },
+  ] as const;
+  const ranges = quantities.map((field) => ({
+    ...field,
+    ...parseCattleRange(filters[field.key], field.integer),
+  }));
+  const categories = cattleCategories.map((field) => {
+    const options = new Map<string, string>();
+    for (const animal of data.animals) {
+      const value = animal[field.key];
+      const option = cattleCategoryValue(value);
+      if (options.has(option)) continue;
+      options.set(
+        option,
+        option === 'missing'
+          ? field.missing
+          : field.key === 'healthStatus'
+            ? translatedText(value)
+            : text(value),
+      );
+    }
+    return {
+      ...field,
+      options: [...options].sort((left, right) => left[1].localeCompare(right[1], 'es')),
+    };
+  });
+  const query = q.trim().toLowerCase();
+  const hasFilters =
+    Boolean(query) ||
+    sex !== 'ALL' ||
+    breed !== 'ALL' ||
+    cattleCategories.some(({ key }) => Boolean(filters[key])) ||
+    quantities.some(({ key }) => filters[key].some((bound) => bound.trim()));
   const list = data.animals.filter(
-    (a) =>
-      (sex === 'ALL' || a.sex === sex) &&
-      (breed === 'ALL' || a.breed === breed) &&
-      Object.values(a).join(' ').toLowerCase().includes(q.toLowerCase()),
+    (animal) =>
+      (sex === 'ALL' || animal.sex === sex) &&
+      (breed === 'ALL' || animal.breed === breed) &&
+      Object.values(animal).join(' ').toLowerCase().includes(query) &&
+      categories.every(
+        ({ key }) => !filters[key] || filters[key] === cattleCategoryValue(animal[key]),
+      ) &&
+      ranges.every(({ key, min, max, error }) => {
+        if (error || (min === null && max === null)) return true;
+        const value =
+          key === 'age' ? cattleAge(animal.birthDate, today) : cattleNumber(animal[key]);
+        return value !== null && (min === null || value >= min) && (max === null || value <= max);
+      }),
   );
+  const clearFilters = () => {
+    setFilters(emptyCattleFilters);
+    setQ('');
+    setSex('ALL');
+    setBreed('ALL');
+  };
   const downloadTemplate = () =>
     saveWorkbook(
       [
         {
-          Código: '0013',
           Caravana: 'CAR-0013',
           Sexo: 'Macho',
           Raza: 'Angus',
@@ -1638,6 +1976,7 @@ function Ganado({
         ValorEstimado: a.estimatedValue,
       })),
       'ganado-exportado.xlsx',
+      ['Código', ...excelHeaders],
     );
   const create = async (animals: AnimalInput[]) => {
     setSaving(true);
@@ -1658,7 +1997,9 @@ function Ganado({
   const submit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     const form = new FormData(event.currentTarget);
-    const dateInput = event.currentTarget.elements.namedItem('birthDate') as HTMLInputElement | null;
+    const dateInput = event.currentTarget.elements.namedItem(
+      'birthDate',
+    ) as HTMLInputElement | null;
     const birthDateError = dateInput?.validity.badInput
       ? 'La fecha de nacimiento está incompleta: complétala o bórrala.'
       : validateBirthDate(text(form.get('birthDate'), ''));
@@ -1669,7 +2010,6 @@ function Ganado({
     }
     create([
       {
-        code: text(form.get('code'), ''),
         earTag: text(form.get('earTag'), ''),
         sex: text(form.get('sex')) as AnimalInput['sex'],
         breed: text(form.get('breed'), ''),
@@ -1681,49 +2021,23 @@ function Ganado({
     ]);
   };
   const importExcel = async (event: React.ChangeEvent<HTMLInputElement>) => {
-    const selectedFile = event.target.files?.[0];
-    if (!selectedFile) return;
+    const selectedFile = event.currentTarget.files?.[0];
+    event.currentTarget.value = '';
+    if (!selectedFile || importing || saving) return;
+    setImporting(true);
     try {
-      const XLSX = await import('xlsx');
-      const book = XLSX.read(await selectedFile.arrayBuffer());
-      const sheet = book.Sheets[book.SheetNames[0]];
-      if (!sheet) throw new Error('El archivo no contiene una hoja válida.');
-      const rows = XLSX.utils.sheet_to_json<Record<string, unknown>>(sheet, { defval: '' });
-      if (!rows.length) throw new Error('La plantilla está vacía.');
-      const animals = rows.map((row, index) => {
-        const code = text(row.Código, '').trim(),
-          earTag = text(row.Caravana, '').trim(),
-          breedName = text(row.Raza, '').trim(),
-          sexName = text(row.Sexo, '').trim().toLowerCase();
-        if (!code || !earTag || !breedName || !['macho', 'hembra'].includes(sexName))
-          throw new Error(`Fila ${index + 2}: revisa Código, Caravana, Sexo y Raza.`);
-        const zone = data.zones.find(
-          (z) => text(z.name, '').toLowerCase() === text(row.Zona, '').trim().toLowerCase(),
-        );
-        if (row.Zona && !zone)
-          throw new Error(`Fila ${index + 2}: la zona no existe en el rancho.`);
-        const birthDateError = validateBirthDate(text(row.FechaNacimiento, ''));
-        if (birthDateError)
-          throw new Error(`Fila ${index + 2}: ${birthDateError} Usa el formato AAAA-MM-DD.`);
-        return {
-          code,
-          earTag,
-          sex: sexName === 'macho' ? 'MALE' : 'FEMALE',
-          breed: breedName,
-          birthDate: text(row.FechaNacimiento, '') || undefined,
-          initialWeight: Number(row.PesoInicial) || undefined,
-          zoneId: zone ? num(zone.id) : undefined,
-          estimatedValue: Number(row.ValorEstimado) || undefined,
-        } as AnimalInput;
-      });
-      await create(animals);
+      const { checkCattleWorkbookFile, readCattleWorkbook } =
+        await import('../../../../shared/cattle-workbook');
+      checkCattleWorkbookFile(selectedFile.name, selectedFile.size);
+      const bytes = new Uint8Array(await selectedFile.arrayBuffer());
+      await create(readCattleWorkbook(selectedFile.name, bytes, data.zones, validateBirthDate));
     } catch (error) {
       notify({
         kind: 'error',
         message: error instanceof Error ? error.message : 'No se pudo leer el archivo Excel.',
       });
     } finally {
-      event.target.value = '';
+      setImporting(false);
     }
   };
   const removeAnimal = async (mode: 'delete' | 'sold') => {
@@ -1755,12 +2069,12 @@ function Ganado({
           </button>
         )}
         {canWrite && (
-          <button onClick={() => file.current?.click()}>
+          <button disabled={importing || saving} onClick={() => file.current?.click()}>
             <FileUp size={17} />
             Importar Excel
           </button>
         )}
-        <input ref={file} type="file" accept=".xlsx,.xls" hidden onChange={importExcel} />
+        <input ref={file} type="file" accept=".xlsx" hidden onChange={importExcel} />
         <button onClick={exportExcel}>
           <Download size={17} />
           Exportar Excel
@@ -1780,20 +2094,74 @@ function Ganado({
               value={q}
               onChange={(e) => setQ(e.target.value)}
               placeholder="Buscar por código, caravana o raza"
+              aria-label="Buscar ganado"
             />
           </div>
-          <select value={sex} onChange={(e) => setSex(e.target.value)}>
+          <select aria-label="Sexo" value={sex} onChange={(e) => setSex(e.target.value)}>
             <option value="ALL">Todos los sexos</option>
             <option value="MALE">Machos</option>
             <option value="FEMALE">Hembras</option>
           </select>
-          <select value={breed} onChange={(e) => setBreed(e.target.value)}>
+          <select aria-label="Raza" value={breed} onChange={(e) => setBreed(e.target.value)}>
             <option value="ALL">Todas las razas</option>
             {breeds.map((item) => (
               <option key={item}>{item}</option>
             ))}
           </select>
+          <button
+            type="button"
+            className={styles.cattleFilterButton}
+            aria-expanded={showFilters}
+            aria-controls={advancedFiltersId}
+            onClick={() => setShowFilters((current) => !current)}
+          >
+            <SlidersHorizontal size={17} aria-hidden="true" />
+            {showFilters ? 'Ocultar filtros' : 'Más filtros'}
+          </button>
         </div>
+        <div id={advancedFiltersId} className={styles.cattleAdvancedFilters} hidden={!showFilters}>
+          {ranges.map(({ key, label, integer, error }) => (
+            <CattleRangeFilter
+              key={key}
+              label={label}
+              integer={integer}
+              range={filters[key]}
+              error={error}
+              onChange={(range) => setFilters((current) => ({ ...current, [key]: range }))}
+            />
+          ))}
+          {categories.map(({ key, label, all, options }) => (
+            <label className={styles.cattleCategory} key={key}>
+              {label}
+              <select
+                value={filters[key]}
+                onChange={(event) => {
+                  const value = event.target.value;
+                  setFilters((current) => ({ ...current, [key]: value }));
+                }}
+              >
+                <option value="">{all}</option>
+                {options.map(([value, optionLabel]) => (
+                  <option key={value} value={value}>
+                    {optionLabel}
+                  </option>
+                ))}
+              </select>
+            </label>
+          ))}
+        </div>
+        {(hasFilters || showFilters) && (
+          <div className={styles.cattleFilterFooter}>
+            <span className={styles.muted} role="status">
+              {list.length} de {data.animals.length} animales
+            </span>
+            {hasFilters && (
+              <button type="button" onClick={clearFilters}>
+                Limpiar filtros
+              </button>
+            )}
+          </div>
+        )}
       </Card>
       <Card className={styles.tableCard}>
         {list.length ? (
@@ -1805,10 +2173,16 @@ function Ganado({
                     <input
                       type="checkbox"
                       aria-label="Seleccionar todos"
-                      checked={list.length > 0 && selected.length === list.length}
-                      onChange={(e) =>
-                        setSelected(e.target.checked ? list.map((a) => num(a.id)) : [])
-                      }
+                      checked={list.every((animal) => selected.includes(num(animal.id)))}
+                      onChange={(event) => {
+                        const checked = event.target.checked;
+                        const visibleIds = new Set(list.map((animal) => num(animal.id)));
+                        setSelected((current) =>
+                          checked
+                            ? [...new Set([...current, ...visibleIds])]
+                            : current.filter((id) => !visibleIds.has(id)),
+                        );
+                      }}
                     />
                   </th>
                   {[
@@ -1830,12 +2204,9 @@ function Ganado({
               </thead>
               <tbody>
                 {list.map((a) => {
-                  const age = a.birthDate
-                    ? Math.max(
-                        0,
-                        new Date().getFullYear() - new Date(text(a.birthDate)).getFullYear(),
-                      )
-                    : null;
+                  const age = cattleAge(a.birthDate, today);
+                  const weight = cattleNumber(a.weight);
+                  const value = cattleNumber(a.estimatedValue);
                   return (
                     <tr key={num(a.id)}>
                       <td>
@@ -1865,14 +2236,14 @@ function Ganado({
                       <td>{text(a.earTag)}</td>
                       <td>{a.sex === 'MALE' ? 'Macho' : 'Hembra'}</td>
                       <td>{text(a.breed)}</td>
-                      <td>{age === null ? '—' : `${age} años`}</td>
-                      <td>{text(a.weight, '0')} kg</td>
+                      <td>{age === null ? '—' : `${age} ${age === 1 ? 'año' : 'años'}`}</td>
+                      <td>{weight === null ? '—' : `${text(a.weight)} kg`}</td>
                       <td>{text(a.zone)}</td>
                       <td>{text(a.feedingPlan, 'Sin plan')}</td>
                       <td>
                         <Status>{text(a.healthStatus)}</Status>
                       </td>
-                      <td>{money(a.estimatedValue)}</td>
+                      <td>{value === null ? '—' : money(value, currency)}</td>
                       {canWrite && (
                         <td>
                           <div className={styles.rowActions}>
@@ -1889,7 +2260,7 @@ function Ganado({
                                 {
                                   name: 'code',
                                   label: 'Código',
-                                  required: true,
+                                  readOnly: true,
                                   value: text(a.code),
                                 },
                                 {
@@ -2037,9 +2408,6 @@ function Ganado({
             </header>
             <form onSubmit={submit}>
               <div className={styles.formGrid}>
-                <label>
-                  Código del animal *<input name="code" required maxLength={100} />
-                </label>
                 <label>
                   Caravana *<input name="earTag" required maxLength={100} />
                 </label>
@@ -4841,25 +5209,7 @@ function Ranchos({ data, onChanged, notify }: Omit<ModuleActionProps, 'canWrite'
           notify={notify}
           onChanged={onChanged}
           disabled={atLimit}
-          fields={[
-            { name: 'name', label: 'Nombre del rancho', required: true },
-            ...ranchLocationFields(accountCountry(data)),
-            {
-              name: 'surface',
-              label: 'Superficie (hectáreas)',
-              type: 'number',
-              step: '0.01',
-              min: '0.01',
-            },
-            {
-              name: 'productionType',
-              label: 'Tipo de producción',
-              required: true,
-              options: ['Cría', 'Leche', 'Engorde', 'Doble propósito', 'Mixto', 'Otro'].map(
-                (value) => ({ value, label: value }),
-              ),
-            },
-          ]}
+          fields={ranchFields(accountCountry(data))}
         />
       </div>
       <div className={styles.zoneGrid}>
@@ -4884,35 +5234,7 @@ function Ranchos({ data, onChanged, notify }: Omit<ModuleActionProps, 'canWrite'
               ranchId={num(ranch.ranchId)}
               notify={notify}
               onChanged={onChanged}
-              fields={[
-                {
-                  name: 'name',
-                  label: 'Nombre del rancho',
-                  required: true,
-                  value: text(ranch.ranchName),
-                },
-                ...ranchLocationFields(
-                  accountCountry(data),
-                  text(ranch.department, ''),
-                  text(ranch.city, ''),
-                ),
-                {
-                  name: 'surface',
-                  label: 'Superficie (hectáreas)',
-                  type: 'number',
-                  step: '0.01',
-                  value: text(ranch.surface, ''),
-                },
-                {
-                  name: 'productionType',
-                  label: 'Tipo de producción',
-                  required: true,
-                  value: text(ranch.productionType),
-                  options: ['Cría', 'Leche', 'Engorde', 'Doble propósito', 'Mixto', 'Otro'].map(
-                    (value) => ({ value, label: value }),
-                  ),
-                },
-              ]}
+              fields={ranchFields(accountCountry(data), ranch)}
             />
           </Card>
         ))}

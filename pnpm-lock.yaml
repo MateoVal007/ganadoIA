@@ -7,7 +7,20 @@ settings:
 importers:
 
   .:
+    dependencies:
+      fflate:
+        specifier: 0.8.3
+        version: 0.8.3
+      pako:
+        specifier: 2.2.0
+        version: 2.2.0
+      xlsx:
+        specifier: https://cdn.sheetjs.com/xlsx-0.20.3/xlsx-0.20.3.tgz
+        version: https://cdn.sheetjs.com/xlsx-0.20.3/xlsx-0.20.3.tgz
     devDependencies:
+      '@types/pako':
+        specifier: 2.0.4
+        version: 2.0.4
       concurrently:
         specifier: ^9.2.1
         version: 9.2.4
@@ -111,9 +124,6 @@ importers:
       react-router-dom:
         specifier: ^7.8.2
         version: 7.18.3(react-dom@19.2.3(react@19.2.3))(react@19.2.3)
-      xlsx:
-        specifier: https://cdn.sheetjs.com/xlsx-0.20.3/xlsx-0.20.3.tgz
-        version: https://cdn.sheetjs.com/xlsx-0.20.3/xlsx-0.20.3.tgz
     devDependencies:
       '@eslint/js':
         specifier: ^9.35.0
@@ -229,9 +239,6 @@ importers:
       react-native-webview:
         specifier: ^14.0.1
         version: 14.0.1(react-native@0.86.3(@babel/core@7.29.7)(@react-native/metro-config@0.87.1(@babel/core@7.29.7))(@types/react@19.2.18)(react@19.2.3))(react@19.2.3)
-      xlsx:
-        specifier: https://cdn.sheetjs.com/xlsx-0.20.3/xlsx-0.20.3.tgz
-        version: https://cdn.sheetjs.com/xlsx-0.20.3/xlsx-0.20.3.tgz
     devDependencies:
       '@eslint/js':
         specifier: ^9.35.0

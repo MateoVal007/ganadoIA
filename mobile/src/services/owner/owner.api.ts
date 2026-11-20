@@ -25,7 +25,6 @@ export type OwnerData = {
 };
 
 export type AnimalInput = {
-  code: string;
   earTag: string;
   sex: 'MALE' | 'FEMALE';
   breed: string;
