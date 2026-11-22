@@ -3,8 +3,8 @@ import { Modal, Pressable, ScrollView, Text, View, StyleSheet } from 'react-nati
 import { X } from 'lucide-react-native';
 import { useAdminData } from '../../context/AdminDataContext';
 import { useAuth } from '../../context/AuthContext';
-import { adminApi } from '../../services/admin/admin.api';
-import { getFormError } from '../../services/api/client';
+import { adminApi } from '../../controllers/admin.controller';
+import { getFormError } from '../../models/api-error.model';
 import { Card } from '../../components/ui/Card';
 import { Button } from '../../components/ui/Button';
 import { TextField } from '../../components/ui/TextField';

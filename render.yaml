@@ -66,6 +66,24 @@ services:
         value: https://ganadoia-api.onrender.com/api
       - key: VITE_ANDROID_APK_URL
         value: https://github.com/Fervorace2006/Apk_GANADO_IA/releases/latest/download/ganadoia.apk
+    headers:
+      - path: /*
+        name: Content-Security-Policy
+        value: >-
+          default-src 'self'; base-uri 'self'; object-src 'none'; frame-ancestors 'none';
+          script-src 'self' https://js.stripe.com https://*.js.stripe.com https://checkout.stripe.com;
+          style-src 'self' 'unsafe-inline' https://fonts.googleapis.com;
+          font-src 'self' data: https://fonts.gstatic.com;
+          img-src 'self' data: blob: https://*.stripe.com https://*.link.com;
+          connect-src 'self' https://ganadoia-api.onrender.com https://api.stripe.com https://checkout.stripe.com https://link.com https://*.link.com;
+          frame-src 'self' blob: https://js.stripe.com https://*.js.stripe.com https://hooks.stripe.com https://checkout.stripe.com https://link.com https://*.link.com;
+          worker-src 'self' blob:
+      - path: /*
+        name: X-Content-Type-Options
+        value: nosniff
+      - path: /*
+        name: Referrer-Policy
+        value: strict-origin-when-cross-origin
     routes:
       - type: rewrite
         source: /*

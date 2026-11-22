@@ -16,6 +16,7 @@
     },
     "plugins": [
       "expo-sharing",
+      "expo-secure-store",
       "expo-font",
       "expo-sqlite",
       "@react-native-community/datetimepicker"

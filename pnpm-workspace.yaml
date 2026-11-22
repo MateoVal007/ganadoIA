@@ -9,3 +9,6 @@ allowBuilds:
   bcrypt: true
   core-js: true
   esbuild: true
+
+overrides:
+  '@expo/fingerprint>minimatch': 11.0.9

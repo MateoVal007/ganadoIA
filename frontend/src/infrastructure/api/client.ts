@@ -1,8 +1,9 @@
+import { FormValidationError } from '../../models/form-validation-error.model';
+import { SERVER_SLOW_EVENT } from '../../models/server-status.model';
 import axios from 'axios';
 import { persistentSession } from '../../models/session.model';
 
 export const EXPIRED_PATH = '/suscripcion-vencida';
-export const LOGIN_NOTICE_KEY = 'loginNotice';
 
 export const apiClient = axios.create({
   baseURL: import.meta.env.VITE_API_URL ?? 'http://localhost:3000/api',
@@ -12,7 +13,6 @@ export const apiClient = axios.create({
 });
 
 /** Aviso global "el servidor se está iniciando": lo muestra la vista ServerWakeNotice. */
-export const SERVER_SLOW_EVENT = 'ganadoia-server-slow';
 const SLOW_AFTER_MS = 6_000;
 let slowRequests = 0;
 const slowTimers = new WeakMap<object, { timer: number; slow: boolean }>();
@@ -68,8 +68,11 @@ apiClient.interceptors.response.use(
 );
 
 const pendingOperations = new Map<string, string>();
-apiClient.interceptors.request.use((config) => {
+apiClient.interceptors.request.use(async (config) => {
   if (config.url?.startsWith('/owner/') && config.method !== 'get') {
+    const { recordIssues } = await import('../../../../backend/src/validators/owner-write');
+    const issues = recordIssues(config.method?.toUpperCase() ?? '', config.url, config.data);
+    if (issues.length) throw new FormValidationError(issues);
     const fingerprint = `${config.method}:${config.url}:${typeof config.data === 'string' ? config.data : JSON.stringify(config.data)}`;
     let key = pendingOperations.get(fingerprint);
     if (!key) {

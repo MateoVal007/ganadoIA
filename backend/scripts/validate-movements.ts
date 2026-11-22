@@ -3,7 +3,8 @@ import type { PoolConnection } from 'mysql2/promise';
 import { requestTransaction, transactionConnection } from '../src/config/request-transaction.js';
 import { rawDatabasePool } from '../src/config/database.js';
 import type { RowDataPacket } from 'mysql2';
-import { roleActionsService } from '../src/services/role-actions.service.js';
+import { movementModel } from '../src/models/cattle-movement.model.js';
+import { recordEditModel } from '../src/models/record-edit.model.js';
 
 let role = 'Colaborador';
 let active = true;
@@ -47,7 +48,7 @@ const input = {
   reason: 'Rotación de pastoreo',
 };
 await requestTransaction.run(connection, async () => {
-  const result = await roleActionsService.createMovement(7, input);
+  const result = await movementModel.createMovement(7, input);
   assert.equal(result.id, 11);
   assert.equal(commits, 1);
   assert.equal(writes.length, 2);
@@ -55,40 +56,40 @@ await requestTransaction.run(connection, async () => {
   assert.deepEqual(writes[1].values, [2, 9, 1]);
   writes.length = 0;
   await assert.rejects(
-    roleActionsService.createMovement(7, { ...input, originZoneId: null }),
+    movementModel.createMovement(7, { ...input, originZoneId: null }),
     /ubicación.*cambió/,
   );
   await assert.rejects(
-    roleActionsService.createMovement(7, { ...input, destinationZoneId: 1 }),
+    movementModel.createMovement(7, { ...input, destinationZoneId: 1 }),
     /diferente/,
   );
   zoneExists = false;
-  await assert.rejects(roleActionsService.createMovement(7, input), /no pertenece/);
+  await assert.rejects(movementModel.createMovement(7, input), /no pertenece/);
   zoneExists = true;
   occupancy = 2;
-  await assert.rejects(roleActionsService.createMovement(7, input), /capacidad/);
+  await assert.rejects(movementModel.createMovement(7, input), /capacidad/);
   occupancy = 1;
   active = false;
-  await assert.rejects(roleActionsService.createMovement(7, input), /no está activo/);
+  await assert.rejects(movementModel.createMovement(7, input), /no está activo/);
   active = true;
   latest = '2026-10-14 12:00:00';
-  await assert.rejects(roleActionsService.createMovement(7, input), /último registrado/);
+  await assert.rejects(movementModel.createMovement(7, input), /último registrado/);
   latest = null;
   await assert.rejects(
-    roleActionsService.createMovement(7, { ...input, date: '2020-01-01T12:00:00Z' }),
+    movementModel.createMovement(7, { ...input, date: '2020-01-01T12:00:00Z' }),
     /nacimiento/,
   );
   assert.equal(writes.length, 0, 'Las validaciones deben ejecutarse antes de escribir');
   role = 'Propietario';
-  await assert.rejects(roleActionsService.createMovement(7, input), /rol/);
+  await assert.rejects(movementModel.createMovement(7, input), /rol/);
   await assert.rejects(
-    roleActionsService.updateRecord(7, 'animals', 9, { ranchId: 1, zoneId: 2 }),
+    recordEditModel.updateRecord(7, 'animals', 9, { ranchId: 1, zoneId: 2 }),
     /solo se cambia/,
   );
   role = 'Colaborador';
   failLocation = true;
   const previousRollbacks = rollbacks;
-  await assert.rejects(roleActionsService.createMovement(7, input), /Location write failed/);
+  await assert.rejects(movementModel.createMovement(7, input), /Location write failed/);
   assert.equal(rollbacks, previousRollbacks + 1);
   assert.equal(commits, 1, 'No confirmar el historial si falla la ubicación');
 });
@@ -117,7 +118,7 @@ if (process.argv.includes('--database')) {
     const row = candidates[0];
     await db.beginTransaction();
     await requestTransaction.run(transactionConnection(db), async () => {
-      const saved = await roleActionsService.createMovement(Number(row.userId), {
+      const saved = await movementModel.createMovement(Number(row.userId), {
         ranchId: Number(row.ranchId),
         animalId: Number(row.animalId),
         originZoneId: row.originZoneId == null ? null : Number(row.originZoneId),

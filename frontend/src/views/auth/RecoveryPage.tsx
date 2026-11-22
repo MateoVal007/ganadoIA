@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import { authApi } from '../../controllers/auth.controller';
 import styles from './Auth.module.css';
 import { AuthShell } from './AuthShell';
-import { getFormError } from './form-error';
+import { getFormError } from '../../controllers/form-error.controller';
 import { PasswordInput } from './PasswordInput';
 
 export function RecoveryPage() {

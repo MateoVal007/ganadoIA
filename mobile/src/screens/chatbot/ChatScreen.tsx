@@ -14,14 +14,9 @@ import {
 import { Bot, CheckCircle2, Inbox, RotateCcw, Send, UserRoundCheck } from 'lucide-react-native';
 import { useOwnerData } from '../../context/OwnerDataContext';
 import { useAuth } from '../../context/AuthContext';
-import {
-  chatApi,
-  type ChatConversation,
-  type ChatDerivation,
-  type ChatMessage,
-  type ChatReport,
-} from '../../services/chat/chat.api';
-import { ApiError, getFormError } from '../../services/api/client';
+import { type ChatConversation, type ChatDerivation, type ChatMessage, type ChatReport } from '../../models/chat.model';
+import { chatApi } from '../../controllers/chat.controller';
+import { ApiError, getFormError } from '../../models/api-error.model';
 import { Card } from '../../components/ui/Card';
 import { Button } from '../../components/ui/Button';
 import { num } from '../../utils/format';

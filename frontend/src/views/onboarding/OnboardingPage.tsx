@@ -1,3 +1,4 @@
+import { registrationFlow } from '../../models/registration-flow.model';
 import { useEffect, useState, type FocusEvent, type FormEvent } from 'react';
 import { CheckCircle2 } from 'lucide-react';
 import { Navigate } from 'react-router-dom';
@@ -7,6 +8,7 @@ import { ownerDashboardApi } from '../../controllers/owner-dashboard.controller'
 import type { AuthUser } from '../../models/auth.model';
 import { persistentSession } from '../../models/session.model';
 import {
+  restoreDraft, saveDraft, clearDraft,
   cattleBreeds,
   collaboratorRoles,
   productionTypes,
@@ -35,78 +37,12 @@ import {
   type FieldErrors,
 } from '../../utils/onboarding-validation';
 import { setInputValue, spaceCleanup } from '../../utils/text-input';
-import { getFormError } from '../auth/form-error';
+import { getFormError } from '../../controllers/form-error.controller';
 import styles from './Onboarding.module.css';
-
-const emptyDraft = (country: string): OnboardingDraft => ({
-  organizationName: '',
-  taxId: '',
-  ranchName: '',
-  country,
-  department: '',
-  city: '',
-  surface: '',
-  productionType: 'Engorde',
-  zones: [],
-  animals: [],
-  collaborators: [],
-});
 
 function DashboardRedirect() {
   useEffect(() => window.location.replace('/propietario/dashboard'), []);
   return null;
-}
-
-function restoreDraft(country: string): OnboardingDraft {
-  try {
-    const saved = JSON.parse(sessionStorage.getItem('onboardingDraft') ?? '{}') as Omit<
-      Partial<OnboardingDraft>,
-      'zones' | 'animals'
-    > & {
-      zones?: Array<Partial<ZoneEntry> & { zoneName?: string; corralName?: string }>;
-      animals?: Array<Partial<AnimalEntry> & { tag?: string }>;
-    };
-    const zones = Array.isArray(saved.zones)
-      ? saved.zones.flatMap((zone) => {
-          if (zone.name && zone.zoneType) return [zone as ZoneEntry];
-          return [
-            ...(zone.zoneName
-              ? [{ id: crypto.randomUUID(), name: zone.zoneName, zoneType: 'OTHER' }]
-              : []),
-            ...(zone.corralName
-              ? [{ id: crypto.randomUUID(), name: zone.corralName, zoneType: 'CORRAL' }]
-              : []),
-          ];
-        })
-      : [];
-    const animals = Array.isArray(saved.animals)
-      ? saved.animals.flatMap((animal) => {
-          if (animal.earTag) return [animal as AnimalEntry];
-          return animal.tag && animal.breed && animal.sex
-            ? [
-                {
-                  id: animal.id ?? crypto.randomUUID(),
-                  earTag: animal.tag,
-                  breed: animal.breed,
-                  sex: animal.sex,
-                },
-              ]
-            : [];
-        })
-      : [];
-    return {
-      ...emptyDraft(country),
-      ...saved,
-      country,
-      department: saved.department ?? saved.city ?? '',
-      city: saved.department ? (saved.city ?? '') : '',
-      zones,
-      animals,
-      collaborators: Array.isArray(saved.collaborators) ? saved.collaborators : [],
-    };
-  } catch {
-    return emptyDraft(country);
-  }
 }
 
 export function OnboardingPage() {
@@ -122,7 +58,7 @@ export function OnboardingPage() {
   // El plan elegido limita cuántos colaboradores puede tener la organización; el servidor también
   // lo exige, pero así se avisa antes de llegar al final.
   useEffect(() => {
-    const planCode = (sessionStorage.getItem('selectedPlan') ?? 'basic').toUpperCase();
+    const planCode = (registrationFlow.planCode() ?? 'basic').toUpperCase();
     ownerDashboardApi
       .plans(draft.country)
       .then((plans) => {
@@ -142,7 +78,7 @@ export function OnboardingPage() {
 
   const updateDraft = (next: OnboardingDraft) => {
     setDraft(next);
-    sessionStorage.setItem('onboardingDraft', JSON.stringify(next));
+    saveDraft(next);
   };
 
   const goToStep = (next: number) => {
@@ -278,12 +214,11 @@ export function OnboardingPage() {
       // El plan elegido empieza como prueba gratuita; el cobro llega al terminar la prueba.
       await authApi.completeOnboarding({
         ...draft,
-        planCode: (sessionStorage.getItem('selectedPlan') ?? 'basic').toUpperCase(),
+        planCode: (registrationFlow.planCode() ?? 'basic').toUpperCase(),
       });
       persistentSession.saveUser({ ...user, onboardingCompleted: true });
-      sessionStorage.removeItem('onboardingDraft');
-      sessionStorage.removeItem('selectedPlan');
-      sessionStorage.removeItem('selectedPlanName');
+      clearDraft();
+      registrationFlow.clearPlan();
       window.location.replace('/propietario/dashboard');
     } catch (caught) {
       setError(getFormError(caught));

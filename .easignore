@@ -20,7 +20,11 @@ skills-lock.json
 
 .expo/
 .claude/
-/backend/
+/backend/*
+!/backend/package.json
+!/backend/src/
+/backend/src/*
+!/backend/src/validators/
 /frontend/
 /database/
 /docs/

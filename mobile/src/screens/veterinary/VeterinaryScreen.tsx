@@ -8,8 +8,8 @@ import {
 } from '../../components/forms/RecordEditModal';
 import { useOwnerData } from '../../context/OwnerDataContext';
 import { useAuth } from '../../context/AuthContext';
-import { veterinaryApi } from '../../services/owner/veterinary.api';
-import { getFormError } from '../../services/api/client';
+import { veterinaryApi } from '../../controllers/veterinary.controller';
+import { getFormError } from '../../models/api-error.model';
 import { Card } from '../../components/ui/Card';
 import { Button } from '../../components/ui/Button';
 import { TextField } from '../../components/ui/TextField';

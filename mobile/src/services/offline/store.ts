@@ -43,7 +43,11 @@ export function userIdFromToken(token: string | null | undefined) {
   if (!token) return null;
   try {
     const payload = token.split('.')[1]!.replace(/-/g, '+').replace(/_/g, '/');
-    return Number((JSON.parse(atob(payload)) as { sub?: string }).sub) || null;
+    const { sub, exp } = JSON.parse(atob(payload));
+    const id = Number(sub);
+    return typeof exp === 'number' && exp * 1000 > Date.now() && Number.isSafeInteger(id) && id > 0
+      ? id
+      : null;
   } catch {
     return null;
   }

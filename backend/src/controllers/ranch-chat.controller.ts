@@ -1,10 +1,11 @@
+import { recordId } from '../validators/record-validation.js';
 import type { RequestHandler } from 'express';
 import { z } from 'zod';
-import { AppError } from '../middleware/error-handler.js';
-import { ranchChatService } from '../services/ranch-chat.service.js';
+import { AppError } from '../errors/app-error.js';
+import { ranchChatModel } from '../models/ranch-chat.model.js';
 import { jsonView } from '../views/json.view.js';
 
-const id = z.coerce.number().int().positive();
+const id = recordId;
 const query = z.object({ ranchId: id });
 const sendSchema = z.object({
   ranchId: id,
@@ -20,12 +21,12 @@ export const ranchChatController = {
   contacts: (async (request, response) =>
     jsonView(
       response,
-      await ranchChatService.contacts(uid(request), query.parse(request.query).ranchId),
+      await ranchChatModel.contacts(uid(request), query.parse(request.query).ranchId),
     )) satisfies RequestHandler,
   conversation: (async (request, response) =>
     jsonView(
       response,
-      await ranchChatService.conversation(
+      await ranchChatModel.conversation(
         uid(request),
         query.parse(request.query).ranchId,
         id.parse(request.params.peerUserId),
@@ -35,14 +36,14 @@ export const ranchChatController = {
     const input = sendSchema.parse(request.body);
     jsonView(
       response,
-      await ranchChatService.send(uid(request), input.ranchId, input.recipientId, input.message),
+      await ranchChatModel.send(uid(request), input.ranchId, input.recipientId, input.message),
       201,
     );
   }) satisfies RequestHandler,
   clear: (async (request, response) =>
     jsonView(
       response,
-      await ranchChatService.clear(
+      await ranchChatModel.clear(
         uid(request),
         query.parse(request.query).ranchId,
         id.parse(request.params.peerUserId),

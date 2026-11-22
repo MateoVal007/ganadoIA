@@ -3,8 +3,9 @@ import { Image, Modal, Pressable, ScrollView, Text, View, StyleSheet } from 'rea
 import { UserMinus, X } from 'lucide-react-native';
 import { useOwnerData } from '../../context/OwnerDataContext';
 import { useAuth } from '../../context/AuthContext';
-import { collaboratorsApi, type CollaboratorRole } from '../../services/owner/collaborators.api';
-import { getFormError } from '../../services/api/client';
+import { type CollaboratorRole } from '../../models/collaborators.model';
+import { collaboratorsApi } from '../../controllers/collaborators.controller';
+import { getFormError } from '../../models/api-error.model';
 import { Card } from '../../components/ui/Card';
 import { Button } from '../../components/ui/Button';
 import { TextField } from '../../components/ui/TextField';

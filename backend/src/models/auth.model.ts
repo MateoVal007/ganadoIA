@@ -2,27 +2,13 @@ import { allocateAnimalCodes } from './animal-code.model.js';
 import type { ResultSetHeader, RowDataPacket } from 'mysql2';
 import type { PoolConnection } from 'mysql2/promise';
 import { databasePool } from '../config/database.js';
-import { AppError } from '../middleware/error-handler.js';
+import { AppError } from '../errors/app-error.js';
 import { assertWithinLimit, planLimitsById } from './plan-limits.model.js';
 import type { AuthCodePurpose, AuthCodeRecord, UserRecord } from './auth.types.js';
-import { withUniquePhone } from '../services/phone-validation.service.js';
+import { withUniquePhone } from './phone.model.js';
 
 type UserRow = RowDataPacket & UserRecord;
 type CodeRow = RowDataPacket & AuthCodeRecord;
-
-// Columna o tabla de una migración aún no aplicada (030/031): la API sigue funcionando sin ella.
-const isMissingColumn = (error: unknown) =>
-  typeof error === 'object' &&
-  error !== null &&
-  'code' in error &&
-  (error.code === 'ER_BAD_FIELD_ERROR' || error.code === 'ER_NO_SUCH_TABLE');
-
-export interface SessionState {
-  active: boolean;
-  changedAt: number | null;
-  keepHash: string | null;
-  revoked: boolean;
-}
 
 export const authRepository = {
   async cleanupStaleUnverifiedUsers() {
@@ -134,6 +120,7 @@ export const authRepository = {
     const connection = await databasePool.getConnection();
     try {
       await connection.beginTransaction();
+      await connection.query('SELECT id FROM users WHERE id=? FOR UPDATE', [userId]);
       await connection.execute(
         `UPDATE auth_codes SET consumed_at = NOW()
          WHERE user_id = ? AND purpose = ? AND consumed_at IS NULL`,
@@ -165,12 +152,20 @@ export const authRepository = {
   },
 
   async incrementCodeAttempts(id: number) {
-    await databasePool.execute('UPDATE auth_codes SET attempts = attempts + 1 WHERE id = ?', [id]);
+    const [result] = await databasePool.execute<ResultSetHeader>(
+      'UPDATE auth_codes SET attempts=attempts+1 WHERE id=? AND consumed_at IS NULL AND expires_at>NOW() AND attempts<max_attempts',
+      [id],
+    );
+    if (!result.affectedRows) throw new AppError(400, 'El código no es válido o ha expirado.');
   },
 
   async consumeCode(id: number, connection?: PoolConnection) {
     const executor = connection ?? databasePool;
-    await executor.execute('UPDATE auth_codes SET consumed_at = NOW() WHERE id = ?', [id]);
+    const [result] = await executor.execute<ResultSetHeader>(
+      'UPDATE auth_codes SET consumed_at=NOW() WHERE id=? AND consumed_at IS NULL AND expires_at>NOW() AND attempts<=max_attempts',
+      [id],
+    );
+    if (!result.affectedRows) throw new AppError(400, 'El código ya fue utilizado o ha expirado.');
   },
 
   async markEmailVerified(userId: number, codeId: number) {
@@ -191,15 +186,15 @@ export const authRepository = {
     }
   },
 
-  async updatePassword(userId: number, passwordHash: string, codeId?: number) {
+  async resetPassword(userId: number, passwordHash: string, codeId: number) {
     const connection = await databasePool.getConnection();
     try {
       await connection.beginTransaction();
       await connection.execute(
-        'UPDATE users SET password_hash = ?, must_change_password = FALSE WHERE id = ?',
-        [passwordHash, userId],
+        'UPDATE users SET password_hash=?,must_change_password=FALSE,password_changed_at=FROM_UNIXTIME(?),session_keep_hash=NULL WHERE id=?',
+        [passwordHash, Math.floor(Date.now() / 1000), userId],
       );
-      if (codeId) await this.consumeCode(codeId, connection);
+      await this.consumeCode(codeId, connection);
       await connection.commit();
     } catch (error) {
       await connection.rollback();
@@ -209,81 +204,45 @@ export const authRepository = {
     }
   },
 
-  async updatePasswordAndCompleteFirstAccess(userId: number, passwordHash: string) {
-    await databasePool.execute(
-      'UPDATE users SET password_hash = ?, must_change_password = FALSE WHERE id = ?',
-      [passwordHash, userId],
+  async changePassword(
+    userId: number,
+    previousHash: string,
+    passwordHash: string,
+    keepHash: string | null,
+  ) {
+    const [result] = await databasePool.execute<ResultSetHeader>(
+      'UPDATE users SET password_hash=?,must_change_password=FALSE,password_changed_at=FROM_UNIXTIME(?),session_keep_hash=? WHERE id=? AND BINARY password_hash=?',
+      [passwordHash, Math.floor(Date.now() / 1000), keepHash, userId, previousHash],
     );
+    if (!result.affectedRows)
+      throw new AppError(409, 'La contraseña cambió. Inicia sesión de nuevo.');
   },
 
-  /**
-   * Registra el cambio de contraseña: las sesiones emitidas antes dejan de valer, salvo la que se
-   * identifica con keepHash (la del dispositivo desde el que se cambió). Sin la migración 030 no
-   * revoca nada, para no impedir el cambio de contraseña.
-   */
-  async revokeSessions(userId: number, keepHash: string | null, changedAt: number) {
-    try {
-      // changedAt viene del reloj de la API (el mismo que fecha las sesiones), no del de MySQL:
-      // si los relojes difieren unos segundos, una sesión anterior al cambio parecería posterior.
-      await databasePool.query(
-        'UPDATE users SET password_changed_at = FROM_UNIXTIME(?), session_keep_hash = ? WHERE id = ?',
-        [changedAt, keepHash, userId],
-      );
-    } catch (error) {
-      if (!isMissingColumn(error)) throw error;
-      console.warn('Falta la migración 030: no se revocaron las sesiones anteriores.');
-    }
+  async sessionState(userId: number, tokenHash: string) {
+    const [rows] = await databasePool.query<RowDataPacket[]>(
+      `SELECT u.status,u.deleted_at,u.email_verified_at,u.must_change_password,u.password_hash,
+        UNIX_TIMESTAMP(u.password_changed_at) changedAt,u.session_keep_hash keepHash,
+        EXISTS(SELECT 1 FROM revoked_sessions rs WHERE rs.token_hash=?) revoked
+       FROM users u WHERE u.id=? LIMIT 1`,
+      [tokenHash, userId],
+    );
+    const row = rows[0];
+    return {
+      active: row?.status === 'ACTIVE' && row.deleted_at == null,
+      ready: !!row?.email_verified_at && !Number(row?.must_change_password),
+      passwordHash: String(row?.password_hash ?? ''),
+      changedAt: row?.changedAt == null ? null : Number(row.changedAt),
+      keepHash: row?.keepHash as string | null,
+      revoked: Boolean(Number(row?.revoked)),
+    };
   },
 
-  /**
-   * Estado que decide si una sesión sigue valiendo: cuenta activa, último cambio de contraseña
-   * (segundos Unix), sesión que se conservó en ese cambio y si este token se cerró con logout.
-   * Si faltan las migraciones 030/031 solo se comprueba que la cuenta siga activa.
-   */
-  async sessionState(userId: number, tokenHash: string): Promise<SessionState> {
-    try {
-      const [rows] = await databasePool.query<RowDataPacket[]>(
-        `SELECT u.status, u.deleted_at IS NOT NULL deleted,
-           UNIX_TIMESTAMP(u.password_changed_at) changedAt, u.session_keep_hash keepHash,
-           EXISTS(SELECT 1 FROM revoked_sessions rs WHERE rs.token_hash = ?) revoked
-         FROM users u WHERE u.id = ? LIMIT 1`,
-        [tokenHash, userId],
-      );
-      const row = rows[0];
-      return {
-        active: Boolean(row) && row?.status === 'ACTIVE' && !Number(row?.deleted),
-        changedAt: row?.changedAt == null ? null : Number(row.changedAt),
-        keepHash: row?.keepHash ? String(row.keepHash) : null,
-        revoked: Boolean(Number(row?.revoked ?? 0)),
-      };
-    } catch (error) {
-      if (!isMissingColumn(error)) throw error;
-      const [rows] = await databasePool.query<RowDataPacket[]>(
-        'SELECT status, deleted_at IS NOT NULL deleted FROM users WHERE id = ? LIMIT 1',
-        [userId],
-      );
-      const row = rows[0];
-      return {
-        active: Boolean(row) && row?.status === 'ACTIVE' && !Number(row?.deleted),
-        changedAt: null,
-        keepHash: null,
-        revoked: false,
-      };
-    }
-  },
-
-  /** Cierra una sesión concreta (logout) hasta su expiración y limpia las ya vencidas. */
   async revokeToken(userId: number, tokenHash: string, expiresAt: number) {
-    try {
-      await databasePool.query(
-        'INSERT IGNORE INTO revoked_sessions (token_hash, user_id, expires_at) VALUES (?, ?, FROM_UNIXTIME(?))',
-        [tokenHash, userId, expiresAt],
-      );
-      await databasePool.query('DELETE FROM revoked_sessions WHERE expires_at < NOW() LIMIT 500');
-    } catch (error) {
-      if (!isMissingColumn(error)) throw error;
-      console.warn('Falta la migración 031: el logout no se registró en el servidor.');
-    }
+    await databasePool.execute(
+      'INSERT IGNORE INTO revoked_sessions (token_hash,user_id,expires_at) VALUES (?,?,FROM_UNIXTIME(?))',
+      [tokenHash, userId, expiresAt],
+    );
+    await databasePool.query('DELETE FROM revoked_sessions WHERE expires_at < NOW() LIMIT 500');
   },
 
   async completeOnboarding(userId: number) {
@@ -324,6 +283,16 @@ export const authRepository = {
     const connection = await databasePool.getConnection();
     try {
       await connection.beginTransaction();
+      const [users] = await connection.query<RowDataPacket[]>(
+        "SELECT onboarding_completed FROM users WHERE id=? AND status='ACTIVE' AND deleted_at IS NULL AND email_verified_at IS NOT NULL AND must_change_password=FALSE FOR UPDATE",
+        [userId],
+      );
+      if (!users[0])
+        throw new AppError(403, 'Completa el primer acceso antes de registrar el rancho.');
+      if (Number(users[0].onboarding_completed)) {
+        await connection.commit();
+        return;
+      }
       // El plan elegido se valida antes de crear nada: la configuración inicial tampoco puede
       // superar sus límites de ranchos, animales ni colaboradores.
       const [plan] = await connection.query<RowDataPacket[]>(
@@ -348,7 +317,9 @@ export const authRepository = {
         );
         organizationId = organization.insertId;
       }
-      await connection.query('SELECT id FROM organizations WHERE id=? FOR UPDATE', [organizationId]);
+      await connection.query('SELECT id FROM organizations WHERE id=? FOR UPDATE', [
+        organizationId,
+      ]);
       const [ranchResult] = await connection.execute<ResultSetHeader>(
         "INSERT INTO ranches (organization_id,name,country,department,city,surface_hectares,production_type,status) VALUES (?,?,?,?,?,?,?,'ACTIVE')",
         [

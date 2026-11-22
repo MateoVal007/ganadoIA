@@ -1,3 +1,4 @@
+import { registrationFlow } from '../../models/registration-flow.model';
 import { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { PlanCard } from '../components/PlanCard';
@@ -36,12 +37,11 @@ export function PlansPage() {
     const code = String(plan.code);
     // Un propietario ya registrado paga el plan directamente; uno nuevo empieza la prueba.
     if (subscribed) {
-      sessionStorage.setItem('changePlan', JSON.stringify(plan));
+      registrationFlow.saveChangePlan(plan);
       navigate('/cambiar-plan');
       return;
     }
-    sessionStorage.setItem('selectedPlan', code);
-    sessionStorage.setItem('selectedPlanName', String(plan.name));
+    registrationFlow.selectPlan(code, String(plan.name));
     navigate(user ? '/configuracion-inicial' : '/registro');
   };
 

@@ -25,7 +25,7 @@ import { BrandMark } from '../components/ui/BrandMark';
 
 import { ConnectionCard, OfflineReconnectPrompt } from '../components/offline/ConnectionCard';
 import { SyncSheet } from '../components/offline/SyncSheet';
-import { useOffline } from '../services/offline/useOffline';
+import { useOffline } from '../controllers/offline.controller';
 import { text, num } from '../utils/format';
 import { ZonesScreen } from '../screens/ranches/ZonesScreen';
 import { VeterinaryScreen } from '../screens/veterinary/VeterinaryScreen';

@@ -1,3 +1,4 @@
+import { recordIssues } from '../../../../backend/src/validators/owner-write';
 import { ApiError, NETWORK_ERROR, serverRequest, type RequestOptions } from './http';
 import { offlineDb } from '../offline/database';
 import { applyPendingChanges, localId } from '../offline/overlay';
@@ -24,6 +25,8 @@ async function withPendingChanges<T>(path: string, data: T, userId: number): Pro
 export async function apiRequest<T>(path: string, options: RequestOptions = {}): Promise<T> {
   const method = (options.method ?? 'GET').toUpperCase();
   const userId = userIdFromToken(options.token);
+  if (options.token && userId === null)
+    throw new ApiError(401, 'Tu sesión ha expirado. Inicia sesión nuevamente.');
   const state = offlineStore.get();
   const offline = userId !== null && state.userId === userId && state.mode === 'offline';
 
@@ -34,6 +37,8 @@ export async function apiRequest<T>(path: string, options: RequestOptions = {}):
         if (userId) void offlineDb.writeCache(userId, path, data).catch(() => undefined);
         return userId ? withPendingChanges(path, data, userId) : data;
       } catch (error) {
+        if (error instanceof ApiError && userId && [401, 402, 403].includes(error.status))
+          await offlineDb.clearCache(userId);
         if (error instanceof ApiError && error.code === NETWORK_ERROR && userId) {
           const cached = await offlineDb.readCache<T>(userId, path);
           if (cached) return withPendingChanges(path, cached.data, userId);
@@ -52,6 +57,8 @@ export async function apiRequest<T>(path: string, options: RequestOptions = {}):
     return withPendingChanges(path, cached.data, userId);
   }
 
+  const issues = recordIssues(method, path, options.body);
+  if (issues.length) throw new ApiError(400, 'Revisa los datos del formulario.', issues);
   const fingerprint = `${userId}:${method}:${path}:${JSON.stringify(options.body)}`;
   if (
     !options.operationKey &&
@@ -115,12 +122,4 @@ export async function apiRequest<T>(path: string, options: RequestOptions = {}):
     created: Array.isArray(body.animals) ? body.animals.length : 1,
     offline: true,
   } as T;
-}
-
-export function getFormError(error: unknown) {
-  if (error instanceof ApiError) {
-    if (error.issues?.length) return [...new Set(error.issues.map((i) => i.message))].join(' ');
-    return error.message;
-  }
-  return 'Ocurrió un error inesperado.';
 }

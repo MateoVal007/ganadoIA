@@ -5,7 +5,7 @@ import {
   type SupportMessage,
   type SupportTicket,
 } from '../../controllers/support.controller';
-import { getFormError } from '../auth/form-error';
+import { getFormError } from '../../controllers/form-error.controller';
 import type { FeedbackNotice } from './FeedbackToast';
 import styles from './SupportCenter.module.css';
 

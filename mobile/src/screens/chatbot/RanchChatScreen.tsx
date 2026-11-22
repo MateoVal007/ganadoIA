@@ -3,12 +3,9 @@ import { Image, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 
 import { MessageCircle, Send, Trash2 } from 'lucide-react-native';
 import { useAuth } from '../../context/AuthContext';
 import { useOwnerData } from '../../context/OwnerDataContext';
-import {
-  ranchChatApi,
-  type RanchChatContact,
-  type RanchChatMessage,
-} from '../../services/chat/ranch-chat.api';
-import { getFormError } from '../../services/api/client';
+import { type RanchChatContact, type RanchChatMessage } from '../../models/ranch-chat.model';
+import { ranchChatApi } from '../../controllers/ranch-chat.controller';
+import { getFormError } from '../../models/api-error.model';
 import { Button } from '../../components/ui/Button';
 import { Notice } from '../../components/ui/Notice';
 import { radius, spacing } from '../../theme/tokens';

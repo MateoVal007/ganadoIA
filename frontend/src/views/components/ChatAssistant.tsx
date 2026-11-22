@@ -16,7 +16,7 @@ import {
   type ChatMessage,
   type ChatReport,
 } from '../../controllers/chat.controller';
-import { getFormError } from '../auth/form-error';
+import { getFormError } from '../../controllers/form-error.controller';
 import type { FeedbackNotice } from './FeedbackToast';
 import styles from './ChatAssistant.module.css';
 

@@ -4,7 +4,7 @@ import { authApi } from '../../controllers/auth.controller';
 import { ownerDashboardApi } from '../../controllers/owner-dashboard.controller';
 import type { AuthUser } from '../../models/auth.model';
 import { persistentSession } from '../../models/session.model';
-import { getFormError } from '../auth/form-error';
+import { getFormError } from '../../controllers/form-error.controller';
 import type { FeedbackNotice } from './FeedbackToast';
 import styles from './ProfileSettings.module.css';
 

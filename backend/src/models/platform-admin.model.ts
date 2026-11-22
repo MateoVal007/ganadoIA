@@ -1,8 +1,8 @@
 import type { ResultSetHeader, RowDataPacket } from 'mysql2';
 import { databasePool } from '../config/database.js';
-import { AppError } from '../middleware/error-handler.js';
+import { AppError } from '../errors/app-error.js';
 import bcrypt from 'bcrypt';
-import { currencyForCountry, currencyService } from '../services/currency.service.js';
+import { currencyForCountry, exchangeRates } from '../infrastructure/exchange-rates.js';
 
 async function requireAdmin(userId: number) {
   const [rows] = await databasePool.query<RowDataPacket[]>(
@@ -83,8 +83,8 @@ export const platformAdminRepository = {
     const usd = new Map<number, { incomeUsd: number; expenseUsd: number }>();
     for (const row of totals) {
       const current = usd.get(Number(row.organizationId)) ?? { incomeUsd: 0, expenseUsd: 0 };
-      current.incomeUsd += await currencyService.toUsd(Number(row.income), String(row.currency));
-      current.expenseUsd += await currencyService.toUsd(Number(row.expense), String(row.currency));
+      current.incomeUsd += await exchangeRates.toUsd(Number(row.income), String(row.currency));
+      current.expenseUsd += await exchangeRates.toUsd(Number(row.expense), String(row.currency));
       usd.set(Number(row.organizationId), current);
     }
     const round = (value: number) => Math.round(value * 100) / 100;
@@ -106,7 +106,7 @@ export const platformAdminRepository = {
         payments[0].map(async (payment) => ({
           ...payment,
           amountUsd: round(
-            await currencyService.toUsd(Number(payment.amount), String(payment.currency)),
+            await exchangeRates.toUsd(Number(payment.amount), String(payment.currency)),
           ),
         })),
       ),

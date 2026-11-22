@@ -4,7 +4,7 @@ import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import type { AuthStackParamList } from '../../navigation/AuthNavigator';
 import { TextField } from '../../components/ui/TextField';
 import { Button } from '../../components/ui/Button';
-import { countries, type CountryCode } from '../../services/commerce/commerce.api';
+import { countries, type CountryCode } from '../../models/commerce.model';
 import { spacing, radius } from '../../theme/tokens';
 
 import { useTheme, useThemedStyles, type AppTheme } from '../../theme/ThemeContext';

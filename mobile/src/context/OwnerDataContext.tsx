@@ -1,8 +1,9 @@
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react';
 import { useAuth } from './AuthContext';
-import { ownerApi, type OwnerData } from '../services/owner/owner.api';
-import { getFormError } from '../services/api/client';
-import { useOffline } from '../services/offline/useOffline';
+import { type OwnerData } from '../models/owner.model';
+import { ownerApi } from '../controllers/owner.controller';
+import { getFormError } from '../models/api-error.model';
+import { useOffline } from '../controllers/offline.controller';
 import { persistentSession } from '../storage/session';
 
 type OwnerDataContextValue = {

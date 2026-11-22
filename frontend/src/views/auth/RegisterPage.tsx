@@ -1,3 +1,4 @@
+import { registrationFlow } from '../../models/registration-flow.model';
 import { useCallback, useRef, useState, type FormEvent } from 'react';
 import { ChevronDown } from 'lucide-react';
 import { Link, useNavigate } from 'react-router-dom';
@@ -16,7 +17,7 @@ import {
 import { tidySpaces } from '../../utils/text-input';
 import styles from './Auth.module.css';
 import { AuthShell } from './AuthShell';
-import { getFormError } from './form-error';
+import { getFormError } from '../../controllers/form-error.controller';
 
 type FieldName = 'firstName' | 'lastName' | 'email' | 'phone';
 type Values = Record<FieldName, string>;
@@ -42,7 +43,7 @@ export function RegisterPage() {
   const [loading, setLoading] = useState(false);
   const submitting = useRef(false);
   // Si el usuario viene desde "Planes" ya eligió uno; si viene desde "Regístrate" aún no.
-  const selectedPlan = sessionStorage.getItem('selectedPlan');
+  const selectedPlan = registrationFlow.planCode();
   const finishRegistration = useCallback(() => navigate('/login', { replace: true }), [navigate]);
   const country = countries.find((item) => item.code === countryCode)!;
   const errors = validate(values, countryCode);
@@ -87,7 +88,7 @@ export function RegisterPage() {
       country: country.name,
     };
     if (selectedPlan) {
-      sessionStorage.setItem('pendingRegistration', JSON.stringify(input));
+      registrationFlow.saveRegistration(input);
       navigate('/pago');
       return;
     }
@@ -115,7 +116,7 @@ export function RegisterPage() {
       <h1>Crear cuenta</h1>
       <p className={styles.subtitle}>
         {selectedPlan
-          ? `Plan ${sessionStorage.getItem('selectedPlanName') ?? selectedPlan} · 20 días de prueba gratis.`
+          ? `Plan ${registrationFlow.planName() ?? selectedPlan} · 20 días de prueba gratis.`
           : '20 días de prueba gratis, sin tarjeta.'}{' '}
         Serás el propietario administrador de tu primer rancho.
       </p>

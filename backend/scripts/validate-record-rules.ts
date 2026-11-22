@@ -4,8 +4,9 @@ import { requestTransaction } from '../src/config/request-transaction.js';
 import {
   assertZoneAvailable,
   assertWeighingDate,
-} from '../src/services/animal-validation.service.js';
-import { roleActionsService } from '../src/services/role-actions.service.js';
+} from '../src/models/animal-validation.model.js';
+import { recordEditModel } from '../src/models/record-edit.model.js';
+import { veterinaryModel } from '../src/models/veterinary.model.js';
 
 let zoneExists = true,
   animalActive = true,
@@ -46,7 +47,7 @@ await requestTransaction.run(connection, async () => {
   await assert.rejects(assertWeighingDate(1, 9, '2026-10-13T12:00:00Z'), /no está activo/);
   role = 'Propietario';
   await assert.rejects(
-    roleActionsService.updateRecord(7, 'animals', 9, { ranchId: 1 }),
+    recordEditModel.updateRecord(7, 'animals', 9, { ranchId: 1 }),
     /no está activo/,
   );
   role = 'Veterinario';
@@ -54,7 +55,7 @@ await requestTransaction.run(connection, async () => {
   const originalLog = console.error;
   console.error = () => {};
   try {
-    const result = await roleActionsService.createVaccination(7, {
+    const result = await veterinaryModel.createVaccination(7, {
       ranchId: 1,
       animalId: 9,
       vaccineName: 'QA vaccine',

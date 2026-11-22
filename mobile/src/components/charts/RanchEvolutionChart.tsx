@@ -10,7 +10,7 @@ import Svg, {
   Stop,
   Text as SvgText,
 } from 'react-native-svg';
-import type { OwnerData } from '../../services/owner/owner.api';
+import type { OwnerData } from '../../models/owner.model';
 import { Card } from '../ui/Card';
 import { TextField } from '../ui/TextField';
 import { radius, spacing } from '../../theme/tokens';

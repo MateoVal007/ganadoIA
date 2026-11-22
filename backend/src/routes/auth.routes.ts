@@ -1,6 +1,6 @@
 import { Router } from 'express';
 import { asyncHandler } from '../middleware/async-handler.js';
-import { authenticate } from '../middleware/authenticate.js';
+import { authenticate, authenticateFirstAccess } from '../middleware/authenticate.js';
 import { byIpAndEmail, byUser, rateLimit } from '../middleware/rate-limit.js';
 import { authController } from '../controllers/auth.controller.js';
 
@@ -43,7 +43,7 @@ authRouter.post(
   asyncHandler(authController.resendEmailVerification),
 );
 authRouter.post('/login', credentialLimit, asyncHandler(authController.login));
-authRouter.post('/logout', authenticate, asyncHandler(authController.logout));
+authRouter.post('/logout', authenticateFirstAccess, asyncHandler(authController.logout));
 authRouter.post(
   '/password/forgot',
   mailPerIpLimit,
@@ -58,7 +58,7 @@ authRouter.post(
 authRouter.post('/password/reset', credentialLimit, asyncHandler(authController.resetPassword));
 authRouter.post(
   '/password/change',
-  authenticate,
+  authenticateFirstAccess,
   sessionCredentialLimit,
   asyncHandler(authController.changePassword),
 );

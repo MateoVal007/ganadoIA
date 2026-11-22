@@ -19,7 +19,13 @@ async function downloadRanches(
   const keys = ['/owner/data', ...ranchIds.map((id) => `/owner/data?ranchId=${id}`)];
   for (const key of keys) {
     onStep(key === '/owner/data' ? 'Datos generales' : 'Datos del rancho');
-    await offlineDb.writeCache(userId, key, await serverRequest(key, { token, timeoutMs: 30000 }));
+    try {
+      await offlineDb.writeCache(userId, key, await serverRequest(key, { token, timeoutMs: 30000 }));
+    } catch (error) {
+      if (error instanceof ApiError && [401, 402, 403].includes(error.status))
+        await offlineDb.clearCache(userId);
+      throw error;
+    }
   }
 }
 
@@ -46,7 +52,7 @@ export async function goOffline(token: string, ranchIds: number[]) {
     await offlineStore.markSynced();
   } catch (error) {
     const hasCopy = await offlineDb.readCache(userId, '/owner/data');
-    if (!hasCopy) {
+    if (!hasCopy || !(error instanceof ApiError && error.code === NETWORK_ERROR)) {
       offlineStore.setSync({
         phase: 'error',
         done,

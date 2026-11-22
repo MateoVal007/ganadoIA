@@ -2,7 +2,7 @@ import { ScrollView, Text, View, StyleSheet } from 'react-native';
 import { Bell } from 'lucide-react-native';
 import { useOwnerData } from '../../context/OwnerDataContext';
 import { useAuth } from '../../context/AuthContext';
-import { ownerApi } from '../../services/owner/owner.api';
+import { ownerApi } from '../../controllers/owner.controller';
 import { Card } from '../../components/ui/Card';
 import { Button } from '../../components/ui/Button';
 import { Badge } from '../../components/ui/Badge';

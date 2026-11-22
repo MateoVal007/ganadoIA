@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { AlertTriangle, ExternalLink } from 'lucide-react-native';
-import { billingApi, type BillingStatus } from '../../services/billing/billing.api';
+import { type BillingStatus } from '../../models/billing.model';
+import { billingApi } from '../../controllers/billing.controller';
 import { openWeb } from '../../config/web';
 import { useAuth } from '../../context/AuthContext';
 import { Card } from '../../components/ui/Card';

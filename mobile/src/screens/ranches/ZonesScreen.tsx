@@ -3,8 +3,9 @@ import { Modal, Pressable, ScrollView, Text, View, StyleSheet } from 'react-nati
 import { X, Pencil } from 'lucide-react-native';
 import { useOwnerData } from '../../context/OwnerDataContext';
 import { useAuth } from '../../context/AuthContext';
-import { zonesApi, type ZoneInput, type ZoneType } from '../../services/owner/zones.api';
-import { getFormError } from '../../services/api/client';
+import { type ZoneInput, type ZoneType } from '../../models/zones.model';
+import { zonesApi } from '../../controllers/zones.controller';
+import { getFormError } from '../../models/api-error.model';
 import { Card } from '../../components/ui/Card';
 import { Button } from '../../components/ui/Button';
 import { TextField } from '../../components/ui/TextField';

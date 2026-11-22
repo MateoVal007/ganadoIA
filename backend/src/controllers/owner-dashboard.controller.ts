@@ -1,10 +1,17 @@
 import type { RequestHandler } from 'express';
-import { AppError } from '../middleware/error-handler.js';
+import { AppError } from '../errors/app-error.js';
 import { OwnerDataError, ownerDashboardRepository } from '../models/owner-dashboard.model.js';
 import { jsonView } from '../views/json.view.js';
 import { z } from 'zod';
 import { collaboratorService } from '../services/collaborator.service.js';
-import { roleActionsService } from '../services/role-actions.service.js';
+import { movementModel } from '../models/cattle-movement.model.js';
+import { profileModel } from '../models/profile.model.js';
+import { animalLifecycleModel } from '../models/animal-lifecycle.model.js';
+import { recordEditModel } from '../models/record-edit.model.js';
+import { ranchModel } from '../models/ranch.model.js';
+import { veterinaryModel } from '../models/veterinary.model.js';
+import { ranchOperationsModel } from '../models/ranch-operations.model.js';
+import { feedingPlanModel } from '../models/feeding-plan.model.js';
 import {
   animalLifecycleSchema,
   animalsSchema,
@@ -39,13 +46,13 @@ export const ownerDashboardController = {
   createMovement: (async (request, response) =>
     jsonView(
       response,
-      await roleActionsService.createMovement(userId(request), movementSchema.parse(request.body)),
+      await movementModel.createMovement(userId(request), movementSchema.parse(request.body)),
       201,
     )) satisfies RequestHandler,
   updateProfile: (async (request, response) =>
     jsonView(
       response,
-      await roleActionsService.updateProfile(userId(request), profileSchema.parse(request.body)),
+      await profileModel.updateProfile(userId(request), profileSchema.parse(request.body)),
     )) satisfies RequestHandler,
   updateRecord: (async (request, response) => {
     const entity = z
@@ -65,7 +72,7 @@ export const ownerDashboardController = {
     if (entity === 'ranches') {
       jsonView(
         response,
-        await roleActionsService.updateRanch(
+        await ranchModel.updateRanch(
           userId(request),
           id,
           ranchUpdateSchema.parse(request.body),
@@ -74,7 +81,7 @@ export const ownerDashboardController = {
       return;
     }
     const input = recordSchemas[entity].parse(request.body);
-    jsonView(response, await roleActionsService.updateRecord(userId(request), entity, id, input));
+    jsonView(response, await recordEditModel.updateRecord(userId(request), entity, id, input));
   }) satisfies RequestHandler,
   plans: (async (request, response) =>
     jsonView(
@@ -133,7 +140,7 @@ export const ownerDashboardController = {
     const input = animalLifecycleSchema.parse(request.body);
     jsonView(
       response,
-      await roleActionsService.deleteAnimal(
+      await animalLifecycleModel.deleteAnimal(
         userId(request),
         ranchId.parse(request.params.id),
         input.ranchId,
@@ -144,7 +151,7 @@ export const ownerDashboardController = {
     const input = animalLifecycleSchema.parse(request.body);
     jsonView(
       response,
-      await roleActionsService.markAnimalSold(
+      await animalLifecycleModel.markAnimalSold(
         userId(request),
         ranchId.parse(request.params.id),
         input.ranchId,
@@ -193,13 +200,13 @@ export const ownerDashboardController = {
   createWeight: (async (request, response) =>
     jsonView(
       response,
-      await roleActionsService.createWeight(userId(request), weightSchema.parse(request.body)),
+      await veterinaryModel.createWeight(userId(request), weightSchema.parse(request.body)),
       201,
     )) satisfies RequestHandler,
   updateWeight: (async (request, response) =>
     jsonView(
       response,
-      await roleActionsService.updateWeight(
+      await veterinaryModel.updateWeight(
         userId(request),
         ranchId.parse(request.params.id),
         weightUpdateSchema.parse(request.body),
@@ -208,7 +215,7 @@ export const ownerDashboardController = {
   createVaccination: (async (request, response) =>
     jsonView(
       response,
-      await roleActionsService.createVaccination(
+      await veterinaryModel.createVaccination(
         userId(request),
         vaccinationSchema.parse(request.body),
       ),
@@ -217,7 +224,7 @@ export const ownerDashboardController = {
   createTreatment: (async (request, response) =>
     jsonView(
       response,
-      await roleActionsService.createTreatment(
+      await veterinaryModel.createTreatment(
         userId(request),
         treatmentSchema.parse(request.body),
       ),
@@ -227,7 +234,7 @@ export const ownerDashboardController = {
     const input = veterinaryCompletionSchema.parse(request.body);
     jsonView(
       response,
-      await roleActionsService.completeVaccination(
+      await veterinaryModel.completeVaccination(
         userId(request),
         ranchId.parse(request.params.id),
         input.ranchId,
@@ -238,7 +245,7 @@ export const ownerDashboardController = {
     const input = veterinaryCompletionSchema.parse(request.body);
     jsonView(
       response,
-      await roleActionsService.completeTreatment(
+      await veterinaryModel.completeTreatment(
         userId(request),
         ranchId.parse(request.params.id),
         input.ranchId,
@@ -248,13 +255,13 @@ export const ownerDashboardController = {
   createFinance: (async (request, response) =>
     jsonView(
       response,
-      await roleActionsService.createFinance(userId(request), financeSchema.parse(request.body)),
+      await ranchOperationsModel.createFinance(userId(request), financeSchema.parse(request.body)),
       201,
     )) satisfies RequestHandler,
   createInventory: (async (request, response) =>
     jsonView(
       response,
-      await roleActionsService.createInventory(
+      await ranchOperationsModel.createInventory(
         userId(request),
         inventorySchema.parse(request.body),
       ),
@@ -263,13 +270,13 @@ export const ownerDashboardController = {
   createRanch: (async (request, response) =>
     jsonView(
       response,
-      await roleActionsService.createRanch(userId(request), ranchSchema.parse(request.body)),
+      await ranchModel.createRanch(userId(request), ranchSchema.parse(request.body)),
       201,
     )) satisfies RequestHandler,
   createFieldReport: (async (request, response) =>
     jsonView(
       response,
-      await roleActionsService.createFieldReport(
+      await ranchOperationsModel.createFieldReport(
         userId(request),
         fieldReportSchema.parse(request.body),
       ),
@@ -278,7 +285,7 @@ export const ownerDashboardController = {
   createFeedingPlan: (async (request, response) =>
     jsonView(
       response,
-      await roleActionsService.createFeedingPlan(
+      await feedingPlanModel.createFeedingPlan(
         userId(request),
         feedingPlanSchema.parse(request.body),
       ),
@@ -287,7 +294,7 @@ export const ownerDashboardController = {
   updateFeedingPlan: (async (request, response) =>
     jsonView(
       response,
-      await roleActionsService.updateFeedingPlan(
+      await feedingPlanModel.updateFeedingPlan(
         userId(request),
         ranchId.parse(request.params.id),
         feedingPlanSchema.parse(request.body),

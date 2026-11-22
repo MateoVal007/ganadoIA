@@ -2,9 +2,9 @@ import { useEffect, useRef, useState } from 'react';
 import { Image, Pressable, ScrollView, Text, View, StyleSheet } from 'react-native';
 import { UserRound } from 'lucide-react-native';
 import { useAuth } from '../../context/AuthContext';
-import { ownerApi } from '../../services/owner/owner.api';
-import { authApi } from '../../services/auth/auth.api';
-import { getFormError } from '../../services/api/client';
+import { ownerApi } from '../../controllers/owner.controller';
+import { authApi } from '../../controllers/auth.controller';
+import { getFormError } from '../../models/api-error.model';
 import { Card } from '../../components/ui/Card';
 import { Button } from '../../components/ui/Button';
 import { TextField } from '../../components/ui/TextField';
@@ -71,7 +71,7 @@ export function ProfileScreen() {
     const input = {
       firstName: firstName.trim(),
       lastName: lastName.trim(),
-      phone: phone.trim() || undefined,
+      phone: phone.trim(),
       country,
       profileImageData: profileImageData || undefined,
     };

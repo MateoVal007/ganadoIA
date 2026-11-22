@@ -21,7 +21,7 @@ import {
 } from '../../controllers/platform-admin.controller';
 import { DEFAULT_PLAN_COLOR, normalizeHex, planTheme } from '../../utils/plan-theme';
 import { describeLimits, usdPrice } from '../../utils/plan-format';
-import { getFormError } from '../auth/form-error';
+import { getFormError } from '../../controllers/form-error.controller';
 import styles from './PlatformAdmin.module.css';
 
 type Row = Record<string, unknown>;

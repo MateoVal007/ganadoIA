@@ -3,12 +3,9 @@ import { Modal, Pressable, ScrollView, Text, View, StyleSheet } from 'react-nati
 import { X } from 'lucide-react-native';
 import { useOwnerData } from '../../context/OwnerDataContext';
 import { useAuth } from '../../context/AuthContext';
-import {
-  financesApi,
-  type FinanceInput,
-  type FinanceType,
-} from '../../services/owner/finances.api';
-import { getFormError } from '../../services/api/client';
+import { type FinanceInput, type FinanceType } from '../../models/finances.model';
+import { financesApi } from '../../controllers/finances.controller';
+import { getFormError } from '../../models/api-error.model';
 import { Card } from '../../components/ui/Card';
 import { Button } from '../../components/ui/Button';
 import { TextField } from '../../components/ui/TextField';

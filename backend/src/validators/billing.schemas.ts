@@ -18,6 +18,6 @@ export const renewSchema = z.object({
   billingPeriod: periodSchema,
 });
 export const refreshSchema = z.object({
-  setupIntentId: z.string().startsWith('seti_').optional(),
-  paymentIntentId: z.string().startsWith('pi_').optional(),
+  setupIntentId: z.string().max(255).regex(/^seti_[A-Za-z0-9]+$/).optional(),
+  paymentIntentId: z.string().max(255).regex(/^pi_[A-Za-z0-9]+$/).optional(),
 });

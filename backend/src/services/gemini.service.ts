@@ -1,5 +1,5 @@
 import { env } from '../config/env.js';
-import { AppError } from '../middleware/error-handler.js';
+import { AppError } from '../errors/app-error.js';
 
 export interface AiTurn {
   role: 'user' | 'model';

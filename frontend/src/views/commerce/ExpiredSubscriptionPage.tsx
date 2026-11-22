@@ -12,7 +12,7 @@ import {
 import { ownerDashboardApi } from '../../controllers/owner-dashboard.controller';
 import { authApi } from '../../controllers/auth.controller';
 import { persistentSession } from '../../models/session.model';
-import { getFormError } from '../auth/form-error';
+import { getFormError } from '../../controllers/form-error.controller';
 import styles from './Commerce.module.css';
 
 type Plan = Record<string, unknown>;

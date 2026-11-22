@@ -1,7 +1,7 @@
 import { Pressable, Text, View, StyleSheet } from 'react-native';
 import { Bell, CheckCircle2, Moon, Sun } from 'lucide-react-native';
 import { useOwnerData } from '../../context/OwnerDataContext';
-import { useOffline } from '../../services/offline/useOffline';
+import { useOffline } from '../../controllers/offline.controller';
 import { ConnectionPill } from '../offline/ConnectionCard';
 import { radius } from '../../theme/tokens';
 import { useTheme, useThemedStyles, type AppTheme } from '../../theme/ThemeContext';

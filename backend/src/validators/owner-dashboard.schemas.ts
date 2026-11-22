@@ -1,14 +1,30 @@
 import { z } from 'zod';
-import { isRasterImage } from './image.js';
-import { businessName, phoneSchema } from './auth.schemas.js';
-import { birthDateSchema, monetaryValue, inventoryQuantity } from './record-validation.js';
+import { isRasterImage } from './image.ts';
+import {
+  animalIdentifier,
+  businessName,
+  checkPhone,
+  newAccountEmail,
+  personName,
+  phoneSchema,
+  productionTypeSchema,
+} from './auth.schemas.ts';
+import {
+  birthDateSchema,
+  monetaryValue,
+  inventoryQuantity,
+  cattleWeight,
+  decimalNumber,
+  recordId,
+  recordName,
+} from './record-validation.ts';
 
 export const animalSchema = z.object({
-  earTag: z.string().trim().min(1).max(100),
+  earTag: animalIdentifier('La caravana'),
   sex: z.enum(['MALE', 'FEMALE']),
-  breed: z.string().trim().min(1).max(120),
+  breed: recordName(120),
   birthDate: birthDateSchema.optional(),
-  initialWeight: z.number().positive().max(2000).optional(),
+  initialWeight: cattleWeight.optional(),
   zoneId: z.number().int().positive().optional(),
   estimatedValue: monetaryValue.optional(),
 });
@@ -17,21 +33,16 @@ export const animalsSchema = z.object({
   ranchId: z.number().int().positive(),
 });
 export const zoneSchema = z.object({
-  name: z.string().trim().min(2).max(150),
+  name: businessName('El nombre de la zona'),
   zoneType: z.enum(['WATER', 'FEEDING', 'CORRAL', 'GRAZING', 'VETERINARY', 'ISOLATION', 'OTHER']),
   capacity: z.number().int().positive().max(100000).optional(),
   description: z.string().trim().max(1000).optional(),
 });
 export const invitationSchema = z.object({
-  email: z
-    .string()
-    .trim()
-    .email()
-    .max(191)
-    .transform((value) => value.toLowerCase()),
+  email: newAccountEmail,
   role: z.enum(['CO_OWNER', 'VETERINARIAN', 'FIELD_COLLABORATOR', 'PARTNER']),
 });
-export const ranchId = z.coerce.number().int().positive();
+export const ranchId = recordId;
 export const animalLifecycleSchema = z.object({ ranchId });
 export const movementSchema = z
   .object({
@@ -52,7 +63,7 @@ export const weightSchema = z
   .object({
     ranchId,
     animalId: ranchId,
-    weight: z.number().positive().max(2000),
+    weight: cattleWeight,
     date: z.string().datetime(),
     method: z.string().trim().max(100).optional(),
     observations: z.string().trim().max(1000).optional(),
@@ -65,9 +76,9 @@ export const vaccinationSchema = z
   .object({
     ranchId,
     animalId: ranchId,
-    vaccineName: z.string().trim().min(2).max(150),
+    vaccineName: recordName(150),
     applicationDate: z.string().datetime(),
-    dose: z.number().positive().max(10000),
+    dose: decimalNumber(2).positive().max(10000),
     nextDoseDate: z.string().date().optional(),
     route: z.string().trim().max(100).optional(),
     observations: z.string().trim().max(1000).optional(),
@@ -87,11 +98,26 @@ export const vaccinationSchema = z
         message: 'La próxima dosis debe ser posterior a la aplicación.',
       });
   });
+const validTreatmentStart = (input: { startDate: string; status: string }) =>
+  !['ACTIVE', 'COMPLETED'].includes(input.status) ||
+  input.startDate <= new Date().toISOString().slice(0, 10);
+const futureTreatmentError = {
+  path: ['startDate'],
+  message: 'Un tratamiento futuro debe quedar planificado o cancelado.',
+};
+
 export const treatmentSchema = z
   .object({
     ranchId,
     animalId: ranchId,
-    treatmentNames: z.array(z.string().trim().min(2).max(150)).min(1).max(20),
+    treatmentNames: z
+      .array(recordName(150))
+      .min(1)
+      .max(20)
+      .refine(
+        (names) => new Set(names.map((name) => name.toLowerCase())).size === names.length,
+        'Hay tratamientos repetidos.',
+      ),
     description: z.string().trim().max(2000).optional(),
     startDate: z.string().date(),
     endDate: z.string().date().optional(),
@@ -101,22 +127,38 @@ export const treatmentSchema = z
   .refine((input) => !input.endDate || input.endDate >= input.startDate, {
     path: ['endDate'],
     message: 'La fecha final debe ser igual o posterior a la inicial.',
-  });
+  })
+  .refine(validTreatmentStart, futureTreatmentError);
 export const financeSchema = z.object({
   ranchId,
   type: z.enum(['INCOME', 'EXPENSE']),
-  category: z.string().trim().min(2).max(120),
-  amount: z.number().positive().max(999_999_999_999.99),
+  category: recordName(120),
+  amount: decimalNumber(2).positive().max(999_999_999_999.99),
   currency: z.enum(['BOB', 'ARS', 'MXN', 'CLP', 'USD']),
-  date: z.string().datetime(),
+  date: z
+    .string()
+    .datetime()
+    .refine(
+      (value) => Date.parse(value) <= Date.now() + 5 * 60_000,
+      'El movimiento financiero no puede estar en el futuro.',
+    ),
   description: z.string().trim().max(255).optional(),
 });
 export const inventorySchema = z.object({
   ranchId,
-  code: z.string().trim().min(1).max(100),
-  name: z.string().trim().min(2).max(150),
+  code: z
+    .string()
+    .trim()
+    .max(100)
+    .regex(/^[\p{L}\d][\p{L}\d ./_-]*$/u, 'El código de inventario no es válido.'),
+  name: recordName(150),
   category: z.literal('FOOD'),
-  unit: z.string().trim().min(1).max(30),
+  unit: z
+    .string()
+    .trim()
+    .min(1)
+    .max(30)
+    .regex(/^[\p{L}\p{N}][\p{L}\p{N} ./_-]*$/u, 'La unidad no es válida.'),
   quantity: inventoryQuantity,
   minimumStock: inventoryQuantity.optional(),
   unitCost: monetaryValue.optional(),
@@ -146,10 +188,7 @@ export const ranchSchema = z.object({
       'La superficie admite hasta 2 decimales.',
     )
     .optional(),
-  productionType: z.enum(
-    ['Cría', 'Leche', 'Engorde', 'Doble propósito', 'Mixto', 'Otro', 'Cría y engorde', 'Cría pura'],
-    { error: 'Selecciona un tipo de producción válido.' },
-  ),
+  productionType: productionTypeSchema,
 });
 export const ranchUpdateSchema = ranchSchema.extend({ ranchId: z.number().int().positive() });
 export type RanchInput = z.infer<typeof ranchSchema>;
@@ -166,7 +205,7 @@ export const fieldReportSchema = z.object({
 export const feedingPlanSchema = z
   .object({
     ranchId,
-    name: z.string().trim().min(2).max(150),
+    name: recordName(150),
     objective: z.enum([
       'MAINTENANCE',
       'GROWTH',
@@ -185,7 +224,7 @@ export const feedingPlanSchema = z
       .array(
         z.object({
           inventoryItemId: z.number().int().positive(),
-          dailyQuantity: z.number().positive().max(100000),
+          dailyQuantity: decimalNumber(3).positive().max(100000),
         }),
       )
       .max(30)
@@ -208,23 +247,33 @@ export const planChangeSchema = z.object({
 export const planCountrySchema = z
   .enum(['Bolivia', 'Argentina', 'México', 'Mexico', 'Chile'])
   .optional();
-export const profileSchema = z.object({
-  firstName: z.string().trim().min(2).max(100),
-  lastName: z.string().trim().min(2).max(100),
-  phone: z.union([phoneSchema, z.literal('')]).optional(),
-  country: z.enum(['Bolivia', 'Argentina', 'México', 'Chile']).optional(),
-  profileImageData: z
-    .string()
-    .max(4_500_000)
-    .refine((value) => isRasterImage(value), 'El archivo debe ser una imagen.')
-    .optional(),
-});
+export const profileSchema = z
+  .object({
+    firstName: personName('El nombre'),
+    lastName: personName('El apellido'),
+    phone: z.union([phoneSchema, z.literal('')]).optional(),
+    country: z.enum(['Bolivia', 'Argentina', 'México', 'Chile']).optional(),
+    profileImageData: z
+      .string()
+      .max(4_500_000)
+      .refine((value) => isRasterImage(value), 'El archivo debe ser una imagen.')
+      .optional(),
+  })
+  .superRefine((input, ctx) => {
+    if (input.phone && !input.country)
+      ctx.addIssue({
+        code: 'custom',
+        path: ['country'],
+        message: 'Selecciona el país del teléfono.',
+      });
+    checkPhone(input, ctx);
+  });
 // Zod 4 no permite omit sobre esquemas refinados. Los esquemas de edición se
 // declaran explícitamente para conservar la validación sin evaluarla al arrancar.
 export const weightUpdateSchema = z
   .object({
     ranchId,
-    weight: z.number().positive().max(2000),
+    weight: cattleWeight,
     date: z.string().datetime(),
     method: z.string().trim().max(100).optional(),
     observations: z.string().trim().max(1000).optional(),
@@ -236,9 +285,9 @@ export const weightUpdateSchema = z
 export const vaccinationUpdateSchema = z
   .object({
     ranchId,
-    vaccineName: z.string().trim().min(2).max(150),
+    vaccineName: recordName(150),
     applicationDate: z.string().datetime(),
-    dose: z.number().positive().max(10000),
+    dose: decimalNumber(2).positive().max(10000),
     nextDoseDate: z.string().date().optional(),
     route: z.string().trim().max(100).optional(),
     observations: z.string().trim().max(1000).optional(),
@@ -261,7 +310,7 @@ export const vaccinationUpdateSchema = z
 export const treatmentUpdateSchema = z
   .object({
     ranchId,
-    name: z.string().trim().min(2).max(150),
+    name: recordName(150),
     description: z.string().trim().max(2000).optional(),
     startDate: z.string().date(),
     endDate: z.string().date().optional(),
@@ -271,7 +320,8 @@ export const treatmentUpdateSchema = z
   .refine((input) => !input.endDate || input.endDate >= input.startDate, {
     path: ['endDate'],
     message: 'La fecha final debe ser igual o posterior a la inicial.',
-  });
+  })
+  .refine(validTreatmentStart, futureTreatmentError);
 export const recordSchemas = {
   animals: animalSchema.omit({ initialWeight: true }).extend({ ranchId }),
   zones: zoneSchema.extend({ ranchId }),

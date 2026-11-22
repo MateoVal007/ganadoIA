@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import AsyncStorage from '@react-native-async-storage/async-storage';
+import { selectedPlan } from '../../models/selected-plan.model';
 import { ScrollView, Text, View, StyleSheet } from 'react-native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import type { AuthStackParamList } from '../../navigation/AuthNavigator';
@@ -7,7 +7,8 @@ import { Button } from '../../components/ui/Button';
 import { PlanCard, describeLimits } from '../../components/ui/PlanCard';
 import { AsyncState } from '../../components/ui/AsyncState';
 import { money } from '../../utils/format';
-import { commerceApi, SELECTED_PLAN_KEY, type PlanRow } from '../../services/commerce/commerce.api';
+import { type PlanRow } from '../../models/commerce.model';
+import { commerceApi } from '../../controllers/commerce.controller';
 import { spacing } from '../../theme/tokens';
 
 import { useTheme, useThemedStyles, type AppTheme } from '../../theme/ThemeContext';
@@ -72,7 +73,7 @@ export function PlansScreen({ navigation }: Props) {
                   label={trialDays > 0 ? `Probar ${trialDays} días gratis` : `Elegir ${plan.name}`}
                   variant="secondary"
                   onPress={async () => {
-                    await AsyncStorage.setItem(SELECTED_PLAN_KEY, plan.code).catch(() => undefined);
+                    await selectedPlan.save(plan.code);
                     navigation.navigate('Register', { planId: plan.code, planName: plan.name });
                   }}
                 />

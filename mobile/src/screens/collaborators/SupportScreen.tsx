@@ -12,12 +12,9 @@ import {
 import { CheckCircle2, X, Send, Headphones } from 'lucide-react-native';
 import { useOwnerData } from '../../context/OwnerDataContext';
 import { useAuth } from '../../context/AuthContext';
-import {
-  supportApi,
-  type SupportMessage,
-  type SupportTicket,
-} from '../../services/support/support.api';
-import { getFormError } from '../../services/api/client';
+import { type SupportMessage, type SupportTicket } from '../../models/support.model';
+import { supportApi } from '../../controllers/support.controller';
+import { getFormError } from '../../models/api-error.model';
 import { Card } from '../../components/ui/Card';
 import { Button } from '../../components/ui/Button';
 import { TextField } from '../../components/ui/TextField';

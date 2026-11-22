@@ -1,3 +1,5 @@
+import type { OutboxItem } from '../../models/offline.model';
+export type { OutboxItem } from '../../models/offline.model';
 import * as SQLite from 'expo-sqlite';
 
 /**
@@ -6,19 +8,6 @@ import * as SQLite from 'expo-sqlite';
  * - outbox: cambios hechos sin conexión, en orden, esperando subirse al servidor.
  * - settings: preferencias como el modo sin conexión.
  */
-export type OutboxItem = {
-  id: number;
-  userId: number;
-  method: string;
-  path: string;
-  body: unknown;
-  label: string;
-  createdAt: number;
-  status: 'PENDING' | 'FAILED';
-  error: string | null;
-  operationKey: string;
-};
-
 type OutboxRow = Omit<OutboxItem, 'body'> & { body: string | null };
 
 let database: Promise<SQLite.SQLiteDatabase> | null = null;
@@ -47,6 +36,16 @@ function db() {
         error TEXT
       );
       CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT NOT NULL);
+    `);
+    // Las copias anteriores incluían datos que ahora se filtran por rol. Se renuevan una vez;
+    // la cola de trabajo de campo es independiente y conserva todos los cambios pendientes.
+    await instance.execAsync(`
+      BEGIN;
+      DELETE FROM cache WHERE NOT EXISTS (SELECT 1 FROM settings WHERE key='role_scoped_cache_v1');
+      DELETE FROM settings WHERE (key LIKE 'mode:%' OR key LIKE 'lastSync:%')
+        AND NOT EXISTS (SELECT 1 FROM settings WHERE key='role_scoped_cache_v1');
+      INSERT OR IGNORE INTO settings(key,value) VALUES ('role_scoped_cache_v1','1');
+      COMMIT;
     `);
     const columns = await instance.getAllAsync<{ name: string }>('PRAGMA table_info(outbox)');
     if (!columns.some((column) => column.name === 'operation_key'))
@@ -94,6 +93,15 @@ export const offlineDb = {
       key,
       JSON.stringify(data),
       Date.now(),
+    );
+  },
+  async clearCache(userId: number) {
+    const instance = await db();
+    await instance.runAsync('DELETE FROM cache WHERE user_id=?', userId);
+    await instance.runAsync(
+      'DELETE FROM settings WHERE key IN (?, ?)',
+      `mode:${userId}`,
+      `lastSync:${userId}`,
     );
   },
   async enqueue(

@@ -1,6 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react';
 import { useAuth } from './AuthContext';
-import { adminApi, type PlatformAdminData } from '../services/admin/admin.api';
+import { type PlatformAdminData } from '../models/admin.model';
+import { adminApi } from '../controllers/admin.controller';
 
 type AdminDataContextValue = {
   data: PlatformAdminData | null;

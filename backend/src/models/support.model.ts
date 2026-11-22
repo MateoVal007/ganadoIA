@@ -1,6 +1,6 @@
 import type { ResultSetHeader, RowDataPacket } from 'mysql2';
 import { databasePool } from '../config/database.js';
-import { AppError } from '../middleware/error-handler.js';
+import { AppError } from '../errors/app-error.js';
 
 async function supportAgentId(userId: number) {
   const [rows] = await databasePool.query<RowDataPacket[]>(
@@ -16,7 +16,7 @@ async function organizationForUser(userId: number, ranchId: number) {
      JOIN organizations o ON o.id=r.organization_id
      LEFT JOIN organization_users ou ON ou.organization_id=o.id AND ou.user_id=? AND ou.status='ACTIVE'
      LEFT JOIN user_ranches ur ON ur.organization_user_id=ou.id AND ur.ranch_id=r.id
-     WHERE r.id=? AND r.status='ACTIVE' AND (o.owner_user_id=? OR ur.ranch_id IS NOT NULL) LIMIT 1`,
+     WHERE r.id=? AND r.status='ACTIVE' AND r.deleted_at IS NULL AND o.status='ACTIVE' AND (o.owner_user_id=? OR ur.ranch_id IS NOT NULL) LIMIT 1`,
     [userId, ranchId, userId],
   );
   if (!rows[0]) throw new AppError(403, 'No tienes acceso a este rancho.');
@@ -115,14 +115,26 @@ export const supportRepository = {
       );
     if (agentId && Number(ticket.assigned_platform_admin_id) !== agentId)
       throw new AppError(409, 'Debes aceptar el caso antes de responder.');
-    await databasePool.execute(
-      `INSERT INTO support_messages (ticket_id,sender_user_id,sender_platform_admin_id,message) VALUES (?,?,?,?)`,
-      [ticketId, agentId ? null : userId, agentId, message],
-    );
-    await databasePool.execute(`UPDATE support_tickets SET status=? WHERE id=?`, [
-      agentId ? 'WAITING_RESPONSE' : 'IN_REVIEW',
-      ticketId,
-    ]);
+    const connection = await databasePool.getConnection();
+    try {
+      await connection.beginTransaction();
+      const [updated] = await connection.execute<ResultSetHeader>(
+        `UPDATE support_tickets SET status=IF(?,'WAITING_RESPONSE',IF(assigned_platform_admin_id IS NULL,'NEW','IN_REVIEW')) WHERE id=? AND status NOT IN ('RESOLVED','CLOSED')
+         AND (created_by=? OR assigned_platform_admin_id=?)`,
+        [agentId !== null, ticketId, userId, agentId],
+      );
+      if (!updated.affectedRows) throw new AppError(409, 'El caso cambió de estado. Actualiza la conversación.');
+      await connection.execute(
+        'INSERT INTO support_messages (ticket_id,sender_user_id,sender_platform_admin_id,message) VALUES (?,?,?,?)',
+        [ticketId, agentId ? null : userId, agentId, message],
+      );
+      await connection.commit();
+    } catch (error) {
+      await connection.rollback();
+      throw error;
+    } finally {
+      connection.release();
+    }
     return { message: 'Mensaje enviado.' };
   },
 

@@ -1,6 +1,6 @@
 import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Wheat, X } from 'lucide-react-native';
-import type { OwnerData } from '../../services/owner/owner.api';
+import type { OwnerData } from '../../models/owner.model';
 import { Badge } from '../../components/ui/Badge';
 import { formatDate, money, num, text } from '../../utils/format';
 import { objectiveLabel, planItems, planZones, quantity } from '../../utils/feeding';

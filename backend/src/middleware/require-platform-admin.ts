@@ -1,6 +1,6 @@
 import type { RequestHandler } from 'express';
 import { platformAdminRepository } from '../models/platform-admin.model.js';
-import { AppError } from './error-handler.js';
+import { AppError } from '../errors/app-error.js';
 
 const CACHE_MS = 30_000;
 const cache = new Map<number, { admin: boolean; expiresAt: number }>();

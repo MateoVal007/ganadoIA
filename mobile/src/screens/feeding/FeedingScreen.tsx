@@ -3,9 +3,10 @@ import { Modal, Pressable, ScrollView, Text, View, StyleSheet } from 'react-nati
 import { Beef, DollarSign, MapPin, Pencil, Plus, Trash2, Wheat, X } from 'lucide-react-native';
 import { useOwnerData } from '../../context/OwnerDataContext';
 import { useAuth } from '../../context/AuthContext';
-import { feedingApi, type FeedingObjective } from '../../services/owner/feeding.api';
-import type { OwnerData } from '../../services/owner/owner.api';
-import { getFormError } from '../../services/api/client';
+import { type FeedingObjective } from '../../models/feeding.model';
+import { feedingApi } from '../../controllers/feeding.controller';
+import type { OwnerData } from '../../models/owner.model';
+import { getFormError } from '../../models/api-error.model';
 import { Card } from '../../components/ui/Card';
 import { Button } from '../../components/ui/Button';
 import { TextField } from '../../components/ui/TextField';

@@ -1,9 +1,10 @@
+import { registrationFlow } from '../../models/registration-flow.model';
 import { useEffect, useState, type FormEvent } from 'react';
 import { Navigate, useNavigate } from 'react-router-dom';
 import { StripePaymentForm } from '../components/StripePaymentForm';
 import { billingApi, type BillingPeriod } from '../../controllers/billing.controller';
 import { persistentSession } from '../../models/session.model';
-import { getFormError } from '../auth/form-error';
+import { getFormError } from '../../controllers/form-error.controller';
 import styles from './Commerce.module.css';
 
 const usd = (value: unknown) =>
@@ -11,7 +12,7 @@ const usd = (value: unknown) =>
 
 export function ChangePlanPaymentPage() {
   const navigate = useNavigate();
-  const raw = sessionStorage.getItem('changePlan');
+  const plan = registrationFlow.changePlan();
   const [period, setPeriod] = useState<BillingPeriod>('MONTHLY');
   const [payment, setPayment] = useState<{
     clientSecret: string;
@@ -29,14 +30,13 @@ export function ChangePlanPaymentPage() {
       .catch(() => undefined);
   }, []);
   if (!persistentSession.token()) return <Navigate to="/login" replace />;
-  if (!raw) return <Navigate to="/propietario/suscripcion" replace />;
-  const plan = JSON.parse(raw) as Record<string, unknown>;
+  if (!plan) return <Navigate to="/propietario/suscripcion" replace />;
   const limits = (
     typeof plan.limits === 'string' ? JSON.parse(plan.limits) : (plan.limits ?? {})
   ) as Record<string, number>;
 
   const done = (message: string) => {
-    sessionStorage.removeItem('changePlan');
+    registrationFlow.clearChangePlan();
     setPayment(null);
     setSuccess(message);
     setTimeout(() => navigate('/propietario/suscripcion', { replace: true }), 1400);

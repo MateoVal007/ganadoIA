@@ -1,4 +1,4 @@
-import type { OwnerData } from '../services/owner/owner.api';
+import type { OwnerData } from '../models/owner.model';
 import { num, text } from './format';
 
 // Mismas reglas de los planes de alimentación que el panel web (OwnerDashboardPage).

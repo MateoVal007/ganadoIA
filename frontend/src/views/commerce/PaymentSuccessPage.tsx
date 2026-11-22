@@ -1,3 +1,4 @@
+import { registrationFlow } from '../../models/registration-flow.model';
 import { useEffect, useState } from 'react';
 import { Check } from 'lucide-react';
 import { Link, useSearchParams } from 'react-router-dom';
@@ -30,7 +31,7 @@ export function PaymentSuccessPage() {
           setState('failed');
           return;
         }
-        sessionStorage.removeItem('changePlan');
+        registrationFlow.clearChangePlan();
         setState('done');
       })
       .catch(() => setState('failed'));

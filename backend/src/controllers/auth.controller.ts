@@ -1,6 +1,6 @@
 import type { RequestHandler } from 'express';
 import { bearerToken } from '../middleware/authenticate.js';
-import { AppError } from '../middleware/error-handler.js';
+import { AppError } from '../errors/app-error.js';
 import {
   changePasswordSchema,
   emailSchema,

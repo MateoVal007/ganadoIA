@@ -1,7 +1,7 @@
 import type { RowDataPacket } from 'mysql2';
 import type { Pool, PoolConnection } from 'mysql2/promise';
 import { databasePool } from '../config/database.js';
-import { AppError } from '../middleware/error-handler.js';
+import { AppError } from '../errors/app-error.js';
 import { VALID_SUBSCRIPTION_SQL } from './billing.model.js';
 
 export type LimitCode = 'RANCHES' | 'ANIMALS' | 'MEMBERS' | 'AI_QUERIES';

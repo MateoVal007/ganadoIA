@@ -1,3 +1,4 @@
+import { validateEarTag } from './ear-tag';
 import { strFromU8, zipSync } from 'fflate';
 import { Inflate } from 'pako';
 import { read, utils } from 'xlsx';
@@ -214,6 +215,7 @@ export function readCattleWorkbook(
   )
     throw new Error('Usa la plantilla de ganado con encabezados únicos de Caravana, Sexo y Raza.');
 
+  const tags = new Set<string>();
   const animals = rows.flatMap((row, index) => {
     if (row.every((cell) => cell === '')) return [];
     const rowNumber = index + 2;
@@ -225,16 +227,17 @@ export function readCattleWorkbook(
       const raw = value(field);
       if (raw === '') return undefined;
       const parsed = Number(raw.replace(',', '.'));
-      if (!/^\d+(?:[.,]\d+)?$/.test(raw) || parsed < minimum || parsed > maximum)
+      if (!/^\d+(?:[.,]\d+)?$/.test(raw) || parsed < minimum || parsed > maximum || Number(parsed.toFixed(2)) !== parsed)
         throw new Error(`Fila ${rowNumber}: revisa el valor de ${field}.`);
       return parsed;
     };
-    const earTag = value('Caravana');
+    const earTag = value('Caravana').toUpperCase();
+    const error = validateEarTag(earTag);
+    if (error || tags.has(earTag)) throw new Error(`Fila ${rowNumber}: ${error || 'La caravana está repetida.'}`);
+    tags.add(earTag);
     const breed = value('Raza');
     const sex = value('Sexo').toLowerCase();
     if (
-      !earTag ||
-      earTag.length > 100 ||
       !breed ||
       breed.length > 120 ||
       !['macho', 'hembra'].includes(sex) ||
@@ -258,7 +261,7 @@ export function readCattleWorkbook(
         sex: sex === 'macho' ? ('MALE' as const) : ('FEMALE' as const),
         breed,
         birthDate: birthDate || undefined,
-        initialWeight: number('PesoInicial', 0.01, 2000),
+        initialWeight: number('PesoInicial', 10, 2000),
         zoneId: zone ? Number(zone.id) : undefined,
         estimatedValue: number('ValorEstimado', 0, 9_999_999_999.99),
       },

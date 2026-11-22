@@ -1,3 +1,4 @@
+import { CUSTOM_SLOTS, readCustom, saveCustom } from '../../models/custom-colors.model';
 import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react';
 import { Plus } from 'lucide-react';
 import { clampChannel, hexToHsv, hsvToHex, hsvToRgb, rgbToHsv, type Hsv } from '../../utils/color';
@@ -54,20 +55,6 @@ const BASIC_COLORS = [
   '#c0c0c0',
   '#ffffff',
 ];
-const CUSTOM_SLOTS = 12;
-const STORAGE_KEY = 'ganadoia.customColors';
-
-const readCustom = (): string[] => {
-  try {
-    const stored = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? '[]') as unknown;
-    return Array.isArray(stored)
-      ? stored.filter((c) => typeof c === 'string').slice(0, CUSTOM_SLOTS)
-      : [];
-  } catch {
-    return [];
-  }
-};
-
 type Mode = 'RGB' | 'HSV';
 
 interface ColorPickerProps {
@@ -169,11 +156,7 @@ export function ColorPicker({ value, onChange }: ColorPickerProps) {
   const addCustom = () => {
     const next = [hex, ...custom.filter((color) => color !== hex)].slice(0, CUSTOM_SLOTS);
     setCustom(next);
-    try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
-    } catch {
-      // Sin almacenamiento disponible: los colores personalizados duran lo que dure la página.
-    }
+    saveCustom(next);
   };
   const choose = (color: string) => {
     const next = hexToHsv(color);

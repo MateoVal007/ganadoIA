@@ -7,6 +7,7 @@ import { env } from '../config/env.js';
  * la CSP permite 'unsafe-inline' solo para estilos y bloquea scripts y marcos.
  */
 export const securityHeaders: RequestHandler = (_request, response, next) => {
+  response.setHeader('Cache-Control', 'no-store');
   response.setHeader('X-Content-Type-Options', 'nosniff');
   response.setHeader('X-Frame-Options', 'DENY');
   response.setHeader('Referrer-Policy', 'no-referrer');

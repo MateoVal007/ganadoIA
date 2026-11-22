@@ -2,10 +2,10 @@ import bcrypt from 'bcrypt';
 import crypto from 'node:crypto';
 import jwt, { type SignOptions } from 'jsonwebtoken';
 import { env } from '../config/env.js';
-import { AppError } from '../middleware/error-handler.js';
+import { AppError } from '../errors/app-error.js';
 import { authRepository } from '../models/auth.model.js';
-import { sessionService } from './session.service.js';
-import { normalizeCountry } from './currency.service.js';
+import { sessionHash, passwordVersion } from './session.service.js';
+import { normalizeCountry } from '../infrastructure/exchange-rates.js';
 import {
   MEMBER_LOCKED_CODE,
   MEMBER_LOCKED_MESSAGE,
@@ -56,8 +56,8 @@ const validateCode = async (record: AuthCodeRecord | null, code: string) => {
   if (record.attempts >= record.max_attempts) {
     throw new AppError(429, 'El código superó el máximo de intentos.');
   }
+  await authRepository.incrementCodeAttempts(record.id);
   if (!(await bcrypt.compare(code, record.code_hash))) {
-    await authRepository.incrementCodeAttempts(record.id);
     throw new AppError(400, 'El código no es correcto.');
   }
   return record;
@@ -67,8 +67,9 @@ const validateCode = async (record: AuthCodeRecord | null, code: string) => {
 const temporaryPassword = () => `Ganado-${crypto.randomBytes(6).toString('hex')}!Aa1`;
 
 const signAccessToken = (user: UserRecord) =>
-  jwt.sign({ email: user.email, purpose: 'access' }, env.JWT_SECRET, {
+  jwt.sign({ email: user.email, purpose: 'access', version: passwordVersion(user.password_hash) }, env.JWT_SECRET, {
     subject: String(user.id),
+    jwtid: crypto.randomUUID(),
     expiresIn: env.JWT_EXPIRES_IN as SignOptions['expiresIn'],
   });
 
@@ -119,7 +120,7 @@ export const authService = {
       return { message: 'Si la cuenta requiere verificación, se envió un código.' };
     const code = await issueCode(user.id, 'EMAIL_VERIFICATION');
     await deliverAuthCode(user.email, 'EMAIL_VERIFICATION', code);
-    return { message: 'Se envió un nuevo código a tu correo.' };
+    return { message: 'Si la cuenta requiere verificación, se envió un código.' };
   },
 
   async login(email: string, password: string) {
@@ -186,13 +187,11 @@ export const authService = {
     const record = await authRepository.findActiveCode(Number(payload.sub), 'PASSWORD_RESET');
     if (!record || record.id !== payload.codeId)
       throw new AppError(400, 'La autorización ya fue utilizada.');
-    await authRepository.updatePassword(
+    await authRepository.resetPassword(
       Number(payload.sub),
       await bcrypt.hash(newPassword, BCRYPT_ROUNDS),
       record.id,
     );
-    // Recuperación por correo: se cierran todas las sesiones (se vuelve a iniciar sesión igual).
-    await sessionService.revokeOtherSessions(Number(payload.sub), null);
     return { message: 'Contraseña actualizada correctamente.' };
   },
 
@@ -213,12 +212,12 @@ export const authService = {
     if (await bcrypt.compare(newPassword, user.password_hash)) {
       throw new AppError(400, 'La contraseña nueva debe ser diferente.');
     }
-    await authRepository.updatePasswordAndCompleteFirstAccess(
+    await authRepository.changePassword(
       user.id,
+      user.password_hash,
       await bcrypt.hash(newPassword, BCRYPT_ROUNDS),
+      currentToken ? sessionHash(currentToken) : null,
     );
-    // Se cierran las sesiones de otros dispositivos; la actual sigue abierta.
-    await sessionService.revokeOtherSessions(user.id, currentToken);
     return { message: 'Contraseña actualizada correctamente.' };
   },
 

@@ -1,20 +1,19 @@
+import { ensureOperationStorage } from '../src/models/idempotency.model.js';
 import assert from 'node:assert/strict';
 import express from 'express';
 import { randomUUID } from 'node:crypto';
 import type { ResultSetHeader, RowDataPacket } from 'mysql2';
 import { databasePool, rawDatabasePool } from '../src/config/database.js';
-import {
-  ensureOperationStorage,
-  idempotentOperation,
-} from '../src/services/idempotency.service.js';
+import { idempotentOperation } from '../src/services/idempotency.service.js';
 import {
   birthDateSchema,
   inventoryQuantity,
   monetaryValue,
 } from '../src/validators/record-validation.js';
-import { withUniquePhone } from '../src/services/phone-validation.service.js';
+import { withUniquePhone } from '../src/models/phone.model.js';
 import { idempotentHandler } from '../src/middleware/async-handler.js';
-import { AppError, errorHandler } from '../src/middleware/error-handler.js';
+import { AppError } from '../src/errors/app-error.js';
+import { errorHandler } from '../src/middleware/error-handler.js';
 import { requireActiveSubscription } from '../src/middleware/require-active-subscription.js';
 
 // Tabla aislada y claves de prueba: nunca inserta animales, vacunas ni usuarios reales.

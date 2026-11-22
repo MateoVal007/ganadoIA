@@ -7,6 +7,8 @@ const envSchema = z.object({
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
   PORT: z.coerce.number().int().positive().default(3000),
   FRONTEND_URL: z.string().url().default('http://localhost:5173'),
+  API_PUBLIC_URL: z.string().url().optional(),
+  RENDER_EXTERNAL_URL: z.string().url().optional(),
   DB_HOST: z.string().default('localhost'),
   DB_PORT: z.coerce.number().int().positive().default(3306),
   DB_NAME: z.string().default('ganado_ia'),
@@ -49,5 +51,9 @@ const envSchema = z.object({
 export const env = envSchema.parse(process.env);
 
 // En producción no se puede arrancar con el secreto de ejemplo: cualquiera podría firmar sesiones.
-if (env.NODE_ENV === 'production' && env.JWT_SECRET === 'development-only-secret')
-  throw new Error('JWT_SECRET debe definirse en producción.');
+if (env.NODE_ENV === 'production') {
+  if (env.JWT_SECRET.trim().length < 32 || env.JWT_SECRET === 'replace_with_a_secure_random_value')
+    throw new Error('Define un JWT_SECRET propio de al menos 32 caracteres en producción.');
+  if (env.DB_SSL && !env.DB_SSL_REJECT_UNAUTHORIZED)
+    throw new Error('La conexión TLS a MySQL debe verificar el certificado del servidor.');
+}

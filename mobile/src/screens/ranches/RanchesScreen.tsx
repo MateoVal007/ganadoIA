@@ -3,8 +3,9 @@ import { Modal, Pressable, ScrollView, Text, View, StyleSheet } from 'react-nati
 import { X, Warehouse, Pencil } from 'lucide-react-native';
 import { useOwnerData } from '../../context/OwnerDataContext';
 import { useAuth } from '../../context/AuthContext';
-import { ranchesApi, type RanchInput } from '../../services/owner/ranches.api';
-import { ApiError, getFormError } from '../../services/api/client';
+import { type RanchInput } from '../../models/ranches.model';
+import { ranchesApi } from '../../controllers/ranches.controller';
+import { ApiError, getFormError } from '../../models/api-error.model';
 import { ranchLocations } from '../../utils/ranch-locations';
 import {
   sanitizeBusinessName,

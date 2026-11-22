@@ -1,12 +1,11 @@
-import AsyncStorage from '@react-native-async-storage/async-storage';
-import { SELECTED_PLAN_KEY } from '../../services/commerce/commerce.api';
+import { selectedPlan } from '../../models/selected-plan.model';
 import { useState } from 'react';
 import { ScrollView, Text, StyleSheet, View, Pressable } from 'react-native';
 import { TextField } from '../../components/ui/TextField';
 import { Button } from '../../components/ui/Button';
 import { Notice } from '../../components/ui/Notice';
-import { authApi } from '../../services/auth/auth.api';
-import { getFormError } from '../../services/api/client';
+import { authApi } from '../../controllers/auth.controller';
+import { getFormError } from '../../models/api-error.model';
 import { useAuth } from '../../context/AuthContext';
 import { spacing, radius } from '../../theme/tokens';
 
@@ -49,13 +48,13 @@ export function OnboardingScreen() {
         productionType,
         // El plan elegido antes de registrarse empieza como prueba gratuita.
         planCode: (
-          (await AsyncStorage.getItem(SELECTED_PLAN_KEY).catch(() => null)) ?? 'BASIC'
+          (await selectedPlan.read()) ?? 'BASIC'
         ).toUpperCase(),
         zones: [],
         animals: [],
         collaborators: [],
       });
-      await AsyncStorage.removeItem(SELECTED_PLAN_KEY).catch(() => undefined);
+      await selectedPlan.clear();
       await updateUser({ ...user, onboardingCompleted: true });
     } catch (caught) {
       setError(getFormError(caught));

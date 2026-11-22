@@ -1,9 +1,10 @@
 import type { ResultSetHeader, RowDataPacket } from 'mysql2';
 import { databasePool } from '../config/database.js';
+import { chatRepository } from './chat.model.js';
 import { env } from '../config/env.js';
-import { currencyService } from '../services/currency.service.js';
-import { feedingConsumptionService } from '../services/feeding-consumption.service.js';
-import { assertZoneAvailable } from '../services/animal-validation.service.js';
+import { exchangeRates } from '../infrastructure/exchange-rates.js';
+import { feedingConsumptionModel } from './feeding-consumption.model.js';
+import { assertZoneAvailable } from './animal-validation.model.js';
 import { allocateAnimalCodes } from './animal-code.model.js';
 import { activeAnimals, assertWithinLimit, planLimits } from './plan-limits.model.js';
 
@@ -37,7 +38,7 @@ export const ownerDashboardRepository = {
       JSON_OBJECTAGG(pl.limit_code, pl.limit_value) limits
       FROM plans p LEFT JOIN plan_limits pl ON pl.plan_id=p.id
       WHERE p.status='ACTIVE' GROUP BY p.id ORDER BY p.monthly_price`);
-    const quote = await currencyService.quote(country);
+    const quote = await exchangeRates.quote(country);
     return plans.map((plan) => ({
       ...plan,
       priceUsd: Number(plan.price),
@@ -74,7 +75,7 @@ export const ownerDashboardRepository = {
       r.surface_hectares surface, r.production_type productionType
       FROM organizations o JOIN users owner ON owner.id=o.owner_user_id
       JOIN ranches r ON r.organization_id=o.id AND r.status='ACTIVE'
-      WHERE o.status='ACTIVE' AND (
+      WHERE o.status='ACTIVE' AND r.deleted_at IS NULL AND (
         o.owner_user_id=? OR EXISTS (
           SELECT 1 FROM organization_users ou
           JOIN user_ranches ur ON ur.organization_user_id=ou.id AND ur.ranch_id=r.id
@@ -118,11 +119,14 @@ export const ownerDashboardRepository = {
       };
     const organizationId = Number(current.organizationId);
     const ranchId = Number(current.ranchId);
+    const { role } = await chatRepository.access(userId, ranchId);
+    const manager = role === 'Propietario' || role === 'Co-Propietario';
+    const canReadFinances = manager || role === 'Socio';
     // Mantenimiento automático (consumo diario de alimentación y cierre de tratamientos vencidos):
     // las dos tareas tocan tablas distintas y corren a la vez.
     const maintenance = Promise.all([
       // Descuenta del inventario los días de alimentación transcurridos desde la última consulta.
-      feedingConsumptionService
+      feedingConsumptionModel
         .processDue(ranchId)
         .catch((error) => console.error('No se pudo registrar el consumo de alimentación:', error)),
       // Al llegar la fecha prevista el tratamiento queda cerrado de forma persistente.
@@ -161,15 +165,15 @@ export const ownerDashboardRepository = {
               WHERE a.ranch_id=? ORDER BY va.updated_at DESC,va.id DESC`,
         [ranchId],
       ),
-      rows(
+      canReadFinances ? rows(
         `SELECT ft.id,fc.name category,ft.transaction_type type,ft.amount,ft.currency,
               ft.transaction_date transactionDate,ft.description,ft.registered_by createdBy
               FROM financial_transactions ft JOIN financial_categories fc ON fc.id=ft.category_id
               WHERE ft.organization_id=? AND (ft.ranch_id=? OR ft.ranch_id IS NULL)
               ORDER BY ft.transaction_date DESC LIMIT 100`,
         [organizationId, ranchId],
-      ),
-      rows(
+      ) : [],
+      manager ? rows(
         `SELECT ou.id,ou.user_id userId,CONCAT(u.first_name,' ',u.last_name) name,u.email,u.profile_image_data profileImageData,
               COALESCE(GROUP_CONCAT(DISTINCT ro.name),'Colaborador') role,
               CASE WHEN u.email_verified_at IS NULL THEN 'PENDING' ELSE ou.status END status,
@@ -179,7 +183,7 @@ export const ownerDashboardRepository = {
               WHERE ou.organization_id=? AND ou.status IN ('ACTIVE','INVITED')
               GROUP BY ou.id ORDER BY FIELD(ou.status,'INVITED','ACTIVE'),u.first_name`,
         [organizationId],
-      ),
+      ) : [],
       rows(
         `SELECT s.id,p.name plan,p.code planCode,p.card_color cardColor,p.card_metallic cardMetallic,
               s.billing_period billingPeriod,s.start_date startDate,
@@ -195,10 +199,10 @@ export const ownerDashboardRepository = {
         [organizationId],
       ),
       rows('SELECT id,name FROM vaccine_catalog WHERE is_active=1 ORDER BY name'),
-      rows(
+      canReadFinances ? rows(
         'SELECT id,name,category_type type FROM financial_categories WHERE organization_id=? AND is_active=1 ORDER BY category_type,name',
         [organizationId],
-      ),
+      ) : [],
       rows(
         `SELECT fr.id,fr.description,fr.image_data imageData,fr.created_at createdAt,fr.submitted_by createdBy,CONCAT(u.first_name,' ',u.last_name) author FROM field_reports fr JOIN users u ON u.id=fr.submitted_by WHERE fr.ranch_id=? ORDER BY fr.created_at DESC LIMIT 100`,
         [ranchId],
@@ -345,7 +349,7 @@ export const ownerDashboardRepository = {
     ranchId: number,
   ) {
     // Con cobros reales activos, el cambio de plan solo puede pasar por Stripe.
-    if (env.STRIPE_SECRET_KEY)
+    if (env.NODE_ENV === 'production' || env.STRIPE_SECRET_KEY)
       throw new OwnerDataError(
         'Los cambios de plan se pagan con tarjeta. Hazlo desde la versión web de GanadoIA.',
       );
@@ -374,7 +378,7 @@ export const ownerDashboardRepository = {
         "UPDATE subscriptions SET status='CANCELLED',cancelled_at=NOW() WHERE organization_id=? AND status IN ('TRIAL','ACTIVE','PAYMENT_PENDING')",
         [organizationId],
       );
-      const quote = await currencyService.quote(String(ranches[0].country));
+      const quote = await exchangeRates.quote(String(ranches[0].country));
       const usdAmount = Number(billingPeriod === 'ANNUAL' ? plan.annualPrice : plan.monthlyPrice);
       const amount = Number((usdAmount * quote.rate).toFixed(2));
       const interval = billingPeriod === 'ANNUAL' ? 'YEAR' : 'MONTH';
@@ -532,7 +536,7 @@ export const ownerDashboardRepository = {
          JOIN roles ro ON ro.id=ur.role_id AND ro.name='Co-Propietario'
          JOIN user_ranches ux ON ux.organization_user_id=ou.id AND ux.ranch_id=r.id
          WHERE ou.organization_id=o.id AND ou.user_id=? AND ou.status='ACTIVE'
-       )) AND r.id=? LIMIT 1`,
+       )) AND r.id=? LIMIT 1 FOR UPDATE`,
       [userId, userId, input.ranchId],
     );
     if (!context[0])

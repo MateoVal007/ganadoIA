@@ -178,3 +178,72 @@ export interface OnboardingDraft {
   animals: AnimalEntry[];
   collaborators: CollaboratorEntry[];
 }
+
+const emptyDraft = (country: string): OnboardingDraft => ({
+  organizationName: '',
+  taxId: '',
+  ranchName: '',
+  country,
+  department: '',
+  city: '',
+  surface: '',
+  productionType: 'Engorde',
+  zones: [],
+  animals: [],
+  collaborators: [],
+});
+
+export function restoreDraft(country: string): OnboardingDraft {
+  try {
+    const saved = JSON.parse(sessionStorage.getItem('onboardingDraft') ?? '{}') as Omit<
+      Partial<OnboardingDraft>,
+      'zones' | 'animals'
+    > & {
+      zones?: Array<Partial<ZoneEntry> & { zoneName?: string; corralName?: string }>;
+      animals?: Array<Partial<AnimalEntry> & { tag?: string }>;
+    };
+    const zones = Array.isArray(saved.zones)
+      ? saved.zones.flatMap((zone) => {
+          if (zone.name && zone.zoneType) return [zone as ZoneEntry];
+          return [
+            ...(zone.zoneName
+              ? [{ id: crypto.randomUUID(), name: zone.zoneName, zoneType: 'OTHER' }]
+              : []),
+            ...(zone.corralName
+              ? [{ id: crypto.randomUUID(), name: zone.corralName, zoneType: 'CORRAL' }]
+              : []),
+          ];
+        })
+      : [];
+    const animals = Array.isArray(saved.animals)
+      ? saved.animals.flatMap((animal) => {
+          if (animal.earTag) return [animal as AnimalEntry];
+          return animal.tag && animal.breed && animal.sex
+            ? [
+                {
+                  id: animal.id ?? crypto.randomUUID(),
+                  earTag: animal.tag,
+                  breed: animal.breed,
+                  sex: animal.sex,
+                },
+              ]
+            : [];
+        })
+      : [];
+    return {
+      ...emptyDraft(country),
+      ...saved,
+      country,
+      department: saved.department ?? saved.city ?? '',
+      city: saved.department ? (saved.city ?? '') : '',
+      zones,
+      animals,
+      collaborators: Array.isArray(saved.collaborators) ? saved.collaborators : [],
+    };
+  } catch {
+    return emptyDraft(country);
+  }
+}
+
+export const saveDraft = (draft: OnboardingDraft) => sessionStorage.setItem('onboardingDraft', JSON.stringify(draft));
+export const clearDraft = () => sessionStorage.removeItem('onboardingDraft');

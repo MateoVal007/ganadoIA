@@ -12,10 +12,10 @@ import {
 import { AlertTriangle, CheckCircle2, CloudUpload, WifiOff } from 'lucide-react-native';
 import { Button } from '../ui/Button';
 import { useAuth } from '../../context/AuthContext';
-import { useOffline } from '../../services/offline/useOffline';
-import { offlineStore } from '../../services/offline/store';
-import { discardFailed, failedChanges, retryFailed } from '../../services/offline/sync';
-import type { OutboxItem } from '../../services/offline/database';
+import { useOffline } from '../../controllers/offline.controller';
+import { dismissSync } from '../../controllers/offline.controller';
+import { discardFailed, failedChanges, retryFailed } from '../../controllers/offline.controller';
+import type { OutboxItem } from '../../models/offline.model';
 import { radius, shadow, spacing } from '../../theme/tokens';
 
 import { useTheme, useThemedStyles, type AppTheme } from '../../theme/ThemeContext';
@@ -61,7 +61,7 @@ export function SyncSheet({ ranchIds }: { ranchIds: number[] }) {
   }, [sync, token]);
 
   if (!sync) return null;
-  const close = () => offlineStore.setSync(null);
+  const close = dismissSync;
   const Icon =
     sync.phase === 'done'
       ? CheckCircle2

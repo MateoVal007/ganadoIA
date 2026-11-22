@@ -1,3 +1,5 @@
+import { readFile } from 'node:fs/promises';
+import { rawDatabasePool } from '../config/database.js';
 import type { RowDataPacket } from 'mysql2';
 import type { PoolConnection } from 'mysql2/promise';
 
@@ -43,4 +45,10 @@ export async function allocateAnimalCodes(
     [ranchId, lastNumber, lastNumber],
   );
   return codes;
+}
+
+export async function ensureAnimalCodeStorage() {
+  await rawDatabasePool.query(
+  await readFile(new URL('../../../database/migrations/032_ranch_animal_sequences.sql', import.meta.url), 'utf8'),
+);
 }

@@ -1,6 +1,6 @@
 # GanadoIA
 
-Plataforma web y móvil para la gestión de ganado bovino, ranchos, colaboradores y actividad veterinaria. Esta primera versión establece una base técnica limpia; no incluye todavía lógica de negocio completa, pagos, almacenamiento cloud, modo offline ni inteligencia artificial.
+Plataforma web y móvil para la gestión de ganado bovino, ranchos, colaboradores y actividad veterinaria. La API da servicio a ambos clientes y la aplicación móvil permite registrar operaciones de campo sin conexión.
 
 ## Tecnologías
 
@@ -23,14 +23,8 @@ GanadoIA/
 └── package.json       Scripts y workspaces del monorepo
 ```
 
-El backend sigue una arquitectura modular por dominio. Cada módulo podrá exponer rutas y organizar internamente controladores, servicios y repositorios. Se aplican:
+La API, la web y la aplicación móvil siguen MVC. Los modelos organizan los datos y las reglas del dominio, las vistas presentan la información y los controladores coordinan las acciones. Ejecuta `npm run validar:mvc` desde la raíz para comprobar las dependencias entre capas. [Guía de arquitectura y ejemplo de pesajes](docs/architecture.md).
 
-- **Repository:** aísla MySQL de la lógica de aplicación.
-- **Service Layer:** concentra casos de uso y reglas de negocio.
-- **Dependency Inversion / Ports and Adapters:** facilita cambiar correo, pagos, archivos e IA por implementaciones concretas.
-- **Middleware:** centraliza validación, autenticación, autorización y manejo de errores.
-
-Consulta [docs/architecture.md](docs/architecture.md) para más detalles.
 Los flujos y endpoints de seguridad están documentados en [docs/authentication.md](docs/authentication.md).
 
 ## Requisitos
@@ -38,7 +32,7 @@ Los flujos y endpoints de seguridad están documentados en [docs/authentication.
 - Node.js 22 LTS o superior
 - npm 10 o superior
 - Expo Go en un dispositivo Android o un emulador Android configurado
-- MySQL 8 (solo será necesario al implementar operaciones persistentes)
+- MySQL 8 para la persistencia de la API
 
 ## Instalación
 

@@ -1,6 +1,6 @@
 import type { ResultSetHeader, RowDataPacket } from 'mysql2';
 import { databasePool } from '../config/database.js';
-import { AppError } from '../middleware/error-handler.js';
+import { AppError } from '../errors/app-error.js';
 import { planLimits } from './plan-limits.model.js';
 
 export type ChatRole = 'Propietario' | 'Co-Propietario' | 'Veterinario' | 'Colaborador' | 'Socio';
@@ -38,7 +38,7 @@ export const chatRepository = {
        LEFT JOIN user_ranches ux ON ux.organization_user_id=ou.id AND ux.ranch_id=r.id
        LEFT JOIN user_roles ur ON ur.organization_user_id=ou.id
        LEFT JOIN roles ro ON ro.id=ur.role_id
-       WHERE r.id=? AND r.status='ACTIVE' AND (o.owner_user_id=? OR ux.ranch_id IS NOT NULL)
+       WHERE r.id=? AND r.status='ACTIVE' AND r.deleted_at IS NULL AND (o.owner_user_id=? OR ux.ranch_id IS NOT NULL)
        ORDER BY FIELD(ro.name,'Co-Propietario','Veterinario','Socio','Colaborador') LIMIT 1`,
       [userId, userId, ranchId, userId],
     );

@@ -34,10 +34,9 @@ export const createApp = () => {
     express.raw({ type: 'application/json' }),
     billingWebhookHandler,
   );
+  app.use('/api', rateLimit({ windowMs: 60_000, max: env.RATE_LIMIT_PER_MINUTE }));
   app.use(express.json({ limit: '5mb' }));
   app.use(compressJson);
-  // Límite general por IP: corta ráfagas abusivas sin afectar el uso normal de la app.
-  app.use('/api', rateLimit({ windowMs: 60_000, max: env.RATE_LIMIT_PER_MINUTE }));
   app.use('/api', apiRouter);
   app.use(notFoundHandler);
   app.use(errorHandler);

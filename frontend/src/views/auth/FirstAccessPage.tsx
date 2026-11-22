@@ -5,7 +5,7 @@ import { authApi } from '../../controllers/auth.controller';
 import { homeForRole, type AuthUser } from '../../models/auth.model';
 import { persistentSession } from '../../models/session.model';
 import styles from './Auth.module.css';
-import { getFormError } from './form-error';
+import { getFormError } from '../../controllers/form-error.controller';
 import { PasswordInput } from './PasswordInput';
 
 type PasswordField = 'currentPassword' | 'newPassword' | 'confirmation';

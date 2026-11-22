@@ -16,9 +16,15 @@
     "db:import": "node database/scripts/import-schema.mjs",
     "db:migrate": "node database/scripts/run-migrations.mjs",
     "build": "npm run build --workspaces --if-present",
-    "lint": "npm run lint --workspaces --if-present",
+    "lint": "npm run validar:mvc && npm run lint --workspaces --if-present",
+    "validar:mvc": "node scripts/check-mvc.mjs",
+    "auditar:datos": "tsx backend/scripts/audit-records.ts",
+    "test:seguridad": "node --import tsx --test backend/scripts/security.test.ts && node --import tsx backend/scripts/validate-record-rules.ts && node --import tsx backend/scripts/validate-movements.ts && node --import tsx mobile/scripts/validate-offline.mjs",
     "format": "prettier --write .",
     "format:check": "prettier --check ."
+  },
+  "overrides": {
+    "@expo/fingerprint": { "minimatch": "11.0.9" }
   },
   "devDependencies": {
     "@types/pako": "2.0.4",

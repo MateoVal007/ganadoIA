@@ -4,8 +4,8 @@ import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import type { AuthStackParamList } from '../../navigation/AuthNavigator';
 import { Button } from '../../components/ui/Button';
 import { Notice } from '../../components/ui/Notice';
-import { authApi } from '../../services/auth/auth.api';
-import { getFormError } from '../../services/api/client';
+import { authApi } from '../../controllers/auth.controller';
+import { getFormError } from '../../models/api-error.model';
 import { radius, spacing } from '../../theme/tokens';
 
 import { useTheme, useThemedStyles, type AppTheme } from '../../theme/ThemeContext';

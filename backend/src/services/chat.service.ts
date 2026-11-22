@@ -1,4 +1,4 @@
-import { AppError } from '../middleware/error-handler.js';
+import { AppError } from '../errors/app-error.js';
 import { chatRepository, type ChatAccess, type ChatRole } from '../models/chat.model.js';
 import { ownerDashboardRepository } from '../models/owner-dashboard.model.js';
 import { geminiService, type AiTurn } from './gemini.service.js';
@@ -72,6 +72,7 @@ const sexLabel = (value: unknown) =>
 // Resume los mismos datos que ve el usuario en su panel, sin imágenes y con topes por lista.
 async function ranchContext(userId: number, access: ChatAccess) {
   const data = await ownerDashboardRepository.data(userId, access.ranchId);
+  if (Number(data.context?.ranchId) !== access.ranchId) throw new AppError(403, 'El acceso al rancho cambió.');
   const animals = (data.animals as Row[]).map((animal) => ({
     codigo: animal.code,
     caravana: animal.earTag,
@@ -167,7 +168,12 @@ async function ranchContext(userId: number, access: ChatAccess) {
       estado: plan.status,
       inicio: day(plan.startDate),
       fin: day(plan.endDate),
-      productos: plan.items,
+      productos: (typeof plan.items === 'string' ? JSON.parse(plan.items) : plan.items ?? []).map(
+        (item: Row) => ({
+          nombre: item.name, unidad: item.unit, cantidadDiaria: item.dailyQuantity,
+          ...(financeRoles.includes(access.role) ? { costoUnitario: item.unitCost } : {}),
+        }),
+      ),
       zonas: plan.zones,
     })),
     consumoAlimentacion: (data.feedingRecords as Row[]).slice(0, 60).map((record) => ({

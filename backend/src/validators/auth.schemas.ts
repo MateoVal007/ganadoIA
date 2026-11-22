@@ -1,5 +1,6 @@
 import { z } from 'zod';
-import { birthDateSchema, monetaryValue } from './record-validation.js';
+import ranchLocations from '../../../shared/ranch-locations.json' with { type: 'json' };
+import { birthDateSchema, monetaryValue, cattleWeight, recordName } from './record-validation.ts';
 
 const email = z
   .string()
@@ -27,20 +28,25 @@ const DISPOSABLE_DOMAINS = new Set([
   'mohmal.com',
 ]);
 /** Correo para una cuenta o invitación nueva: además del formato, no puede ser desechable. */
-const newAccountEmail = email.refine(
+export const newAccountEmail = email.refine(
   (value) => !DISPOSABLE_DOMAINS.has(value.split('@')[1] ?? ''),
   'No se aceptan correos temporales. Usa un correo personal o de trabajo.',
 );
-const password = z
+export const password = z
   .string()
   .min(8, 'La contraseña debe tener al menos 8 caracteres.')
   .max(72, 'La contraseña no puede superar 72 caracteres.')
   .regex(/[a-z]/, 'Debe contener una minúscula.')
   .regex(/[A-Z]/, 'Debe contener una mayúscula.')
-  .regex(/\d/, 'Debe contener un número.');
+  .regex(/\d/, 'Debe contener un número.')
+  .regex(/^\S+$/, 'La contraseña no puede contener espacios.')
+  .refine(
+    (value) => new TextEncoder().encode(value).length <= 72,
+    'La contraseña supera el límite de 72 bytes.',
+  );
 const code = z.string().regex(/^\d{6}$/, 'El código debe contener exactamente 6 números.');
 // Las mismas reglas viven en frontend/src/utils/register-validation.ts; si cambias una, cambia ambas.
-const personName = (field: string) =>
+export const personName = (field: string) =>
   z
     .string()
     .transform((value) => value.trim().replace(/\s+/g, ' '))
@@ -82,6 +88,23 @@ export const phoneSchema = z
     'El teléfono no puede superar 15 dígitos.',
   );
 
+export function checkPhone(
+  input: { country?: keyof typeof phoneRules; phone?: string },
+  context: z.RefinementCtx,
+) {
+  if (!input.country || !input.phone) return;
+  const { prefix, digits } = phoneRules[input.country];
+  const phone = input.phone.replace(/[\s-]/g, '');
+  const local = phone.slice(prefix.length);
+  const fail = (message: string) => context.addIssue({ code: 'custom', path: ['phone'], message });
+  if (!phone.startsWith(prefix)) return fail(`El teléfono debe usar el código ${prefix}.`);
+  if (!/^\d+$/.test(local) || local.length !== digits)
+    return fail(`El número debe tener exactamente ${digits} dígitos.`);
+  if (/^(\d)\1+$/.test(local)) return fail('Ingresa un número de teléfono real.');
+  if (input.country === 'Bolivia' && !/^[67]/.test(local))
+    fail('En Bolivia el celular debe empezar con 6 o 7.');
+}
+
 export const registerSchema = z
   .object({
     firstName: personName('El nombre'),
@@ -92,25 +115,13 @@ export const registerSchema = z
       message: 'El país debe ser Bolivia, Argentina, México o Chile.',
     }),
   })
-  .superRefine((input, context) => {
-    const { prefix, digits } = phoneRules[input.country];
-    const phone = input.phone.replace(/[\s-]/g, '');
-    const local = phone.slice(prefix.length);
-    const fail = (message: string) =>
-      context.addIssue({ code: 'custom', path: ['phone'], message });
-    if (!phone.startsWith(prefix)) return fail(`El teléfono debe usar el código ${prefix}.`);
-    if (!/^\d+$/.test(local) || local.length !== digits)
-      return fail(`El número debe tener exactamente ${digits} dígitos.`);
-    if (/^(\d)\1+$/.test(local)) return fail('Ingresa un número de teléfono real.');
-    if (input.country === 'Bolivia' && !/^[67]/.test(local))
-      fail('En Bolivia el celular debe empezar con 6 o 7.');
-  });
+  .superRefine(checkPhone);
 
 export const loginSchema = z.object({ email, password: z.string().min(1).max(72) });
 export const emailSchema = z.object({ email });
 export const verifyCodeSchema = z.object({ email, code });
 export const resetPasswordSchema = z.object({
-  resetToken: z.string().min(1),
+  resetToken: z.string().min(1).max(2048),
   newPassword: password,
 });
 export const changePasswordSchema = z.object({
@@ -167,7 +178,7 @@ const freeText = (max: number) =>
       (value) => !value || (value.length >= 5 && (value.match(/\p{L}/gu) ?? []).length >= 3),
       'La descripción es muy corta: escribe al menos unas palabras o déjala vacía.',
     );
-const animalIdentifier = (field: string) =>
+export const animalIdentifier = (field: string) =>
   z
     .string()
     .trim()
@@ -180,78 +191,119 @@ const animalIdentifier = (field: string) =>
     )
     .refine((value) => /\d/.test(value), `${field} debe incluir al menos un número.`);
 
-export const onboardingSchema = z.object({
-  organizationName: businessName('El nombre de la organización'),
-  ranchName: businessName('El nombre del rancho'),
-  country: z.enum(['Bolivia', 'Argentina', 'México', 'Chile']),
-  department: z.string().trim().min(2).max(100),
-  city: z.string().trim().min(2).max(100),
-  surface: z
-    .string()
-    .trim()
-    .refine(
-      (value) =>
-        !value || (/^\d+(\.\d{1,2})?$/.test(value) && Number(value) > 0 && Number(value) <= 1e6),
-      'La superficie debe ser un número mayor a 0 y hasta 1.000.000 hectáreas.',
-    )
-    .optional()
-    .default(''),
-  productionType: z.string().trim().min(2).max(100),
-  planCode: z
-    .string()
-    .trim()
-    .toUpperCase()
-    .regex(/^[A-Z0-9_]{2,60}$/)
-    .default('BASIC'),
-  zones: z
-    .array(
-      z.object({
-        id: z.string().uuid(),
-        name: businessName('El nombre de la zona'),
-        zoneType: z.enum([
-          'WATER',
-          'FEEDING',
-          'CORRAL',
-          'GRAZING',
-          'VETERINARY',
-          'ISOLATION',
-          'OTHER',
-        ]),
-        capacity: z.number().int().positive().max(100000).optional(),
-        description: freeText(500).optional(),
-      }),
-    )
-    .max(100),
-  animals: z
-    .array(
-      z.object({
-        earTag: animalIdentifier('La caravana'),
-        breed: z.string().trim().min(1).max(120),
-        sex: z.enum(['Hembra', 'Macho']),
-        birthDate: birthDateSchema.optional(),
-        initialWeight: z
-          .number()
-          .min(10, 'El peso debe estar entre 10 y 2000 kg.')
-          .max(2000, 'El peso debe estar entre 10 y 2000 kg.')
-          .optional(),
-        zoneEntryId: z.string().uuid().optional(),
-        estimatedValue: monetaryValue.optional(),
-      }),
-    )
-    .max(1000),
-  // Solo los roles que el propietario puede asignar: nunca Propietario ni administrador.
-  collaborators: z
-    .array(
-      z.object({
-        email: newAccountEmail,
-        role: z.enum(['CO_OWNER', 'VETERINARIAN', 'FIELD_COLLABORATOR', 'PARTNER'], {
-          message: 'El rol del colaborador no es válido.',
+export const productionTypeSchema = z.enum(
+  ['Cría', 'Leche', 'Engorde', 'Doble propósito', 'Mixto', 'Otro', 'Cría y engorde', 'Cría pura'],
+  { error: 'Selecciona un tipo de producción válido.' },
+);
+
+export const onboardingSchema = z
+  .object({
+    organizationName: businessName('El nombre de la organización'),
+    ranchName: businessName('El nombre del rancho'),
+    country: z.enum(['Bolivia', 'Argentina', 'México', 'Chile']),
+    department: z.string().trim().min(2).max(100),
+    city: z.string().trim().min(2).max(100),
+    surface: z
+      .string()
+      .trim()
+      .refine(
+        (value) =>
+          !value || (/^\d+(\.\d{1,2})?$/.test(value) && Number(value) > 0 && Number(value) <= 1e6),
+        'La superficie debe ser un número mayor a 0 y hasta 1.000.000 hectáreas.',
+      )
+      .optional()
+      .default(''),
+    productionType: productionTypeSchema,
+    planCode: z
+      .string()
+      .trim()
+      .toUpperCase()
+      .regex(/^[A-Z0-9_]{2,60}$/)
+      .default('BASIC'),
+    zones: z
+      .array(
+        z.object({
+          id: z.string().uuid(),
+          name: businessName('El nombre de la zona'),
+          zoneType: z.enum([
+            'WATER',
+            'FEEDING',
+            'CORRAL',
+            'GRAZING',
+            'VETERINARY',
+            'ISOLATION',
+            'OTHER',
+          ]),
+          capacity: z.number().int().positive().max(100000).optional(),
+          description: freeText(500).optional(),
         }),
-      }),
+      )
+      .max(100),
+    animals: z
+      .array(
+        z.object({
+          earTag: animalIdentifier('La caravana'),
+          breed: recordName(120),
+          sex: z.enum(['Hembra', 'Macho']),
+          birthDate: birthDateSchema.optional(),
+          initialWeight: cattleWeight.optional(),
+          zoneEntryId: z.string().uuid().optional(),
+          estimatedValue: monetaryValue.optional(),
+        }),
+      )
+      .max(1000),
+    // Solo los roles que el propietario puede asignar: nunca Propietario ni administrador.
+    collaborators: z
+      .array(
+        z.object({
+          email: newAccountEmail,
+          role: z.enum(['CO_OWNER', 'VETERINARIAN', 'FIELD_COLLABORATOR', 'PARTNER'], {
+            message: 'El rol del colaborador no es válido.',
+          }),
+        }),
+      )
+      .max(50, 'No puedes invitar a más de 50 colaboradores a la vez.')
+      .refine(
+        (items) => new Set(items.map((item) => item.email)).size === items.length,
+        'Hay colaboradores con el mismo correo repetido.',
+      ),
+  })
+  .superRefine((input, ctx) => {
+    const departments: Record<string, readonly string[]> = ranchLocations[input.country];
+    if (
+      !Object.hasOwn(departments, input.department) ||
+      !departments[input.department]?.includes(input.city)
     )
-    .max(50, 'No puedes invitar a más de 50 colaboradores a la vez.')
-    .refine(
-      (items) => new Set(items.map((item) => item.email)).size === items.length,
-      'Hay colaboradores con el mismo correo repetido.',
-    ),
-});
+      ctx.addIssue({
+        code: 'custom',
+        path: ['city'],
+        message: 'Selecciona un municipio del departamento y país indicados.',
+      });
+    const names = new Set<string>();
+    const zones = new Map<string, { capacity?: number; occupied: number }>();
+    input.zones.forEach((zone, index) => {
+      const name = zone.name.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
+      if (names.has(name) || zones.has(zone.id))
+        ctx.addIssue({ code: 'custom', path: ['zones', index], message: 'Hay una zona repetida.' });
+      names.add(name);
+      zones.set(zone.id, { capacity: zone.capacity, occupied: 0 });
+    });
+    const tags = new Set<string>();
+    input.animals.forEach((animal, index) => {
+      if (tags.has(animal.earTag))
+        ctx.addIssue({
+          code: 'custom',
+          path: ['animals', index, 'earTag'],
+          message: 'La caravana está repetida.',
+        });
+      tags.add(animal.earTag);
+      if (!animal.zoneEntryId) return;
+      const zone = zones.get(animal.zoneEntryId);
+      if (!zone || ++zone.occupied > (zone.capacity ?? Infinity))
+        ctx.addIssue({
+          code: 'custom',
+          path: ['animals', index, 'zoneEntryId'],
+          message: 'La zona debe existir y tener espacio disponible.',
+        });
+    });
+  });

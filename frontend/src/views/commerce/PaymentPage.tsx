@@ -1,9 +1,9 @@
+import { registrationFlow } from '../../models/registration-flow.model';
 import { useCallback, useRef, useState, type FormEvent } from 'react';
 import { Navigate, useNavigate } from 'react-router-dom';
 import { FeedbackToast, type FeedbackNotice } from '../components/FeedbackToast';
 import { authApi } from '../../controllers/auth.controller';
-import type { RegisterUserInput } from '../../models/auth.model';
-import { getFormError } from '../auth/form-error';
+import { getFormError } from '../../controllers/form-error.controller';
 import styles from './Commerce.module.css';
 
 export function PaymentPage() {
@@ -12,18 +12,17 @@ export function PaymentPage() {
   const [loading, setLoading] = useState(false);
   const submitting = useRef(false);
   const finishRegistration = useCallback(() => {
-    sessionStorage.removeItem('pendingRegistration');
+    registrationFlow.clearRegistration();
     navigate('/login', { replace: true });
   }, [navigate]);
-  const raw = sessionStorage.getItem('pendingRegistration');
-  const planId = sessionStorage.getItem('selectedPlan');
-  if (!raw || !planId) return <Navigate to="/planes" replace />;
-  const buyer = JSON.parse(raw) as RegisterUserInput;
-  const planName = sessionStorage.getItem('selectedPlanName') ?? planId;
+  const buyer = registrationFlow.registration();
+  const planId = registrationFlow.planCode();
+  if (!buyer || !planId) return <Navigate to="/planes" replace />;
+  const planName = registrationFlow.planName() ?? planId;
 
   async function pay(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (submitting.current) return;
+    if (submitting.current || !buyer) return;
     submitting.current = true;
     setLoading(true);
     setNotice(null);

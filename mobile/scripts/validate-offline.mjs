@@ -191,7 +191,14 @@ const client = await load('services/api/client.ts', {
   '../offline/overlay': overlay,
   '../offline/rules': rules,
   '../offline/store': store,
+  '../../../../backend/src/validators/owner-write': await import('../../backend/src/validators/owner-write.ts'),
 });
+state.mode = 'offline';
+await assert.rejects(client.apiRequest('/owner/weights/5', {
+  method:'PUT', token:'token', body:{...change.body, weight:0.001},
+}), error => error.status === 400);
+assert.equal((await offlineDb.outbox(7)).length, 0);
+state.mode = 'online';
 const saved = await client.apiRequest('/owner/weights/5', {
   method: 'PUT',
   token: 'token',

@@ -1,6 +1,6 @@
 import Stripe from 'stripe';
 import { env } from '../config/env.js';
-import { AppError } from '../middleware/error-handler.js';
+import { AppError } from '../errors/app-error.js';
 import {
   billingRepository,
   type BillingOrganization,

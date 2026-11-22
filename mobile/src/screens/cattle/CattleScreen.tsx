@@ -1,10 +1,12 @@
+import { sanitizeIdentifier, validateEarTag } from '../../../../shared/ear-tag';
 import { useMemo, useState } from 'react';
 import { FlatList, Modal, Pressable, ScrollView, Text, View, StyleSheet } from 'react-native';
 import { Beef, Download, Eye, FileDown, FileUp, X } from 'lucide-react-native';
 import { useOwnerData } from '../../context/OwnerDataContext';
 import { useAuth } from '../../context/AuthContext';
-import { ownerApi, type AnimalInput } from '../../services/owner/owner.api';
-import { getFormError } from '../../services/api/client';
+import { type AnimalInput } from '../../models/owner.model';
+import { ownerApi } from '../../controllers/owner.controller';
+import { getFormError } from '../../models/api-error.model';
 import { Card } from '../../components/ui/Card';
 import { Button } from '../../components/ui/Button';
 import { TextField } from '../../components/ui/TextField';
@@ -148,8 +150,9 @@ export function CattleScreen() {
 
   const submit = async () => {
     if (!token || !data) return;
-    if (!form.earTag || !form.breed) {
-      setNotice({ kind: 'error', message: 'Completa la caravana y la raza.' });
+    const tagError = validateEarTag(form.earTag);
+    if (tagError || !form.breed) {
+      setNotice({ kind: 'error', message: tagError || 'Selecciona la raza.' });
       return;
     }
     // Sin conexión el animal se guarda en el teléfono: una fecha imposible debe frenarse aquí.
@@ -161,11 +164,11 @@ export function CattleScreen() {
     const initialWeight = form.initialWeight ? Number(form.initialWeight) : undefined;
     if (
       initialWeight !== undefined &&
-      (!Number.isFinite(initialWeight) || initialWeight <= 0 || initialWeight > 2000)
+      (!Number.isFinite(initialWeight) || initialWeight < 10 || initialWeight > 2000)
     ) {
       setNotice({
         kind: 'error',
-        message: 'El peso inicial debe ser mayor a 0 y no superar 2.000 kg.',
+        message: 'El peso inicial debe estar entre 10 y 2.000 kg.',
       });
       return;
     }
@@ -416,8 +419,9 @@ export function CattleScreen() {
           <TextField
             label="Caravana"
             value={form.earTag}
-            onChangeText={(v) => setForm((f) => ({ ...f, earTag: v }))}
-            maxLength={100}
+            onChangeText={(v) => setForm((f) => ({ ...f, earTag: sanitizeIdentifier(v) }))}
+            maxLength={20}
+            error={form.earTag ? validateEarTag(form.earTag) : undefined}
           />
           <View style={{ gap: spacing.s1 }}>
             <Text style={styles.label}>Sexo</Text>

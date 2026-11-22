@@ -41,7 +41,11 @@ export const rateLimit = ({
     const bucketKey = key(request);
     let bucket = buckets.get(bucketKey);
     if (!bucket || bucket.resetAt <= now) {
-      if (buckets.size >= MAX_TRACKED_KEYS) buckets.clear();
+      if (!bucket && buckets.size >= MAX_TRACKED_KEYS) {
+        response.setHeader('Retry-After', String(Math.ceil(windowMs / 1000)));
+        response.status(429).json({ message, code: 'RATE_LIMITED' });
+        return;
+      }
       bucket = { count: 0, resetAt: now + windowMs };
       buckets.set(bucketKey, bucket);
     }
@@ -63,7 +67,7 @@ export const rateLimit = ({
 
 const bodyEmail = (request: Request) => {
   const email = (request.body as { email?: unknown } | undefined)?.email;
-  return typeof email === 'string' ? email.trim().toLowerCase() : '';
+  return typeof email === 'string' ? email.slice(0, 192).trim().toLowerCase() : '';
 };
 
 /** Agrupa por IP y correo: frena la fuerza bruta contra una cuenta sin bloquear a toda una red. */

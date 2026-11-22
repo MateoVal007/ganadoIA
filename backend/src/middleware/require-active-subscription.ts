@@ -8,7 +8,7 @@ import {
   subscriptionAccess,
 } from '../services/subscription-access.service.js';
 import { asyncHandler } from './async-handler.js';
-import { AppError } from './error-handler.js';
+import { AppError } from '../errors/app-error.js';
 
 declare global {
   // eslint-disable-next-line @typescript-eslint/no-namespace

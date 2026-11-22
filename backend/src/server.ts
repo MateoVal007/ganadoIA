@@ -1,20 +1,18 @@
-import { readFile } from 'node:fs/promises';
+import { ensureAnimalCodeStorage } from './models/animal-code.model.js';
 import { createApp } from './app.js';
 import { rawDatabasePool } from './config/database.js';
 import { env } from './config/env.js';
 import { authRepository } from './models/auth.model.js';
-import { notificationService } from './services/notification.service.js';
-import { feedingConsumptionService } from './services/feeding-consumption.service.js';
+import { notificationModel } from './models/notification.model.js';
+import { feedingConsumptionModel } from './models/feeding-consumption.model.js';
 import { subscriptionPurge } from './services/subscription-purge.service.js';
 import { billingService } from './services/billing.service.js';
-import { ensureOperationStorage } from './services/idempotency.service.js';
+import { ensureOperationStorage } from './models/idempotency.model.js';
 
 const app = createApp();
 
 await ensureOperationStorage();
-await rawDatabasePool.query(
-  await readFile(new URL('../../database/migrations/032_ranch_animal_sequences.sql', import.meta.url), 'utf8'),
-);
+await ensureAnimalCodeStorage();
 
 const server = app.listen(env.PORT, () => {
   console.log(`GanadoIA API listening on http://localhost:${env.PORT}`);
@@ -53,7 +51,7 @@ void cleanStaleAccounts();
 setInterval(cleanStaleAccounts, 6 * 60 * 60 * 1000).unref();
 
 const createSubscriptionReminders = () =>
-  notificationService
+  notificationModel
     .createDailySubscriptionReminders()
     .catch((error) => console.error('No se pudieron crear recordatorios de suscripción:', error));
 void createSubscriptionReminders();
@@ -61,7 +59,7 @@ setInterval(createSubscriptionReminders, 24 * 60 * 60 * 1000).unref();
 
 // El consumo diario de los planes de alimentación también se regulariza aunque nadie abra el panel.
 const processFeedingConsumption = () =>
-  feedingConsumptionService
+  feedingConsumptionModel
     .processDue()
     .catch((error) => console.error('No se pudo registrar el consumo de alimentación:', error));
 void processFeedingConsumption();

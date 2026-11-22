@@ -3,12 +3,9 @@ import { Modal, Pressable, ScrollView, Text, View, StyleSheet } from 'react-nati
 import { X } from 'lucide-react-native';
 import { useOwnerData } from '../../context/OwnerDataContext';
 import { useAuth } from '../../context/AuthContext';
-import {
-  inventoryApi,
-  type InventoryCategory,
-  type InventoryInput,
-} from '../../services/owner/inventory.api';
-import { getFormError } from '../../services/api/client';
+import { type InventoryCategory, type InventoryInput } from '../../models/inventory.model';
+import { inventoryApi } from '../../controllers/inventory.controller';
+import { getFormError } from '../../models/api-error.model';
 import { Card } from '../../components/ui/Card';
 import { Button } from '../../components/ui/Button';
 import { TextField } from '../../components/ui/TextField';

@@ -16,6 +16,11 @@ function read(key: string) {
 }
 
 export const persistentSession = {
+  takeLoginNotice() {
+    const notice = sessionStorage.getItem('loginNotice') ?? '';
+    sessionStorage.removeItem('loginNotice');
+    return notice;
+  },
   token: () => read('accessToken'),
   user(): AuthUser | null {
     try {

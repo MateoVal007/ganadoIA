@@ -30,7 +30,7 @@ import {
 } from '../../controllers/platform-admin.controller';
 import { authApi } from '../../controllers/auth.controller';
 import { persistentSession } from '../../models/session.model';
-import { getFormError } from '../auth/form-error';
+import { getFormError } from '../../controllers/form-error.controller';
 import { FeedbackToast } from '../components/FeedbackToast';
 import { ThemeToggle } from '../components/ThemeToggle';
 import { ProfileSettings } from '../components/ProfileSettings';

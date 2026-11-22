@@ -1,6 +1,6 @@
 import nodemailer from 'nodemailer';
 import { env } from '../config/env.js';
-import { AppError } from '../middleware/error-handler.js';
+import { AppError } from '../errors/app-error.js';
 import type { AuthCodePurpose } from '../models/auth.types.js';
 
 const labels: Record<AuthCodePurpose, string> = {

@@ -1,10 +1,11 @@
+import { recordId } from '../validators/record-validation.js';
 import type { RequestHandler } from 'express';
 import { z } from 'zod';
-import { AppError } from '../middleware/error-handler.js';
+import { AppError } from '../errors/app-error.js';
 import { chatService } from '../services/chat.service.js';
 import { jsonView } from '../views/json.view.js';
 
-const id = z.coerce.number().int().positive();
+const id = recordId;
 const ranchQuery = z.object({ ranchId: id });
 const askSchema = z.object({ ranchId: id, message: z.string().trim().min(2).max(1000) });
 const ranchBody = z.object({ ranchId: id });

@@ -1,5 +1,6 @@
+import { env } from '../config/env.js';
 import type { RequestHandler } from 'express';
-import { AppError } from '../middleware/error-handler.js';
+import { AppError } from '../errors/app-error.js';
 import { billingService } from '../services/billing.service.js';
 import {
   changePlanSchema,
@@ -40,7 +41,13 @@ export const billingController = {
 
   renewLink: (async (request, response) => {
     const input = renewSchema.parse(request.body);
-    const returnUrl = `${request.protocol}://${request.get('host')}${request.baseUrl}/return`;
+    const origin =
+      env.API_PUBLIC_URL ??
+      env.RENDER_EXTERNAL_URL ??
+      (env.NODE_ENV === 'production' ? undefined : `http://localhost:${env.PORT}`);
+    if (!origin || (env.NODE_ENV === 'production' && new URL(origin).protocol !== 'https:'))
+      throw new AppError(503, 'La URL de retorno de pagos aún no está configurada.');
+    const returnUrl = new URL('/api/billing/return', origin).href;
     jsonView(
       response,
       await billingService.renewLink(

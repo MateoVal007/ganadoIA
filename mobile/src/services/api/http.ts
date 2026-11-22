@@ -1,26 +1,12 @@
+import { ApiError } from '../../models/api-error.model';
+export { ApiError } from '../../models/api-error.model';
+
 // Petición directa al servidor, sin pasar por el modo sin conexión. La usan el cliente normal y la
 // sincronización (que necesita llegar al servidor aunque la app esté en modo sin conexión).
 export const apiUrl = process.env.EXPO_PUBLIC_API_URL ?? 'http://localhost:3000/api';
 
 /** Código de error cuando el teléfono no logra comunicarse con el servidor. */
 export const NETWORK_ERROR = 'NETWORK_ERROR';
-
-export class ApiError extends Error {
-  status: number;
-  code?: string;
-  issues?: Array<{ path: string; message: string }>;
-  constructor(
-    status: number,
-    message: string,
-    issues?: Array<{ path: string; message: string }>,
-    code?: string,
-  ) {
-    super(message);
-    this.status = status;
-    this.issues = issues;
-    this.code = code;
-  }
-}
 
 export type SubscriptionLockCode = 'SUBSCRIPTION_EXPIRED' | 'SUBSCRIPTION_EXPIRED_MEMBER';
 type LockListener = (code: SubscriptionLockCode, message: string) => void;

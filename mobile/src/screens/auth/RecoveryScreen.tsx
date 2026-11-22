@@ -6,8 +6,8 @@ import { TextField } from '../../components/ui/TextField';
 import { PasswordField } from '../../components/ui/PasswordField';
 import { Button } from '../../components/ui/Button';
 import { Notice } from '../../components/ui/Notice';
-import { authApi } from '../../services/auth/auth.api';
-import { getFormError } from '../../services/api/client';
+import { authApi } from '../../controllers/auth.controller';
+import { getFormError } from '../../models/api-error.model';
 
 import { useKeyboardHeight } from '../../hooks/useKeyboardHeight';
 import { spacing } from '../../theme/tokens';

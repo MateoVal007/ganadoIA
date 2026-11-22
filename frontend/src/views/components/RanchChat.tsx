@@ -6,7 +6,7 @@ import {
   type RanchChatMessage,
 } from '../../controllers/ranch-chat.controller';
 import { persistentSession } from '../../models/session.model';
-import { getFormError } from '../auth/form-error';
+import { getFormError } from '../../controllers/form-error.controller';
 import styles from './RanchChat.module.css';
 
 type Notice = { kind: 'success' | 'error'; message: string };

@@ -13,7 +13,7 @@ import {
   type ReportSection,
 } from '../../utils/report-pdf';
 import { Alert } from '../../components/ui/AppAlert';
-import { getFormError } from '../../services/api/client';
+import { getFormError } from '../../models/api-error.model';
 import { text, formatDate, money } from '../../utils/format';
 import { spacing } from '../../theme/tokens';
 

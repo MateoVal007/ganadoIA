@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react';
 import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { X } from 'lucide-react-native';
-import { apiRequest, getFormError } from '../../services/api/client';
+import { ownerApi } from '../../controllers/owner.controller';
+import { getFormError } from '../../models/api-error.model';
 import { useAuth } from '../../context/AuthContext';
 import { Button } from '../ui/Button';
 import { Notice } from '../ui/Notice';
@@ -94,11 +95,7 @@ export function RecordEditModal({
     setSaving(true);
     setError(null);
     try {
-      const result = await apiRequest<{ message?: string }>(`/owner/${path}`, {
-        method,
-        body,
-        token,
-      });
+      const result = await ownerApi.saveRecord(token, path, method, body);
       Alert.alert('Listo', result.message ?? 'Cambios guardados.');
       onSaved();
       onClose();

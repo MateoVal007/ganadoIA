@@ -1,3 +1,5 @@
+import { offlineDb } from '../services/offline/database';
+import { serverRequest } from '../services/api/http';
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
 import { persistentSession } from '../storage/session';
 import { onSubscriptionLock } from '../services/api/client';
@@ -34,10 +36,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         persistentSession.token(),
         persistentSession.user(),
       ]);
-      setToken(storedToken);
-      setUser(storedUser);
-      setLoading(false);
-    })();
+      if (storedToken && storedUser && userIdFromToken(storedToken) === storedUser.id) {
+        setToken(storedToken);
+        setUser(storedUser);
+      }
+    })()
+      .catch(() => setLoginNotice('Inicia sesión para continuar.'))
+      .finally(() => setLoading(false));
   }, []);
 
   // Los datos guardados en el teléfono (modo sin conexión) son de cada cuenta.
@@ -55,7 +60,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setUser(nextUser);
   };
   const logout = async (options: LogoutOptions = {}) => {
+    if (token)
+      void serverRequest('/auth/logout', { method: 'POST', token, timeoutMs: 5000 }).catch(
+        () => undefined,
+      );
     await persistentSession.clear();
+    if (user) await offlineDb.clearCache(user.id).catch(() => undefined);
     setLoginNotice(options.notice ?? '');
     setToken(null);
     setUser(null);

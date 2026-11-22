@@ -1,6 +1,7 @@
+import { recordId } from '../validators/record-validation.js';
 import type { RequestHandler } from 'express';
 import { z } from 'zod';
-import { AppError } from '../middleware/error-handler.js';
+import { AppError } from '../errors/app-error.js';
 import { supportRepository } from '../models/support.model.js';
 import { jsonView } from '../views/json.view.js';
 
@@ -9,7 +10,7 @@ const uid = (request: Parameters<RequestHandler>[0]) => {
   return Number(request.auth.sub);
 };
 const ticketId = (request: Parameters<RequestHandler>[0]) =>
-  z.coerce.number().int().positive().parse(request.params.id);
+  recordId.parse(request.params.id);
 const ticketSchema = z.object({
   ranchId: z.number().int().positive(),
   subject: z.string().trim().min(4).max(180),

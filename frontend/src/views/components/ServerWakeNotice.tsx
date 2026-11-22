@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { SERVER_SLOW_EVENT } from '../../infrastructure/api/client';
+import { SERVER_SLOW_EVENT } from '../../models/server-status.model';
 import styles from './ServerWakeNotice.module.css';
 
 /** Aviso cuando una petición tarda: normalmente es la API del plan gratis despertando. */
