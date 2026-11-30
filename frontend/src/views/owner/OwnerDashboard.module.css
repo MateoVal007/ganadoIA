@@ -1035,6 +1035,9 @@
   margin: 0;
   padding: 18px 20px 14px;
 }
+.movementHistoryFilters {
+  padding: 0 20px 20px;
+}
 .tableCard > .empty {
   min-height: 200px;
 }
@@ -1429,6 +1432,42 @@ button.zone > svg {
 }
 button.zone small {
   color: var(--muted);
+}
+.zoneOccupancyButton {
+  cursor: pointer;
+}
+.zoneOccupancyButton:is(:hover, :focus-visible) {
+  border-color: var(--green-700);
+}
+.zoneOccupancyButton small {
+  margin-top: auto;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.zoneAnimalsDialog {
+  box-sizing: border-box;
+  width: min(640px, calc(100% - 32px));
+  max-height: calc(100dvh - 32px);
+  padding: 20px;
+  overflow: auto;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: var(--surface);
+  color: var(--text);
+}
+.zoneAnimalsDialog::backdrop {
+  background: rgb(0 0 0 / 55%);
+}
+.zoneAnimalsHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 16px;
+}
+.zoneAnimalsHeader h2 {
+  margin: 0;
+  overflow-wrap: anywhere;
 }
 .zone b {
   display: block;

@@ -47,6 +47,8 @@ function apply(snapshot: OwnerSnapshot, item: OutboxItem, userId: number) {
         code: animal.code,
         earTag: animal.earTag,
         breed: animal.breed,
+        originZoneId: body.originZoneId ?? null,
+        destinationZoneId: body.destinationZoneId ?? null,
         origin: zoneName(body.originZoneId) ?? null,
         destination: zoneName(body.destinationZoneId) ?? null,
         movementDate: body.date,

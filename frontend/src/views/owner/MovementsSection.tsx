@@ -1,5 +1,5 @@
 import type { ModuleActionProps } from './module-types';
-import { useState, type FormEvent } from 'react';
+import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
 import { datetimeLocal, text, num, date } from '../../utils/owner-format';
 import { ownerDashboardApi } from '../../controllers/owner-dashboard.controller';
 import { getFormError } from '../../controllers/form-error.controller';
@@ -7,20 +7,51 @@ import { Metrics, Metric, Card, Empty, Table } from './DashboardWidgets';
 import { Activity, Beef, Building2, Search } from 'lucide-react';
 import styles from './OwnerDashboard.module.css';
 import { meterLevel } from '../../utils/owner-format';
+import { filterMovementHistory } from '../../../../shared/movement-history';
 
 export function Movimientos({ data, canWrite, onChanged, notify }: ModuleActionProps) {
   const [query, setQuery] = useState('');
+  const [historyZoneId, setHistoryZoneId] = useState('');
+  const [historyFrom, setHistoryFrom] = useState('');
+  const [historyTo, setHistoryTo] = useState('');
+  const [animalQuery, setAnimalQuery] = useState('');
   const [animalId, setAnimalId] = useState('');
   const [destinationId, setDestinationId] = useState('');
   const [movementDate, setMovementDate] = useState(() => datetimeLocal(new Date()));
   const [reason, setReason] = useState('');
   const [saving, setSaving] = useState(false);
+  const [openZoneId, setOpenZoneId] = useState<string | null>(null);
+  const zoneDialog = useRef<HTMLDialogElement>(null);
+  const zoneTitleId = useId();
+  const openZone = data.zones.find((zone) => text(zone.id) === openZoneId);
+  const zoneAnimals = openZone
+    ? data.animals.filter((animal) => text(animal.zoneId) === openZoneId)
+    : [];
+
+  useEffect(() => {
+    const dialog = zoneDialog.current;
+    if (openZone && dialog && !dialog.open) dialog.showModal();
+    if (!openZone && dialog?.open) dialog.close();
+  }, [openZone]);
+
   const selected = data.animals.find((animal) => text(animal.id) === animalId);
-  const needle = query.trim().toLocaleLowerCase('es');
-  const matches = (animal: Record<string, unknown>) =>
+  const matches = (animal: Record<string, unknown>, search: string) =>
     `${text(animal.code)} ${text(animal.earTag)} ${text(animal.breed)}`
       .toLocaleLowerCase('es')
-      .includes(needle);
+      .includes(search);
+  const historyZone = data.zones.find((zone) => text(zone.id) === historyZoneId);
+  const history = filterMovementHistory(data.movements, {
+    search: query,
+    zoneId: historyZone ? historyZoneId : '',
+    zoneName: historyZone ? text(historyZone.name) : undefined,
+    from: historyFrom,
+    to: historyTo,
+  });
+  const hasHistoryFilters = Boolean(query.trim() || historyZone || historyFrom || historyTo);
+  const animalSearch = animalQuery.trim().toLocaleLowerCase('es');
+  const matchingAnimals = data.animals.filter((animal) => matches(animal, animalSearch));
+  const animalOptions =
+    selected && !matches(selected, animalSearch) ? [selected, ...matchingAnimals] : matchingAnimals;
   const destinations = data.zones.filter((zone) => num(zone.id) !== num(selected?.zoneId));
   const submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -42,6 +73,7 @@ export function Movimientos({ data, canWrite, onChanged, notify }: ModuleActionP
       });
       notify({ kind: 'success', message: result.message });
       setAnimalId('');
+      setAnimalQuery('');
       setDestinationId('');
       setReason('');
       setMovementDate(datetimeLocal(new Date()));
@@ -59,20 +91,24 @@ export function Movimientos({ data, canWrite, onChanged, notify }: ModuleActionP
         <Metric label="ANIMALES" value={String(data.animals.length)} Icon={Beef} />
         <Metric label="ZONAS" value={String(data.zones.length)} Icon={Building2} />
       </Metrics>
-      <Card>
-        <div className={styles.search}>
-          <Search size={18} />
-          <input
-            type="search"
-            value={query}
-            onChange={(event) => setQuery(event.target.value)}
-            placeholder="Buscar por código, caravana o raza"
-            aria-label="Buscar movimientos por código, caravana o raza"
-          />
-        </div>
-        {canWrite && (
+      {canWrite && (
+        <Card>
           <form className={styles.movementForm} onSubmit={submit}>
             <h2>Registrar movimiento de vacas</h2>
+            <div className={styles.search}>
+              <Search size={18} aria-hidden="true" />
+              <input
+                type="search"
+                value={animalQuery}
+                disabled={saving}
+                onChange={(event) => setAnimalQuery(event.target.value)}
+                onKeyDown={(event) => {
+                  if (event.key === 'Enter') event.preventDefault();
+                }}
+                placeholder="Buscar animal por código, caravana o raza"
+                aria-label="Buscar animal para registrar el movimiento"
+              />
+            </div>
             <div className={styles.formGrid}>
               <label>
                 Animal *
@@ -86,14 +122,16 @@ export function Movimientos({ data, canWrite, onChanged, notify }: ModuleActionP
                     setMovementDate(datetimeLocal(new Date()));
                   }}
                 >
-                  <option value="">Selecciona un animal</option>
-                  {data.animals
-                    .filter((animal) => matches(animal) || text(animal.id) === animalId)
-                    .map((animal) => (
-                      <option key={text(animal.id)} value={text(animal.id)}>
-                        {text(animal.code)} · Caravana {text(animal.earTag)} · {text(animal.breed)}
-                      </option>
-                    ))}
+                  <option value="">
+                    {animalOptions.length
+                      ? 'Selecciona un animal'
+                      : 'No hay animales para seleccionar'}
+                  </option>
+                  {animalOptions.map((animal) => (
+                    <option key={text(animal.id)} value={text(animal.id)}>
+                      {text(animal.code)} · Caravana {text(animal.earTag)} · {text(animal.breed)}
+                    </option>
+                  ))}
                 </select>
               </label>
               <label>
@@ -144,8 +182,8 @@ export function Movimientos({ data, canWrite, onChanged, notify }: ModuleActionP
               {saving ? 'Guardando…' : 'Registrar movimiento'}
             </button>
           </form>
-        )}
-      </Card>
+        </Card>
+      )}
       <Card>
         <h2>Ocupación de zonas</h2>
         <div className={styles.zoneGrid}>
@@ -153,34 +191,135 @@ export function Movimientos({ data, canWrite, onChanged, notify }: ModuleActionP
             const cap = num(z.capacity),
               occ = num(z.occupancy);
             return (
-              <div className={styles.zone} key={text(z.id)}>
+              <button
+                type="button"
+                className={`${styles.zone} ${styles.zoneOccupancyButton}`}
+                key={text(z.id)}
+                aria-haspopup="dialog"
+                onClick={() => setOpenZoneId(text(z.id))}
+              >
                 <strong>{text(z.name)}</strong>
                 <b>
                   {occ}/{cap || '—'}
                 </b>
-                <div className={styles.track} data-level={meterLevel(occ, cap)}>
+                <span className={styles.track} data-level={meterLevel(occ, cap)} aria-hidden="true">
                   <i style={{ width: `${cap ? Math.min(100, (occ / cap) * 100) : 0}%` }} />
-                </div>
-              </div>
+                </span>
+                <small>Ver animales</small>
+              </button>
             );
           })}
         </div>
         {!data.zones.length && <Empty label="No hay zonas registradas." />}
+        <dialog
+          ref={zoneDialog}
+          className={styles.zoneAnimalsDialog}
+          aria-labelledby={zoneTitleId}
+          onClose={() => setOpenZoneId(null)}
+        >
+          <header className={styles.zoneAnimalsHeader}>
+            <h2 id={zoneTitleId}>{text(openZone?.name)}</h2>
+            <form method="dialog">
+              <button type="submit" className={styles.primary}>
+                Cerrar
+              </button>
+            </form>
+          </header>
+          {zoneAnimals.length ? (
+            <Table
+              headers={['CÓDIGO', 'CARAVANA', 'RAZA']}
+              rows={zoneAnimals.map((animal) => [
+                text(animal.code),
+                text(animal.earTag),
+                text(animal.breed),
+              ])}
+            />
+          ) : (
+            <Empty label="No hay animales en esta zona." />
+          )}
+        </dialog>
       </Card>
       <Card className={styles.tableCard}>
         <h2>Historial</h2>
-        <Table
-          headers={['ANIMAL', 'ORIGEN', 'DESTINO', 'FECHA', 'MOTIVO']}
-          rows={data.movements
-            .filter(matches)
-            .map((m) => [
+        <div className={`${styles.formGrid} ${styles.movementHistoryFilters}`}>
+          <label>
+            Animal
+            <input
+              type="search"
+              value={query}
+              onChange={(event) => setQuery(event.target.value)}
+              placeholder="Código, caravana o raza"
+            />
+          </label>
+          <label>
+            Zona de origen o destino
+            <select
+              value={historyZone ? historyZoneId : ''}
+              onChange={(event) => setHistoryZoneId(event.target.value)}
+            >
+              <option value="">Todas las zonas</option>
+              {data.zones.map((zone) => (
+                <option key={text(zone.id)} value={text(zone.id)}>
+                  {text(zone.name)}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label>
+            Desde
+            <input
+              type="date"
+              value={historyFrom}
+              max={historyTo || undefined}
+              onChange={(event) => setHistoryFrom(event.target.value)}
+            />
+          </label>
+          <label>
+            Hasta
+            <input
+              type="date"
+              value={historyTo}
+              min={historyFrom || undefined}
+              onChange={(event) => setHistoryTo(event.target.value)}
+            />
+          </label>
+          {hasHistoryFilters && (
+            <button
+              type="button"
+              className={styles.primary}
+              onClick={() => {
+                setQuery('');
+                setHistoryZoneId('');
+                setHistoryFrom('');
+                setHistoryTo('');
+              }}
+            >
+              Limpiar filtros del historial
+            </button>
+          )}
+        </div>
+        {historyFrom && historyTo && historyFrom > historyTo ? (
+          <Empty label="La fecha Desde debe ser anterior o igual a la fecha Hasta." />
+        ) : history.length ? (
+          <Table
+            headers={['ANIMAL', 'ORIGEN', 'DESTINO', 'FECHA', 'MOTIVO']}
+            rows={history.map((m) => [
               text(m.code),
               text(m.origin),
               text(m.destination),
               date(m.movementDate),
               text(m.reason),
             ])}
-        />
+          />
+        ) : (
+          <Empty
+            label={
+              hasHistoryFilters
+                ? 'No hay movimientos para estos filtros.'
+                : 'No hay movimientos registrados.'
+            }
+          />
+        )}
       </Card>
     </>
   );

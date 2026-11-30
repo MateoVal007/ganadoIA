@@ -13,6 +13,7 @@ import { Card } from '../../components/ui/Card';
 import { AsyncState } from '../../components/ui/AsyncState';
 import { text, num, formatDate } from '../../utils/format';
 import { spacing } from '../../theme/tokens';
+import { filterMovementHistory } from '../../../../shared/movement-history';
 
 import { useTheme, useThemedStyles, type AppTheme } from '../../theme/ThemeContext';
 
@@ -29,6 +30,9 @@ export function MovementsScreen() {
   const { user, token } = useAuth();
   const canWrite = user?.role === 'FIELD_COLLABORATOR';
   const [query, setQuery] = useState('');
+  const [historyZoneId, setHistoryZoneId] = useState('');
+  const [historyFrom, setHistoryFrom] = useState('');
+  const [historyTo, setHistoryTo] = useState('');
   const [animalId, setAnimalId] = useState('');
   const [destinationId, setDestinationId] = useState('');
   const [date, setDate] = useState(nowLocal);
@@ -41,7 +45,15 @@ export function MovementsScreen() {
     `${text(animal.code)} ${text(animal.earTag)} ${text(animal.breed)}`
       .toLocaleLowerCase('es')
       .includes(needle);
-  const visibleMovements = data?.movements.filter(matches) ?? [];
+  const historyZone = data?.zones.find((zone) => text(zone.id) === historyZoneId);
+  const visibleMovements = filterMovementHistory(data?.movements ?? [], {
+    search: query,
+    zoneId: historyZone ? historyZoneId : '',
+    zoneName: historyZone ? text(historyZone.name) : undefined,
+    from: historyFrom,
+    to: historyTo,
+  });
+  const hasHistoryFilters = Boolean(query.trim() || historyZone || historyFrom || historyTo);
   const submit = async () => {
     if (!token || !data || !selected || saving) return;
     const parsed = new Date(date.replace(' ', 'T'));
@@ -111,8 +123,8 @@ export function MovementsScreen() {
                   searchable
                   disabled={saving}
                   options={data.animals.map((animal) => ({
-                      value: text(animal.id),
-                      label: `${text(animal.code)} · Caravana ${text(animal.earTag)} · ${text(animal.breed)}`,
+                    value: text(animal.id),
+                    label: `${text(animal.code)} · Caravana ${text(animal.earTag)} · ${text(animal.breed)}`,
                   }))}
                   onChange={(id) => {
                     setAnimalId(id);
@@ -207,6 +219,39 @@ export function MovementsScreen() {
                 value={query}
                 onChangeText={setQuery}
               />
+              <SelectField
+                label="Zona de origen o destino"
+                value={historyZone ? historyZoneId : ''}
+                options={[
+                  { value: '', label: 'Todas las zonas' },
+                  ...data.zones.map((zone) => ({ value: text(zone.id), label: text(zone.name) })),
+                ]}
+                onChange={setHistoryZoneId}
+              />
+              <DateField
+                label="Desde"
+                value={historyFrom}
+                onChange={setHistoryFrom}
+                maxDate={historyTo || undefined}
+              />
+              <DateField
+                label="Hasta"
+                value={historyTo}
+                onChange={setHistoryTo}
+                minDate={historyFrom || undefined}
+              />
+              {hasHistoryFilters && (
+                <Button
+                  label="Limpiar filtros del historial"
+                  variant="secondary"
+                  onPress={() => {
+                    setQuery('');
+                    setHistoryZoneId('');
+                    setHistoryFrom('');
+                    setHistoryTo('');
+                  }}
+                />
+              )}
               <Text style={styles.movementMeta}>
                 {visibleMovements.length} de {data.movements.length} movimientos
               </Text>
@@ -224,8 +269,8 @@ export function MovementsScreen() {
                 ))
               ) : (
                 <Text style={styles.emptyText}>
-                  {query.trim()
-                    ? 'No hay movimientos para esta búsqueda.'
+                  {hasHistoryFilters
+                    ? 'No hay movimientos para estos filtros.'
                     : 'No hay movimientos registrados.'}
                 </Text>
               )}

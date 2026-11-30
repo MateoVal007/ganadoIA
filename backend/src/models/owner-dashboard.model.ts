@@ -149,6 +149,7 @@ export const ownerDashboardRepository = {
       ),
       rows(
         `SELECT am.id,a.id animalId,a.code,a.ear_tag earTag,b.name breed,oz.name origin,dz.name destination,
+              am.origin_zone_id originZoneId,am.destination_zone_id destinationZoneId,
               am.movement_date movementDate,am.reason,am.movement_type movementType
               FROM animal_movements am JOIN animals a ON a.id=am.animal_id
               LEFT JOIN breeds b ON b.id=a.breed_id
