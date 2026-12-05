@@ -3,8 +3,25 @@ export const text = (v: unknown, f = '—') =>
 
 export const num = (v: unknown) => Number(v ?? 0);
 
-export const date = (v: unknown) =>
-  v ? new Intl.DateTimeFormat('es-BO', { dateStyle: 'medium' }).format(new Date(String(v))) : '—';
+const dayFormat = new Intl.DateTimeFormat('es-BO', { dateStyle: 'medium' });
+// Mismo formato pero leyendo el día tal cual, sin convertirlo a la zona horaria del navegador.
+const calendarDayFormat = new Intl.DateTimeFormat('es-BO', {
+  dateStyle: 'medium',
+  timeZone: 'UTC',
+});
+
+/**
+ * Formatea una fecha. Un día del calendario ("2026-11-05", columnas DATE) se muestra tal cual:
+ * leído como hora UTC y convertido a Bolivia (UTC-4) se correría al día anterior.
+ */
+export const date = (v: unknown) => {
+  if (!v) return '—';
+  const value = String(v);
+  if (/^\d{4}-\d{2}-\d{2}$/.test(value))
+    return calendarDayFormat.format(new Date(`${value}T00:00:00Z`));
+  const parsed = new Date(value);
+  return Number.isNaN(parsed.getTime()) ? '—' : dayFormat.format(parsed);
+};
 
 export const datetimeLocal = (v: unknown) => {
   const parsed = new Date(String(v ?? ''));

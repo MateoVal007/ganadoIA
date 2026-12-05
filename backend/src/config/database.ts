@@ -34,6 +34,9 @@ export const rawDatabasePool = mysql.createPool({
   enableKeepAlive: true,
   keepAliveInitialDelay: 10_000,
   connectTimeout: 10_000,
+  // Las columnas DATE (nacimiento, vacunas, tratamientos…) son días del calendario, sin hora.
+  // Como texto "AAAA-MM-DD" no se corren un día al convertirlas entre zonas horarias.
+  dateStrings: ['DATE'],
 });
 
 // Errores de una conexión que el servidor (o la red) cerró: el pool la descarta y abre otra.
