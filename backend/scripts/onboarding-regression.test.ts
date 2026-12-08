@@ -6,6 +6,9 @@ import { utils, write } from 'xlsx';
 import { onboardingSchema } from '../src/validators/auth.schemas.js';
 import { invitationSchema } from '../src/validators/owner-dashboard.schemas.js';
 import { signSessionToken } from '../src/services/access-token.js';
+import { authRepository } from '../src/models/auth.model.js';
+import { databasePool } from '../src/config/database.js';
+import type { PoolConnection } from 'mysql2/promise';
 import { validateOnboardingProfile } from '../../frontend/src/utils/onboarding-profile.ts';
 import { importOnboardingAnimals } from '../../frontend/src/utils/onboarding-import.ts';
 
@@ -47,6 +50,29 @@ test('CFG-03/04: perfil válido y cada campo obligatorio vacío, en cliente y se
       false,
     );
   }
+});
+
+test('CFG-03: un teléfono de otra cuenta bloquea el guardado antes de crear el rancho', async (context) => {
+  let released = false;
+  const queries: string[] = [];
+  const connection = {
+    query: async (sql: string) => {
+      queries.push(sql);
+      if (sql.includes('GET_LOCK')) return [[{ acquired: 1 }]];
+      if (sql.includes('SELECT id,phone')) return [[{ id: 88, phone: '71234567' }]];
+      if (sql.includes('RELEASE_LOCK')) return [[{ released: 1 }]];
+      throw new Error('No debe escribir datos de una configuración con teléfono repetido.');
+    },
+    release: () => {
+      released = true;
+    },
+  } as unknown as PoolConnection;
+  context.mock.method(databasePool, 'getConnection', async () => connection);
+  await assert.rejects(authRepository.saveOnboarding(99, onboardingSchema.parse(draft)), {
+    message: 'Ya existe una cuenta con ese teléfono.',
+  });
+  assert.ok(released);
+  assert.ok(queries.some((sql) => sql.includes('RELEASE_LOCK')));
 });
 
 const excel = (rows: Record<string, unknown>[]) => {

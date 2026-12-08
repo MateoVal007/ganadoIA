@@ -281,162 +281,162 @@ export const authRepository = {
       collaborators: Array<{ email: string; role: string }>;
     },
   ) {
-    const connection = await databasePool.getConnection();
-    try {
-      await connection.beginTransaction();
-      const [users] = await connection.query<RowDataPacket[]>(
-        "SELECT onboarding_completed FROM users WHERE id=? AND status='ACTIVE' AND deleted_at IS NULL AND email_verified_at IS NOT NULL AND must_change_password=FALSE FOR UPDATE",
-        [userId],
-      );
-      if (!users[0])
-        throw new AppError(403, 'Completa el primer acceso antes de registrar el rancho.');
-      if (Number(users[0].onboarding_completed)) {
-        await connection.commit();
-        return;
-      }
-      // El plan elegido se valida antes de crear nada: la configuración inicial tampoco puede
-      // superar sus límites de ranchos, animales ni colaboradores.
-      const [plan] = await connection.query<RowDataPacket[]>(
-        "SELECT id,name,currency,trial_days FROM plans WHERE code=? AND status='ACTIVE' LIMIT 1",
-        [input.planCode],
-      );
-      if (!plan[0]) throw new AppError(400, 'El plan seleccionado no está disponible.');
-      const limits = await planLimitsById(Number(plan[0].id), String(plan[0].name), connection);
-      assertWithinLimit(limits, 'RANCHES', 0, 1);
-      if (input.animals.length) assertWithinLimit(limits, 'ANIMALS', 0, input.animals.length);
-      if (input.collaborators.length)
-        assertWithinLimit(limits, 'MEMBERS', 0, input.collaborators.length);
-      const [existing] = await connection.query<RowDataPacket[]>(
-        'SELECT id FROM organizations WHERE owner_user_id=? LIMIT 1',
-        [userId],
-      );
-      let organizationId = Number(existing[0]?.id ?? 0);
-      if (!organizationId) {
-        const [organization] = await connection.execute<ResultSetHeader>(
-          "INSERT INTO organizations (owner_user_id,name,business_name,country,city,status) VALUES (?,?,?,?,?,'ACTIVE')",
-          [userId, input.organizationName, input.organizationName, input.country, input.city],
+    return withUniquePhone(input.profile?.phone, userId, async (connection, phone) => {
+      try {
+        await connection.beginTransaction();
+        const [users] = await connection.query<RowDataPacket[]>(
+          "SELECT onboarding_completed FROM users WHERE id=? AND status='ACTIVE' AND deleted_at IS NULL AND email_verified_at IS NOT NULL AND must_change_password=FALSE FOR UPDATE",
+          [userId],
         );
-        organizationId = organization.insertId;
-      }
-      await connection.query('SELECT id FROM organizations WHERE id=? FOR UPDATE', [
-        organizationId,
-      ]);
-      const [ranchResult] = await connection.execute<ResultSetHeader>(
-        "INSERT INTO ranches (organization_id,name,country,department,city,surface_hectares,production_type,status) VALUES (?,?,?,?,?,?,?,'ACTIVE')",
-        [
+        if (!users[0])
+          throw new AppError(403, 'Completa el primer acceso antes de registrar el rancho.');
+        if (Number(users[0].onboarding_completed)) {
+          await connection.commit();
+          return;
+        }
+        // El plan elegido se valida antes de crear nada: la configuración inicial tampoco puede
+        // superar sus límites de ranchos, animales ni colaboradores.
+        const [plan] = await connection.query<RowDataPacket[]>(
+          "SELECT id,name,currency,trial_days FROM plans WHERE code=? AND status='ACTIVE' LIMIT 1",
+          [input.planCode],
+        );
+        if (!plan[0]) throw new AppError(400, 'El plan seleccionado no está disponible.');
+        const limits = await planLimitsById(Number(plan[0].id), String(plan[0].name), connection);
+        assertWithinLimit(limits, 'RANCHES', 0, 1);
+        if (input.animals.length) assertWithinLimit(limits, 'ANIMALS', 0, input.animals.length);
+        if (input.collaborators.length)
+          assertWithinLimit(limits, 'MEMBERS', 0, input.collaborators.length);
+        const [existing] = await connection.query<RowDataPacket[]>(
+          'SELECT id FROM organizations WHERE owner_user_id=? LIMIT 1',
+          [userId],
+        );
+        let organizationId = Number(existing[0]?.id ?? 0);
+        if (!organizationId) {
+          const [organization] = await connection.execute<ResultSetHeader>(
+            "INSERT INTO organizations (owner_user_id,name,business_name,country,city,status) VALUES (?,?,?,?,?,'ACTIVE')",
+            [userId, input.organizationName, input.organizationName, input.country, input.city],
+          );
+          organizationId = organization.insertId;
+        }
+        await connection.query('SELECT id FROM organizations WHERE id=? FOR UPDATE', [
           organizationId,
-          input.ranchName,
-          input.country,
-          input.department,
-          input.city,
-          Number.parseFloat(input.surface ?? '') || null,
-          input.productionType,
-        ],
-      );
-      const ranchId = ranchResult.insertId;
-      const [membership] = await connection.execute<ResultSetHeader>(
-        "INSERT INTO organization_users (organization_id,user_id,status,start_date) VALUES (?,?,'ACTIVE',CURRENT_DATE) ON DUPLICATE KEY UPDATE status='ACTIVE'",
-        [organizationId, userId],
-      );
-      const [membershipRows] = await connection.query<RowDataPacket[]>(
-        'SELECT id FROM organization_users WHERE organization_id=? AND user_id=? LIMIT 1',
-        [organizationId, userId],
-      );
-      const organizationUserId = membership.insertId || Number(membershipRows[0]?.id);
-      if (!organizationUserId) throw new Error('No se pudo vincular el usuario a la organización.');
-      await connection.execute(
-        `INSERT IGNORE INTO user_roles (organization_user_id,role_id)
-         SELECT ?,id FROM roles WHERE name='Propietario' AND organization_id IS NULL LIMIT 1`,
-        [organizationUserId],
-      );
-      await connection.execute(
-        'INSERT IGNORE INTO user_ranches (organization_user_id,ranch_id) VALUES (?,?)',
-        [organizationUserId, ranchId],
-      );
-      const savedZoneIds = new Map<string, number>();
-      for (const zone of input.zones) {
-        const [createdZone] = await connection.execute<ResultSetHeader>(
-          "INSERT INTO zones (ranch_id,name,zone_type,capacity,description,status,created_by) VALUES (?,?,?,?,?,'ACTIVE',?)",
-          [
-            ranchId,
-            zone.name,
-            zone.zoneType,
-            zone.capacity ?? null,
-            zone.description ?? null,
-            userId,
-          ],
-        );
-        savedZoneIds.set(zone.id, createdZone.insertId);
-      }
-      const codes = await allocateAnimalCodes(
-        connection,
-        organizationId,
-        ranchId,
-        input.ranchName,
-        input.animals.length,
-      );
-      for (const [index, animal] of input.animals.entries()) {
-        const [duplicates] = await connection.query<RowDataPacket[]>(
-          'SELECT id FROM animals WHERE organization_id=? AND ear_tag=? AND deleted_at IS NULL LIMIT 1 FOR UPDATE',
-          [organizationId, animal.earTag],
-        );
-        if (duplicates.length) throw new AppError(409, 'La caravana ya está registrada.');
-        await connection.execute('INSERT IGNORE INTO breeds (name,is_active) VALUES (?,1)', [
-          animal.breed,
         ]);
-        const [breed] = await connection.query<RowDataPacket[]>(
-          'SELECT id FROM breeds WHERE name=? LIMIT 1',
-          [animal.breed],
-        );
-        if (!breed[0]) throw new Error('No se pudo registrar la raza seleccionada.');
-        const [createdAnimal] = await connection.execute<ResultSetHeader>(
-          "INSERT INTO animals (organization_id,ranch_id,current_zone_id,breed_id,code,ear_tag,sex,birth_date,estimated_value,created_by,health_status,animal_status) VALUES (?,?,?,?,?,?,?,?,?,?,'HEALTHY','ACTIVE')",
+        const [ranchResult] = await connection.execute<ResultSetHeader>(
+          "INSERT INTO ranches (organization_id,name,country,department,city,surface_hectares,production_type,status) VALUES (?,?,?,?,?,?,?,'ACTIVE')",
           [
             organizationId,
-            ranchId,
-            animal.zoneEntryId ? (savedZoneIds.get(animal.zoneEntryId) ?? null) : null,
-            breed[0].id,
-            codes[index],
-            animal.earTag,
-            animal.sex === 'Macho' ? 'MALE' : 'FEMALE',
-            animal.birthDate ?? null,
-            animal.estimatedValue ?? null,
-            userId,
+            input.ranchName,
+            input.country,
+            input.department,
+            input.city,
+            Number.parseFloat(input.surface ?? '') || null,
+            input.productionType,
           ],
         );
-        if (animal.initialWeight)
-          await connection.execute(
-            "INSERT INTO animal_weights (animal_id,weight_kg,weighing_date,method,registered_by) VALUES (?,?,NOW(),'Registro inicial',?)",
-            [createdAnimal.insertId, animal.initialWeight, userId],
-          );
-      }
-      for (const collaborator of input.collaborators) {
-        await connection.execute(
-          `INSERT INTO invitations (organization_id,invited_by,email,token_hash,status,expires_at)
-          VALUES (?,?,?,SHA2(CONCAT(?,UUID()),256),'PENDING',DATE_ADD(NOW(),INTERVAL 7 DAY))`,
-          [organizationId, userId, collaborator.email, collaborator.email],
+        const ranchId = ranchResult.insertId;
+        const [membership] = await connection.execute<ResultSetHeader>(
+          "INSERT INTO organization_users (organization_id,user_id,status,start_date) VALUES (?,?,'ACTIVE',CURRENT_DATE) ON DUPLICATE KEY UPDATE status='ACTIVE'",
+          [organizationId, userId],
         );
-      }
-      // El plan elegido se prueba gratis durante sus días de prueba; al terminar debe pagarse.
-      await connection.execute(
-        `INSERT INTO subscriptions (organization_id,plan_id,billing_period,start_date,end_date,agreed_price,currency,status)
+        const [membershipRows] = await connection.query<RowDataPacket[]>(
+          'SELECT id FROM organization_users WHERE organization_id=? AND user_id=? LIMIT 1',
+          [organizationId, userId],
+        );
+        const organizationUserId = membership.insertId || Number(membershipRows[0]?.id);
+        if (!organizationUserId)
+          throw new Error('No se pudo vincular el usuario a la organización.');
+        await connection.execute(
+          `INSERT IGNORE INTO user_roles (organization_user_id,role_id)
+         SELECT ?,id FROM roles WHERE name='Propietario' AND organization_id IS NULL LIMIT 1`,
+          [organizationUserId],
+        );
+        await connection.execute(
+          'INSERT IGNORE INTO user_ranches (organization_user_id,ranch_id) VALUES (?,?)',
+          [organizationUserId, ranchId],
+        );
+        const savedZoneIds = new Map<string, number>();
+        for (const zone of input.zones) {
+          const [createdZone] = await connection.execute<ResultSetHeader>(
+            "INSERT INTO zones (ranch_id,name,zone_type,capacity,description,status,created_by) VALUES (?,?,?,?,?,'ACTIVE',?)",
+            [
+              ranchId,
+              zone.name,
+              zone.zoneType,
+              zone.capacity ?? null,
+              zone.description ?? null,
+              userId,
+            ],
+          );
+          savedZoneIds.set(zone.id, createdZone.insertId);
+        }
+        const codes = await allocateAnimalCodes(
+          connection,
+          organizationId,
+          ranchId,
+          input.ranchName,
+          input.animals.length,
+        );
+        for (const [index, animal] of input.animals.entries()) {
+          const [duplicates] = await connection.query<RowDataPacket[]>(
+            'SELECT id FROM animals WHERE organization_id=? AND ear_tag=? AND deleted_at IS NULL LIMIT 1 FOR UPDATE',
+            [organizationId, animal.earTag],
+          );
+          if (duplicates.length) throw new AppError(409, 'La caravana ya está registrada.');
+          await connection.execute('INSERT IGNORE INTO breeds (name,is_active) VALUES (?,1)', [
+            animal.breed,
+          ]);
+          const [breed] = await connection.query<RowDataPacket[]>(
+            'SELECT id FROM breeds WHERE name=? LIMIT 1',
+            [animal.breed],
+          );
+          if (!breed[0]) throw new Error('No se pudo registrar la raza seleccionada.');
+          const [createdAnimal] = await connection.execute<ResultSetHeader>(
+            "INSERT INTO animals (organization_id,ranch_id,current_zone_id,breed_id,code,ear_tag,sex,birth_date,estimated_value,created_by,health_status,animal_status) VALUES (?,?,?,?,?,?,?,?,?,?,'HEALTHY','ACTIVE')",
+            [
+              organizationId,
+              ranchId,
+              animal.zoneEntryId ? (savedZoneIds.get(animal.zoneEntryId) ?? null) : null,
+              breed[0].id,
+              codes[index],
+              animal.earTag,
+              animal.sex === 'Macho' ? 'MALE' : 'FEMALE',
+              animal.birthDate ?? null,
+              animal.estimatedValue ?? null,
+              userId,
+            ],
+          );
+          if (animal.initialWeight)
+            await connection.execute(
+              "INSERT INTO animal_weights (animal_id,weight_kg,weighing_date,method,registered_by) VALUES (?,?,NOW(),'Registro inicial',?)",
+              [createdAnimal.insertId, animal.initialWeight, userId],
+            );
+        }
+        for (const collaborator of input.collaborators) {
+          await connection.execute(
+            `INSERT INTO invitations (organization_id,invited_by,email,token_hash,status,expires_at)
+          VALUES (?,?,?,SHA2(CONCAT(?,UUID()),256),'PENDING',DATE_ADD(NOW(),INTERVAL 7 DAY))`,
+            [organizationId, userId, collaborator.email, collaborator.email],
+          );
+        }
+        // El plan elegido se prueba gratis durante sus días de prueba; al terminar debe pagarse.
+        await connection.execute(
+          `INSERT INTO subscriptions (organization_id,plan_id,billing_period,start_date,end_date,agreed_price,currency,status)
         VALUES (?,?,'TRIAL',NOW(),DATE_ADD(NOW(),INTERVAL ? DAY),0,?,'TRIAL')`,
-        [organizationId, plan[0].id, Number(plan[0].trial_days ?? 20), plan[0].currency],
-      );
-      if (input.profile)
-        await connection.execute('UPDATE users SET first_name=?,last_name=?,phone=? WHERE id=?', [
-          input.profile.firstName,
-          input.profile.lastName,
-          input.profile.phone,
-          userId,
-        ]);
-      await connection.execute('UPDATE users SET onboarding_completed=TRUE WHERE id=?', [userId]);
-      await connection.commit();
-    } catch (error) {
-      await connection.rollback();
-      throw error;
-    } finally {
-      connection.release();
-    }
+          [organizationId, plan[0].id, Number(plan[0].trial_days ?? 20), plan[0].currency],
+        );
+        if (input.profile)
+          await connection.execute('UPDATE users SET first_name=?,last_name=?,phone=? WHERE id=?', [
+            input.profile.firstName,
+            input.profile.lastName,
+            phone,
+            userId,
+          ]);
+        await connection.execute('UPDATE users SET onboarding_completed=TRUE WHERE id=?', [userId]);
+        await connection.commit();
+      } catch (error) {
+        await connection.rollback();
+        throw error;
+      }
+    });
   },
 };
