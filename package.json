@@ -20,11 +20,14 @@
     "validar:mvc": "node scripts/check-mvc.mjs",
     "auditar:datos": "tsx backend/scripts/audit-records.ts",
     "test:seguridad": "node --import tsx --test backend/scripts/security.test.ts && node --import tsx backend/scripts/validate-record-rules.ts && node --import tsx backend/scripts/validate-movements.ts && node --import tsx mobile/scripts/validate-offline.mjs",
+    "test:qa-regresion": "node --import tsx --test backend/scripts/onboarding-regression.test.ts",
     "format": "prettier --write .",
     "format:check": "prettier --check ."
   },
   "overrides": {
-    "@expo/fingerprint": { "minimatch": "11.0.9" }
+    "@expo/fingerprint": {
+      "minimatch": "11.0.9"
+    }
   },
   "devDependencies": {
     "@types/pako": "2.0.4",

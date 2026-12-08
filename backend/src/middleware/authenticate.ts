@@ -50,7 +50,7 @@ const sessionMiddleware =
         throw new Error('Invalid token purpose');
       }
     } catch {
-      throw new AppError(401, 'La sesión no es válida o ha expirado.');
+      throw new AppError(401, 'La sesión no es válida o ha expirado.', 'SESSION_INVALID');
     }
     // Sesiones abiertas antes de un cambio de contraseña (salvo la del dispositivo que lo hizo).
     await sessionService.assertAccess(

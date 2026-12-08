@@ -20,6 +20,7 @@ export function Colaboradores({
 }) {
   const [open, setOpen] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [roleError, setRoleError] = useState('');
   const [memberToRemove, setMemberToRemove] = useState<null | {
     id: number;
     name: string;
@@ -67,7 +68,13 @@ export function Colaboradores({
     <>
       {canInvite && (
         <div className={styles.actions}>
-          <button className={styles.primary} onClick={() => setOpen(true)}>
+          <button
+            className={styles.primary}
+            onClick={() => {
+              setRoleError('');
+              setOpen(true);
+            }}
+          >
             <UserPlus size={17} />
             Invitar colaborador
           </button>
@@ -235,12 +242,28 @@ export function Colaboradores({
                 </label>
                 <label>
                   Rol en el sistema
-                  <select name="role" required defaultValue="FIELD_COLLABORATOR">
+                  <select
+                    name="role"
+                    required
+                    defaultValue=""
+                    aria-invalid={Boolean(roleError)}
+                    aria-describedby={roleError ? 'invitation-role-error' : undefined}
+                    onInvalid={() => setRoleError('Selecciona un rol para enviar la invitación.')}
+                    onChange={() => setRoleError('')}
+                  >
+                    <option value="" disabled>
+                      Selecciona un rol
+                    </option>
                     <option value="CO_OWNER">Co-Propietario</option>
                     <option value="VETERINARIAN">Veterinario</option>
                     <option value="FIELD_COLLABORATOR">Colaborador de campo</option>
                     <option value="PARTNER">Socio</option>
                   </select>
+                  {roleError && (
+                    <small id="invitation-role-error" role="alert" className={styles.fieldError}>
+                      {roleError}
+                    </small>
+                  )}
                 </label>
               </div>
               <p className={styles.muted}>

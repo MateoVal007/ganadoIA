@@ -1,14 +1,17 @@
 import { registrationFlow } from '../../models/registration-flow.model';
-import { useEffect, useState, type FocusEvent, type FormEvent } from 'react';
+import { useEffect, useState, type ChangeEvent, type FocusEvent, type FormEvent } from 'react';
 import { CheckCircle2 } from 'lucide-react';
 import { Navigate } from 'react-router-dom';
 import { authApi } from '../../controllers/auth.controller';
-import { suggestEmail } from '../../utils/register-validation';
+import { cleanName, suggestEmail } from '../../utils/register-validation';
+import { validateOnboardingProfile } from '../../utils/onboarding-profile';
 import { ownerDashboardApi } from '../../controllers/owner-dashboard.controller';
 import type { AuthUser } from '../../models/auth.model';
 import { persistentSession } from '../../models/session.model';
 import {
-  restoreDraft, saveDraft, clearDraft,
+  restoreDraft,
+  saveDraft,
+  clearDraft,
   cattleBreeds,
   collaboratorRoles,
   productionTypes,
@@ -47,10 +50,22 @@ function DashboardRedirect() {
 
 export function OnboardingPage() {
   const user = persistentSession.user() as AuthUser | null;
-  const [step, setStep] = useState(1);
-  const [draft, setDraft] = useState(() => restoreDraft(user?.country ?? 'Bolivia'));
+  const [step, setStep] = useState(0);
+  const [draft, setDraft] = useState(() => {
+    const saved = restoreDraft(user?.country ?? 'Bolivia');
+    return {
+      ...saved,
+      profile: saved.profile ?? {
+        firstName: user?.firstName ?? '',
+        lastName: user?.lastName ?? '',
+        phone: user?.phone ?? '',
+      },
+    } as OnboardingDraft;
+  });
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
+  const [importing, setImporting] = useState(false);
+  const [importNotice, setImportNotice] = useState('');
   const [collaboratorEmail, setCollaboratorEmail] = useState('');
   const [collaboratorRole, setCollaboratorRole] = useState('FIELD_COLLABORATOR');
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
@@ -82,6 +97,7 @@ export function OnboardingPage() {
   };
 
   const goToStep = (next: number) => {
+    if (importing) return;
     setFieldErrors({});
     setError('');
     setStep(next);
@@ -126,6 +142,60 @@ export function OnboardingPage() {
       </span>
     ) : null;
 
+  const saveProfile = (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    const data = new FormData(event.currentTarget);
+    const errors = validateOnboardingProfile(data, draft.country);
+    if (hasErrors(errors)) return rejectForm(event.currentTarget, errors);
+    updateDraft({
+      ...draft,
+      profile: {
+        firstName: cleanName(String(data.get('firstName'))),
+        lastName: cleanName(String(data.get('lastName'))),
+        phone: String(data.get('phone')).trim().replace(/[\s-]/g, ''),
+      },
+    });
+    goToStep(1);
+  };
+
+  const importExcel = async (event: ChangeEvent<HTMLInputElement>) => {
+    const file = event.currentTarget.files?.[0];
+    event.currentTarget.value = '';
+    if (!file || importing) return;
+    setImporting(true);
+    setError('');
+    setImportNotice('');
+    try {
+      const { checkCattleWorkbookFile } = await import('../../../../shared/cattle-workbook');
+      checkCattleWorkbookFile(file.name, file.size);
+      const { importOnboardingAnimals } = await import('../../utils/onboarding-import');
+      const animals = importOnboardingAnimals(
+        file.name,
+        new Uint8Array(await file.arrayBuffer()),
+        draft,
+      );
+      updateDraft({ ...draft, animals });
+      setImportNotice(
+        `${animals.length - draft.animals.length} animales importados de ${file.name}. Revisa los datos antes de continuar.`,
+      );
+    } catch (caught) {
+      setError(getFormError(caught));
+    } finally {
+      setImporting(false);
+    }
+  };
+
+  const downloadTemplate = async () => {
+    const XLSX = await import('xlsx');
+    const book = XLSX.utils.book_new();
+    const sheet = XLSX.utils.aoa_to_sheet([
+      ['Caravana', 'Sexo', 'Raza', 'FechaNacimiento', 'PesoInicial', 'Zona', 'ValorEstimado'],
+      ['CAR-001', 'Hembra', 'Brahman', '', 350, draft.zones[0]?.name ?? '', 0],
+    ]);
+    XLSX.utils.book_append_sheet(book, sheet, 'Ganado');
+    XLSX.writeFile(book, 'plantilla-ganado-inicial.xlsx');
+  };
+
   const saveOrganization = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     const data = new FormData(event.currentTarget);
@@ -165,6 +235,7 @@ export function OnboardingPage() {
   };
   const addAnimal = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
+    if (importing) return;
     const form = new FormData(event.currentTarget);
     const errors = validateAnimal(form, draft.animals);
     const dateInput = event.currentTarget.elements.namedItem(
@@ -216,7 +287,7 @@ export function OnboardingPage() {
         ...draft,
         planCode: (registrationFlow.planCode() ?? 'basic').toUpperCase(),
       });
-      persistentSession.saveUser({ ...user, onboardingCompleted: true });
+      persistentSession.saveUser({ ...user, ...draft.profile, onboardingCompleted: true });
       clearDraft();
       registrationFlow.clearPlan();
       window.location.replace('/propietario/dashboard');
@@ -242,15 +313,83 @@ export function OnboardingPage() {
     <main className={styles.page}>
       <header className={styles.header}>
         <div className={styles.brand}>GanadoIA</div>
-        <p>Configuración inicial · Paso {step} de 5</p>
+        <p>Configuración inicial · Paso {step + 1} de 6</p>
       </header>
       <div className={styles.progress}>
-        {[1, 2, 3, 4, 5].map((item) => (
+        {[0, 1, 2, 3, 4, 5].map((item) => (
           <span key={item} className={`${styles.bar} ${item <= step ? styles.active : ''}`} />
         ))}
       </div>
       <section className={styles.card} key={step}>
         {error && <div className={styles.error}>{error}</div>}
+        {step === 0 && (
+          <>
+            <h1>Tus datos personales</h1>
+            <p>Confirma los datos de tu cuenta. Los campos con * son obligatorios.</p>
+            <form
+              className={styles.form}
+              onSubmit={saveProfile}
+              onInput={clearFieldError}
+              onBlur={checkOnBlur((data) => validateOnboardingProfile(data, draft.country))}
+              noValidate
+            >
+              <div className={styles.row}>
+                <label className={styles.field}>
+                  Nombre *
+                  <input
+                    name="firstName"
+                    required
+                    maxLength={50}
+                    autoComplete="given-name"
+                    defaultValue={draft.profile?.firstName}
+                    {...spaceCleanup(cleanName)}
+                    {...invalid('firstName')}
+                  />
+                  {fieldError('firstName')}
+                </label>
+                <label className={styles.field}>
+                  Apellido *
+                  <input
+                    name="lastName"
+                    required
+                    maxLength={50}
+                    autoComplete="family-name"
+                    defaultValue={draft.profile?.lastName}
+                    {...spaceCleanup(cleanName)}
+                    {...invalid('lastName')}
+                  />
+                  {fieldError('lastName')}
+                </label>
+              </div>
+              <label className={styles.field}>
+                Teléfono *
+                <input
+                  name="phone"
+                  type="tel"
+                  required
+                  maxLength={20}
+                  autoComplete="tel"
+                  placeholder="Ej. +59171234567"
+                  defaultValue={draft.profile?.phone}
+                  {...invalid('phone')}
+                />
+                {fieldError('phone')}
+              </label>
+              <label className={styles.field}>
+                Correo de la cuenta
+                <input type="email" value={user.email} readOnly />
+              </label>
+              <label className={styles.field}>
+                País de registro
+                <input value={draft.country} readOnly />
+              </label>
+              <div className={styles.actions}>
+                <span />
+                <button className={styles.button}>Continuar</button>
+              </div>
+            </form>
+          </>
+        )}
         {step === 1 && (
           <>
             <h1>Tu organización y primer rancho</h1>
@@ -387,7 +526,13 @@ export function OnboardingPage() {
                 <span />
               </div>
               <div className={styles.actions}>
-                <span />
+                <button
+                  type="button"
+                  className={`${styles.button} ${styles.secondary}`}
+                  onClick={() => goToStep(0)}
+                >
+                  Atrás
+                </button>
                 <button className={styles.button}>Continuar</button>
               </div>
             </form>
@@ -495,6 +640,21 @@ export function OnboardingPage() {
           <>
             <h1>Registra tus animales</h1>
             <p className={styles.count}>{draft.animals.length} animal(es) agregado(s)</p>
+            <div className={styles.actions}>
+              <button
+                type="button"
+                className={`${styles.button} ${styles.secondary}`}
+                onClick={downloadTemplate}
+              >
+                Descargar plantilla Excel
+              </button>
+              <label className={styles.field}>
+                Importar Excel (.xlsx)
+                <input type="file" accept=".xlsx" onChange={importExcel} disabled={importing} />
+              </label>
+            </div>
+            {importing && <p role="status">Validando archivo…</p>}
+            {importNotice && <p role="status">{importNotice}</p>}
             <form
               className={styles.entryForm}
               onSubmit={addAnimal}
@@ -594,15 +754,26 @@ export function OnboardingPage() {
               {draft.animals.map((item) => (
                 <li className={styles.listItem} key={item.id}>
                   <div>
-                    <strong>
-                      Caravana {item.earTag}
-                    </strong>
+                    <strong>Caravana {item.earTag}</strong>
                     <small>
                       {item.breed} · {item.sex}
                       {item.initialWeight ? ` · ${item.initialWeight} kg` : ''}
                     </small>
+                    <small>
+                      Zona:{' '}
+                      {draft.zones.find((zone) => zone.id === item.zoneEntryId)?.name ??
+                        'Sin asignar'}
+                      {item.birthDate ? ` · Nacimiento: ${item.birthDate}` : ''}
+                      {item.estimatedValue !== undefined
+                        ? ` · Valor estimado: ${item.estimatedValue}`
+                        : ''}
+                    </small>
                   </div>
-                  <button className={styles.remove} onClick={() => remove('animals', item.id)}>
+                  <button
+                    disabled={importing}
+                    className={styles.remove}
+                    onClick={() => remove('animals', item.id)}
+                  >
                     Eliminar
                   </button>
                 </li>
@@ -727,17 +898,29 @@ export function OnboardingPage() {
             <h1>Resumen</h1>
             <div className={styles.success}>
               <CheckCircle2 aria-hidden="true" />
-              ¡Configuración completada! Tu rancho está listo para usarse.
+              Revisa la configuración antes de guardar tu rancho.
             </div>
             <div className={styles.summary}>
+              <span>Propietario:</span>
+              <strong>
+                {draft.profile?.firstName} {draft.profile?.lastName}
+              </strong>
+              <span>Correo:</span>
+              <strong>{user.email}</strong>
+              <span>Teléfono:</span>
+              <strong>{draft.profile?.phone}</strong>
               <span>Organización:</span>
               <strong>{draft.organizationName}</strong>
               <span>Rancho:</span>
               <strong>{draft.ranchName}</strong>
               <span>Ubicación:</span>
               <strong>
-                {draft.city}, {draft.country}
+                {draft.city}, {draft.department}, {draft.country}
               </strong>
+              <span>Superficie:</span>
+              <strong>{draft.surface ? `${draft.surface} ha` : 'No especificada'}</strong>
+              <span>Tipo de producción:</span>
+              <strong>{draft.productionType}</strong>
               <span>Zonas/corrales:</span>
               <strong>{draft.zones.length}</strong>
               <span>Animales:</span>

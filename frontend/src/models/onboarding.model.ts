@@ -166,6 +166,7 @@ export interface CollaboratorEntry {
 }
 
 export interface OnboardingDraft {
+  profile?: { firstName: string; lastName: string; phone: string };
   organizationName: string;
   taxId: string;
   ranchName: string;
@@ -245,5 +246,6 @@ export function restoreDraft(country: string): OnboardingDraft {
   }
 }
 
-export const saveDraft = (draft: OnboardingDraft) => sessionStorage.setItem('onboardingDraft', JSON.stringify(draft));
+export const saveDraft = (draft: OnboardingDraft) =>
+  sessionStorage.setItem('onboardingDraft', JSON.stringify(draft));
 export const clearDraft = () => sessionStorage.removeItem('onboardingDraft');

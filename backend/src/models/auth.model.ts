@@ -253,6 +253,7 @@ export const authRepository = {
   async saveOnboarding(
     userId: number,
     input: {
+      profile?: { firstName: string; lastName: string; phone: string };
       organizationName: string;
       ranchName: string;
       country: string;
@@ -422,6 +423,13 @@ export const authRepository = {
         VALUES (?,?,'TRIAL',NOW(),DATE_ADD(NOW(),INTERVAL ? DAY),0,?,'TRIAL')`,
         [organizationId, plan[0].id, Number(plan[0].trial_days ?? 20), plan[0].currency],
       );
+      if (input.profile)
+        await connection.execute('UPDATE users SET first_name=?,last_name=?,phone=? WHERE id=?', [
+          input.profile.firstName,
+          input.profile.lastName,
+          input.profile.phone,
+          userId,
+        ]);
       await connection.execute('UPDATE users SET onboarding_completed=TRUE WHERE id=?', [userId]);
       await connection.commit();
     } catch (error) {

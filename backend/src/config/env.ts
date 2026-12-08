@@ -25,6 +25,13 @@ const envSchema = z.object({
   DB_SSL_CA_PATH: z.string().optional(),
   JWT_SECRET: z.string().min(16).default('development-only-secret'),
   JWT_EXPIRES_IN: z.string().default('365d'),
+  // Política opcional para cuentas que requieren sesiones breves (p. ej., una cuenta de QA).
+  // Solo el operador del servidor puede elegirlas; el cliente no puede alterar el TTL.
+  JWT_SHORT_SESSION_USER_IDS: z
+    .string()
+    .regex(/^$|^\d+(?:,\d+)*$/)
+    .default(''),
+  JWT_SHORT_SESSION_SECONDS: z.coerce.number().int().min(30).max(900).default(120),
   AUTH_CODE_TTL_MINUTES: z.coerce.number().int().min(1).max(60).default(10),
   SMTP_HOST: z.string().optional(),
   SMTP_PORT: z.coerce.number().int().positive().default(587),

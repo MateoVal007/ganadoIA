@@ -198,6 +198,14 @@ export const productionTypeSchema = z.enum(
 
 export const onboardingSchema = z
   .object({
+    // Opcional para clientes anteriores: la cuenta ya tiene un perfil de registro.
+    profile: z
+      .object({
+        firstName: personName('El nombre'),
+        lastName: personName('El apellido'),
+        phone: phoneSchema,
+      })
+      .optional(),
     organizationName: businessName('El nombre de la organización'),
     ranchName: businessName('El nombre del rancho'),
     country: z.enum(['Bolivia', 'Argentina', 'México', 'Chile']),
@@ -269,6 +277,20 @@ export const onboardingSchema = z
       ),
   })
   .superRefine((input, ctx) => {
+    if (input.profile) {
+      checkPhone(
+        { phone: input.profile.phone, country: input.country },
+        {
+          ...ctx,
+          addIssue: (issue) =>
+            ctx.addIssue(
+              typeof issue === 'string'
+                ? { code: 'custom', path: ['profile'], message: issue }
+                : { ...issue, path: ['profile', ...(issue.path ?? [])] },
+            ),
+        },
+      );
+    }
     const departments: Record<string, readonly string[]> = ranchLocations[input.country];
     if (
       !Object.hasOwn(departments, input.department) ||

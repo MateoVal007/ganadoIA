@@ -104,6 +104,18 @@ apiClient.interceptors.response.use(undefined, (error: unknown) => {
   const data = axios.isAxiosError(error)
     ? (error.response?.data as { code?: string; message?: string } | undefined)
     : undefined;
+  if (data?.code === 'SESSION_INVALID' && persistentSession.token()) {
+    const sent = axios.isAxiosError(error) ? error.config?.headers.get('Authorization') : undefined;
+    // Una respuesta atrasada de la sesión anterior no cierra un login nuevo.
+    if (sent === `Bearer ${persistentSession.token()}`) {
+      persistentSession.clear();
+      sessionStorage.setItem(
+        'loginNotice',
+        'Tu sesión venció o ya no es válida. Inicia sesión nuevamente.',
+      );
+      if (window.location.pathname !== '/login') window.location.replace('/login');
+    }
+  }
   if (data?.code === 'SUBSCRIPTION_EXPIRED') {
     const user = persistentSession.user();
     if (user) persistentSession.saveUser({ ...user, subscriptionLocked: true });

@@ -5,6 +5,7 @@ import { env } from '../config/env.js';
 import { AppError } from '../errors/app-error.js';
 import { authRepository } from '../models/auth.model.js';
 import { sessionHash, passwordVersion } from './session.service.js';
+import { signSessionToken } from './access-token.js';
 import { normalizeCountry } from '../infrastructure/exchange-rates.js';
 import {
   MEMBER_LOCKED_CODE,
@@ -67,11 +68,18 @@ const validateCode = async (record: AuthCodeRecord | null, code: string) => {
 const temporaryPassword = () => `Ganado-${crypto.randomBytes(6).toString('hex')}!Aa1`;
 
 const signAccessToken = (user: UserRecord) =>
-  jwt.sign({ email: user.email, purpose: 'access', version: passwordVersion(user.password_hash) }, env.JWT_SECRET, {
-    subject: String(user.id),
-    jwtid: crypto.randomUUID(),
-    expiresIn: env.JWT_EXPIRES_IN as SignOptions['expiresIn'],
-  });
+  signSessionToken(
+    { email: user.email, purpose: 'access', version: passwordVersion(user.password_hash) },
+    env.JWT_SECRET,
+    {
+      subject: String(user.id),
+      jwtid: crypto.randomUUID(),
+      expiresIn: env.JWT_EXPIRES_IN as SignOptions['expiresIn'],
+    },
+    env.JWT_SHORT_SESSION_USER_IDS.split(',').includes(String(user.id))
+      ? env.JWT_SHORT_SESSION_SECONDS
+      : undefined,
+  );
 
 export const authService = {
   async register(input: {
