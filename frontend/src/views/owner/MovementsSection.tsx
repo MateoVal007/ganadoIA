@@ -177,7 +177,11 @@ export function Movimientos({ data, canWrite, onChanged, notify }: ModuleActionP
                 />
               </label>
             </div>
-            <button className={styles.primary} disabled={saving || !selected || !destinationId}>
+            <button
+              type="submit"
+              className={styles.primary}
+              disabled={saving || !selected || !destinationId}
+            >
               <Activity size={18} />
               {saving ? 'Guardando…' : 'Registrar movimiento'}
             </button>

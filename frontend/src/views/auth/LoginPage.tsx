@@ -62,7 +62,7 @@ export function LoginPage() {
             ¿Olvidaste tu contraseña?
           </Link>
         </div>
-        <button className={styles.button} disabled={loading}>
+        <button type="submit" className={styles.button} disabled={loading}>
           {loading ? 'Ingresando…' : 'Ingresar'}
         </button>
       </form>

@@ -115,8 +115,7 @@ export function ExpiredSubscriptionPage() {
         setError('La suscripción todavía no fue renovada por el propietario.');
         return;
       }
-      if (sessionUser)
-        persistentSession.saveUser({ ...sessionUser, subscriptionLocked: false });
+      if (sessionUser) persistentSession.saveUser({ ...sessionUser, subscriptionLocked: false });
       navigate('/propietario/dashboard', { replace: true });
     } catch (caught) {
       setError(getFormError(caught));
@@ -308,6 +307,7 @@ export function ExpiredSubscriptionPage() {
                   suscripción se renueva automáticamente y puedes cancelarla desde Mi Suscripción.
                 </small>
                 <button
+                  type="submit"
                   className={`${styles.button} ${styles.primary}`}
                   disabled={loading || Boolean(success) || !planCode}
                 >

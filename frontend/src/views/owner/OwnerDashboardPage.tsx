@@ -30,6 +30,7 @@ import { useParams, useNavigate, Navigate } from 'react-router-dom';
 import { useState, type ReactNode } from 'react';
 import { persistentSession } from '../../models/session.model';
 import { useMobileNav } from '../../hooks/useMobileNav';
+import { MobileNavBackdrop } from '../components/MobileNavBackdrop';
 import { num, text } from '../../utils/owner-format';
 import { Dashboard } from './DashboardOverview';
 import { Ganado } from './CattleSection';
@@ -293,9 +294,11 @@ export function OwnerDashboardPage() {
   return (
     <div className={styles.shell}>
       {toast && <FeedbackToast notice={toast} onClose={() => setToast(null)} />}
-      {mobileNav.open && (
-        <div className={styles.navBackdrop} onClick={mobileNav.close} aria-hidden="true" />
-      )}
+      <MobileNavBackdrop
+        open={mobileNav.open}
+        onClose={mobileNav.close}
+        className={styles.navBackdrop}
+      />
       <aside className={styles.sidebar} id="app-sidebar" data-open={mobileNav.open || undefined}>
         <div className={styles.brand}>
           <img src={logoMark} alt="" width={36} height={36} />
@@ -357,6 +360,7 @@ export function OwnerDashboardPage() {
                   const Icon = icons[n.id];
                   return (
                     <button
+                      type="button"
                       className={active === n.id ? styles.active : ''}
                       onClick={() => navigate(`/propietario/${n.id}`)}
                       key={n.id}
@@ -408,6 +412,7 @@ export function OwnerDashboardPage() {
             <ThemeToggle />
             {allowedSections.includes('notificaciones') && (
               <button
+                type="button"
                 className={styles.notificationButton}
                 aria-label="Abrir notificaciones"
                 onClick={() => navigate('/propietario/notificaciones')}
@@ -423,6 +428,7 @@ export function OwnerDashboardPage() {
               Conectado
             </span>
             <button
+              type="button"
               onClick={() => {
                 authApi.logout();
                 navigate('/');

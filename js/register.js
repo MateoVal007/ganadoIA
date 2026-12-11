@@ -545,7 +545,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const passwordVal = passwordInput.value;
 
     // Generar código OTP de 6 dígitos para la verificación de correo
-    const generatedOtp = String(Math.floor(100000 + Math.random() * 900000));
+    const generatedOtp = String(100000 + (crypto.getRandomValues(new Uint32Array(1))[0] % 900000));
 
     setTimeout(() => {
       try {

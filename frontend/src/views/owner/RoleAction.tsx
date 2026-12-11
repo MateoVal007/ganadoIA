@@ -223,6 +223,7 @@ export function RoleAction({
     <>
       <div className={inline ? styles.inlineAction : styles.actions}>
         <button
+          type="button"
           className={`${styles.primary} ${iconOnly ? styles.iconOnly : ''}`}
           onClick={openForm}
           disabled={disabled}
@@ -234,7 +235,11 @@ export function RoleAction({
         </button>
       </div>
       {open && (
-        <div className={styles.modalBackdrop} onMouseDown={() => !saving && setOpen(false)}>
+        <div
+          role="presentation"
+          className={styles.modalBackdrop}
+          onMouseDown={() => !saving && setOpen(false)}
+        >
           <section
             className={styles.modal}
             role="dialog"
@@ -243,7 +248,12 @@ export function RoleAction({
           >
             <header>
               <h2>{title}</h2>
-              <button aria-label="Cerrar" disabled={saving} onClick={() => setOpen(false)}>
+              <button
+                type="button"
+                aria-label="Cerrar"
+                disabled={saving}
+                onClick={() => setOpen(false)}
+              >
                 <X />
               </button>
             </header>
@@ -452,7 +462,7 @@ export function RoleAction({
                 <button type="button" disabled={saving} onClick={() => setOpen(false)}>
                   Cancelar
                 </button>
-                <button className={styles.primary} disabled={saving}>
+                <button type="submit" className={styles.primary} disabled={saving}>
                   {saving ? <LoaderCircle className={styles.spin} /> : <Save size={17} />}Guardar
                 </button>
               </footer>

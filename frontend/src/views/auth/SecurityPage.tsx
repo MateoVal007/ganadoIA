@@ -89,10 +89,16 @@ export function SecurityPage() {
           Confirmar contraseña nueva
           <PasswordInput name="confirmation" autoComplete="new-password" minLength={8} required />
         </label>
-        <button className={styles.button}>Actualizar contraseña</button>
+        <button type="submit" className={styles.button}>
+          Actualizar contraseña
+        </button>
       </form>
       <h2>Verificación de identidad</h2>
-      <button className={`${styles.button} ${styles.secondary}`} onClick={requestCode}>
+      <button
+        type="button"
+        className={`${styles.button} ${styles.secondary}`}
+        onClick={requestCode}
+      >
         Solicitar código
       </button>
       <form className={styles.form} onSubmit={verifyIdentity}>
@@ -100,7 +106,9 @@ export function SecurityPage() {
           Código
           <input name="code" inputMode="numeric" pattern="[0-9]{6}" maxLength={6} required />
         </label>
-        <button className={styles.button}>Verificar identidad</button>
+        <button type="submit" className={styles.button}>
+          Verificar identidad
+        </button>
       </form>
       <p>
         <Link className={styles.link} to="/" onClick={() => authApi.logout()}>

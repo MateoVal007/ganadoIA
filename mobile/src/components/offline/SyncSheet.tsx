@@ -70,12 +70,7 @@ export function SyncSheet({ ranchIds }: { ranchIds: number[] }) {
         : mode === 'offline'
           ? CloudUpload
           : WifiOff;
-  const tone =
-    sync.phase === 'error'
-      ? colors.danger
-      : sync.phase === 'done'
-        ? colors.green700
-        : colors.green700;
+  const tone = sync.phase === 'error' ? colors.danger : colors.green700;
 
   return (
     <Modal transparent animationType="fade" visible onRequestClose={busy ? undefined : close}>

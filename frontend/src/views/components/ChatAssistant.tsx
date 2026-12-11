@@ -199,7 +199,7 @@ export function ChatAssistant({
               </span>
             )}
             {messageCount > 0 && (
-              <button className={styles.ghost} onClick={() => void clear()}>
+              <button type="button" className={styles.ghost} onClick={() => void clear()}>
                 <RotateCcw />
                 Nueva conversación
               </button>
@@ -230,7 +230,12 @@ export function ChatAssistant({
               <span>Pregunta por ganado, pesajes, vacunas, alimentación o inventario.</span>
               <div className={styles.suggestions}>
                 {suggestions.map((suggestion) => (
-                  <button key={suggestion} disabled={blocked} onClick={() => void ask(suggestion)}>
+                  <button
+                    type="button"
+                    key={suggestion}
+                    disabled={blocked}
+                    onClick={() => void ask(suggestion)}
+                  >
                     {suggestion}
                   </button>
                 ))}
@@ -279,7 +284,7 @@ export function ChatAssistant({
                           : `Enviada a ${message.derivationTo ?? 'el responsable'} · pendiente`}
                       </span>
                     ) : (
-                      <button onClick={() => void derive(message)}>
+                      <button type="button" onClick={() => void derive(message)}>
                         <Send />
                         Enviar pregunta al responsable
                       </button>
@@ -316,6 +321,7 @@ export function ChatAssistant({
             autoComplete="off"
           />
           <button
+            type="submit"
             className={styles.primary}
             disabled={blocked || Boolean(pending) || draft.trim().length < 2}
             aria-label="Enviar pregunta"
@@ -367,7 +373,7 @@ export function ChatAssistant({
                         placeholder="Escribe la respuesta…"
                         required
                       />
-                      <button className={styles.primary}>
+                      <button type="submit" className={styles.primary}>
                         <Send />
                         Responder
                       </button>

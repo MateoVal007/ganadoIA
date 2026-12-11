@@ -69,6 +69,7 @@ export function Colaboradores({
       {canInvite && (
         <div className={styles.actions}>
           <button
+            type="button"
             className={styles.primary}
             onClick={() => {
               setRoleError('');
@@ -151,6 +152,7 @@ export function Colaboradores({
       </Card>
       {memberToRemove && (
         <div
+          role="presentation"
           className={styles.modalBackdrop}
           onMouseDown={() => !saving && setMemberToRemove(null)}
         >
@@ -169,7 +171,12 @@ export function Colaboradores({
                     : 'Expulsar miembro'
                   : 'Confirmación final'}
               </h2>
-              <button aria-label="Cerrar" onClick={() => setMemberToRemove(null)} disabled={saving}>
+              <button
+                type="button"
+                aria-label="Cerrar"
+                onClick={() => setMemberToRemove(null)}
+                disabled={saving}
+              >
                 <X />
               </button>
             </header>
@@ -217,7 +224,11 @@ export function Colaboradores({
         </div>
       )}
       {open && (
-        <div className={styles.modalBackdrop} onMouseDown={() => !saving && setOpen(false)}>
+        <div
+          role="presentation"
+          className={styles.modalBackdrop}
+          onMouseDown={() => !saving && setOpen(false)}
+        >
           <section
             className={styles.modal}
             role="dialog"
@@ -273,7 +284,7 @@ export function Colaboradores({
                 <button type="button" disabled={saving} onClick={() => setOpen(false)}>
                   Cancelar
                 </button>
-                <button className={styles.primary} disabled={saving}>
+                <button type="submit" className={styles.primary} disabled={saving}>
                   {saving ? <LoaderCircle className={styles.spin} size={17} /> : <Send size={17} />}
                   {saving ? 'Enviando…' : 'Enviar invitación'}
                 </button>

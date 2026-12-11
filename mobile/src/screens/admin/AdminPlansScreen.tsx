@@ -51,8 +51,9 @@ const codeFromName = (name: string) =>
     .normalize('NFD')
     .replace(/[̀-ͯ]/g, '')
     .toUpperCase()
-    .replace(/[^A-Z0-9]+/g, '_')
-    .replace(/^_+|_+$/g, '')
+    .split(/[^A-Z0-9]+/)
+    .filter(Boolean)
+    .join('_')
     .slice(0, 60);
 const parseLimits = (plan: Row) =>
   (typeof plan.limits === 'string' ? JSON.parse(plan.limits) : (plan.limits ?? {})) as Record<

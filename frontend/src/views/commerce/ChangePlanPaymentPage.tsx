@@ -140,6 +140,7 @@ export function ChangePlanPaymentPage() {
               automáticamente y puedes cancelarla desde Mi Suscripción.
             </small>
             <button
+              type="submit"
               className={`${styles.button} ${styles.primary}`}
               disabled={loading || Boolean(success)}
             >

@@ -27,10 +27,13 @@ const transporter = () =>
 type MailOptions = { from: string; to: string; subject: string; text: string };
 
 const sender = (value: string) => {
-  const match = value.match(/^\s*(.*?)\s*<([^>]+)>\s*$/);
-  return match
-    ? { name: match[1] || 'GanadoIA', email: match[2] }
-    : { name: 'GanadoIA', email: value };
+  // Formato "Nombre <correo@dominio>"; se analiza sin expresiones regulares para evitar ReDoS.
+  const text = value.trim();
+  const open = text.lastIndexOf('<');
+  if (open === -1 || !text.endsWith('>')) return { name: 'GanadoIA', email: value };
+  const email = text.slice(open + 1, -1);
+  if (!email || email.includes('>')) return { name: 'GanadoIA', email: value };
+  return { name: text.slice(0, open).trim() || 'GanadoIA', email };
 };
 
 const sendWithBrevo = async (options: MailOptions) => {

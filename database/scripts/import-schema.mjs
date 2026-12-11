@@ -8,7 +8,7 @@ if (!schemaPath) throw new Error('Define DATABASE_SCHEMA_PATH con la ruta del ar
 const rawSql = await readFile(resolve(schemaPath), 'utf8');
 const sql = rawSql
   .replace(/^CREATE DATABASE[^;]+;\s*/im, '')
-  .replace(/^USE\s+`?[^`;]+`?;\s*/im, '')
+  .replace(/^USE\s[^;]+;\s*/im, '')
   .replace(/^SET @MYSQLDUMP_TEMP_LOG_BIN[^;]+;\s*/gim, '')
   .replace(/^SET @@SESSION\.SQL_LOG_BIN[^;]+;\s*/gim, '')
   .replace(/^SET @@GLOBAL\.GTID_PURGED[\s\S]*?;\s*/im, '')

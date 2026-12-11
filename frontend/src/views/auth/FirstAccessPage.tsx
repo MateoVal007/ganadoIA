@@ -198,7 +198,7 @@ export function FirstAccessPage() {
                 </span>
               )}
             </label>
-            <button className={styles.button} disabled={busy}>
+            <button type="submit" className={styles.button} disabled={busy}>
               {busy ? 'Verificando…' : 'Verificar correo'}
             </button>
             <button
@@ -248,7 +248,7 @@ export function FirstAccessPage() {
               <PasswordInput {...passwordProps('confirmation')} autoComplete="new-password" />
               {passwordErrorText('confirmation')}
             </label>
-            <button className={styles.button} disabled={busy}>
+            <button type="submit" className={styles.button} disabled={busy}>
               {busy ? 'Guardando…' : 'Guardar y continuar'}
             </button>
           </form>

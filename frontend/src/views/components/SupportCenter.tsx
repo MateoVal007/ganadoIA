@@ -126,7 +126,7 @@ export function SupportCenter({
             </p>
           </div>
           {!agent && (
-            <button className={styles.primary} onClick={() => setCreating(true)}>
+            <button type="button" className={styles.primary} onClick={() => setCreating(true)}>
               <Plus />
               Nueva consulta
             </button>
@@ -151,6 +151,7 @@ export function SupportCenter({
           <div className={styles.ticketList}>
             {tickets.map((t) => (
               <button
+                type="button"
                 key={t.id}
                 className={`${styles.ticket} ${selected?.id === t.id ? styles.selected : ''}`}
                 onClick={() => setSelected(t)}
@@ -187,19 +188,28 @@ export function SupportCenter({
               </div>
               <div className={styles.chatActions}>
                 {agent && !selected.assignedAgentId && (
-                  <button className={styles.primary} onClick={() => void action('accept')}>
+                  <button
+                    type="button"
+                    className={styles.primary}
+                    onClick={() => void action('accept')}
+                  >
                     <CheckCircle2 />
                     Aceptar caso
                   </button>
                 )}{' '}
                 {!closed && (!agent || selected.assignedAgentId) && (
-                  <button className={styles.close} onClick={() => void action('close')}>
+                  <button
+                    type="button"
+                    className={styles.close}
+                    onClick={() => void action('close')}
+                  >
                     <X />
                     Cerrar caso
                   </button>
                 )}
                 {closed && (
                   <button
+                    type="button"
                     className={styles.close}
                     onClick={async () => {
                       if (!window.confirm('¿Seguro que deseas eliminar esta conversación?')) return;
@@ -244,7 +254,7 @@ export function SupportCenter({
                     autoComplete="off"
                     required
                   />
-                  <button className={styles.primary} aria-label="Enviar">
+                  <button type="submit" className={styles.primary} aria-label="Enviar">
                     <Send />
                   </button>
                 </form>
@@ -295,7 +305,9 @@ export function SupportCenter({
               <button type="button" className={styles.cancel} onClick={() => setCreating(false)}>
                 Cancelar
               </button>
-              <button className={styles.primary}>Enviar consulta</button>
+              <button type="submit" className={styles.primary}>
+                Enviar consulta
+              </button>
             </footer>
           </form>
         </div>

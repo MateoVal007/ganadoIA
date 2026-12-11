@@ -385,7 +385,9 @@ export function OnboardingPage() {
               </label>
               <div className={styles.actions}>
                 <span />
-                <button className={styles.button}>Continuar</button>
+                <button type="submit" className={styles.button}>
+                  Continuar
+                </button>
               </div>
             </form>
           </>
@@ -533,7 +535,9 @@ export function OnboardingPage() {
                 >
                   Atrás
                 </button>
-                <button className={styles.button}>Continuar</button>
+                <button type="submit" className={styles.button}>
+                  Continuar
+                </button>
               </div>
             </form>
           </>
@@ -603,7 +607,9 @@ export function OnboardingPage() {
                 />
                 {fieldError('description')}
               </label>
-              <button className={styles.button}>+ Agregar zona y corral</button>
+              <button type="submit" className={styles.button}>
+                + Agregar zona y corral
+              </button>
             </form>
             <ul className={styles.list}>
               {draft.zones.map((item) => (
@@ -616,7 +622,11 @@ export function OnboardingPage() {
                       {item.capacity ? ` · Capacidad: ${item.capacity}` : ''}
                     </small>
                   </div>
-                  <button className={styles.remove} onClick={() => remove('zones', item.id)}>
+                  <button
+                    type="button"
+                    className={styles.remove}
+                    onClick={() => remove('zones', item.id)}
+                  >
                     Eliminar
                   </button>
                 </li>
@@ -624,12 +634,13 @@ export function OnboardingPage() {
             </ul>
             <div className={styles.actions}>
               <button
+                type="button"
                 className={`${styles.button} ${styles.secondary}`}
                 onClick={() => goToStep(1)}
               >
                 Atrás
               </button>
-              <button className={styles.button} onClick={() => goToStep(3)}>
+              <button type="button" className={styles.button} onClick={() => goToStep(3)}>
                 Continuar
               </button>
             </div>
@@ -748,7 +759,9 @@ export function OnboardingPage() {
                   {fieldError('estimatedValue')}
                 </label>
               </div>
-              <button className={styles.button}>+ Agregar animal</button>
+              <button type="submit" className={styles.button}>
+                + Agregar animal
+              </button>
             </form>
             <ul className={styles.list}>
               {draft.animals.map((item) => (
@@ -770,6 +783,7 @@ export function OnboardingPage() {
                     </small>
                   </div>
                   <button
+                    type="button"
                     disabled={importing}
                     className={styles.remove}
                     onClick={() => remove('animals', item.id)}
@@ -779,17 +793,18 @@ export function OnboardingPage() {
                 </li>
               ))}
             </ul>
-            <button className={styles.skip} onClick={() => goToStep(4)}>
+            <button type="button" className={styles.skip} onClick={() => goToStep(4)}>
               Omitir registro de animales
             </button>
             <div className={styles.actions}>
               <button
+                type="button"
                 className={`${styles.button} ${styles.secondary}`}
                 onClick={() => goToStep(2)}
               >
                 Atrás
               </button>
-              <button className={styles.button} onClick={() => goToStep(4)}>
+              <button type="button" className={styles.button} onClick={() => goToStep(4)}>
                 Continuar
               </button>
             </div>
@@ -856,7 +871,9 @@ export function OnboardingPage() {
                   ))}
                 </select>
               </label>
-              <button className={styles.button}>+ Agregar colaborador</button>
+              <button type="submit" className={styles.button}>
+                + Agregar colaborador
+              </button>
             </form>
             <ul className={styles.list}>
               {draft.collaborators.map((item) => (
@@ -868,6 +885,7 @@ export function OnboardingPage() {
                     </small>
                   </div>
                   <button
+                    type="button"
                     className={styles.remove}
                     onClick={() => remove('collaborators', item.id)}
                   >
@@ -876,17 +894,18 @@ export function OnboardingPage() {
                 </li>
               ))}
             </ul>
-            <button className={styles.skip} onClick={() => goToStep(5)}>
+            <button type="button" className={styles.skip} onClick={() => goToStep(5)}>
               Omitir invitaciones
             </button>
             <div className={styles.actions}>
               <button
+                type="button"
                 className={`${styles.button} ${styles.secondary}`}
                 onClick={() => goToStep(3)}
               >
                 Atrás
               </button>
-              <button className={styles.button} onClick={() => goToStep(5)}>
+              <button type="button" className={styles.button} onClick={() => goToStep(5)}>
                 Continuar
               </button>
             </div>
@@ -930,12 +949,13 @@ export function OnboardingPage() {
             </div>
             <div className={styles.actions}>
               <button
+                type="button"
                 className={`${styles.button} ${styles.secondary}`}
                 onClick={() => goToStep(4)}
               >
                 Atrás
               </button>
-              <button className={styles.button} disabled={saving} onClick={finish}>
+              <button type="button" className={styles.button} disabled={saving} onClick={finish}>
                 {saving ? 'Guardando…' : 'Ir a mi rancho'}
               </button>
             </div>

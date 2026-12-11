@@ -122,7 +122,7 @@ export function ProfileSettings({
             <input value={user.email} readOnly disabled />
           </label>
           <div className={styles.actions}>
-            <button className={styles.save} disabled={saving}>
+            <button type="submit" className={styles.save} disabled={saving}>
               <Save size={18} /> {saving ? 'Guardando…' : 'Guardar cambios'}
             </button>
           </div>
@@ -169,7 +169,7 @@ export function ProfileSettings({
             />
           </label>
           <div className={styles.actions}>
-            <button className={styles.save} disabled={changingPassword}>
+            <button type="submit" className={styles.save} disabled={changingPassword}>
               <KeyRound size={18} /> {changingPassword ? 'Actualizando…' : 'Actualizar contraseña'}
             </button>
           </div>

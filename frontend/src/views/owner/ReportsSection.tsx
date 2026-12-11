@@ -682,6 +682,7 @@ export function Reportes({ data }: { data: OwnerData }) {
         </p>
         <div className={styles.reportActions}>
           <button
+            type="button"
             onClick={() =>
               printReport('Reporte general del rancho', ranch, sections, reportVisuals)
             }
@@ -690,6 +691,7 @@ export function Reportes({ data }: { data: OwnerData }) {
             Vista previa
           </button>
           <button
+            type="button"
             className={styles.primary}
             onClick={() =>
               void downloadReport('Reporte general del rancho', ranch, sections, reportVisuals)
@@ -698,7 +700,7 @@ export function Reportes({ data }: { data: OwnerData }) {
             <Download size={18} />
             Descargar PDF
           </button>
-          <button onClick={() => void downloadExcel()}>
+          <button type="button" onClick={() => void downloadExcel()}>
             <Download size={18} />
             Descargar Excel
           </button>
@@ -712,6 +714,7 @@ export function Reportes({ data }: { data: OwnerData }) {
             <p>{section.rows.length} registro(s) disponibles</p>
             <div className={styles.reportActions}>
               <button
+                type="button"
                 onClick={() =>
                   printReport(
                     `Reporte de ${section.title}`,
@@ -725,6 +728,7 @@ export function Reportes({ data }: { data: OwnerData }) {
                 Vista previa
               </button>
               <button
+                type="button"
                 onClick={() =>
                   void downloadReport(
                     `Reporte de ${section.title}`,

@@ -7,18 +7,20 @@ if (process.env.NODE_ENV === 'production') {
 }
 
 const email = `smoke.${crypto.randomUUID()}@ganadoia.test`;
+// Contraseña temporal aleatoria: la cuenta de prueba se crea y se descarta en cada ejecución.
+const smokePassword = `Ga${crypto.randomUUID()}`;
 
 try {
   const registration = await authService.register({
     firstName: 'Prueba',
     lastName: 'Temporal',
     email,
-    password: 'GanadoIA2026',
+    password: smokePassword,
   });
   if (!registration.debugCode) throw new Error('No se generó código de registro.');
   await authService.verifyEmail(email, registration.debugCode);
 
-  const firstLogin = await authService.login(email, 'GanadoIA2026');
+  const firstLogin = await authService.login(email, smokePassword);
   if (!firstLogin.accessToken) throw new Error('No se generó token de acceso.');
 
   const identity = await authService.requestIdentityVerification(firstLogin.user.id);

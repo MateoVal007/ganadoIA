@@ -38,6 +38,7 @@ import styles from './PlatformAdmin.module.css';
 import { AdminPlans } from './AdminPlans';
 import logoMark from '../../assets/brand/logo-mark.png';
 import { useMobileNav } from '../../hooks/useMobileNav';
+import { MobileNavBackdrop } from '../components/MobileNavBackdrop';
 import { PageSkeleton } from '../components/PageSkeleton';
 
 type Section =
@@ -211,7 +212,6 @@ function Dashboard({ data }: { data: PlatformAdminData }) {
               return (
                 <li
                   key={text(p.id)}
-                  tabIndex={0}
                   aria-label={`${text(p.name)}: ${count} cliente(s), ${share.toFixed(0)}%`}
                   style={{ '--delay': `${index * 70}ms` } as CSSProperties}
                 >
@@ -293,7 +293,7 @@ function Clients({ data }: { data: PlatformAdminData }) {
             placeholder="Buscar por propietario, organización o correo"
           />
         </label>
-        <button onClick={exportCsv}>
+        <button type="button" onClick={exportCsv}>
           <Download />
           Exportar
         </button>
@@ -481,7 +481,7 @@ function SupportAgents({
   return (
     <>
       <div className={styles.actions}>
-        <button className={styles.primary} onClick={() => setOpen(true)}>
+        <button type="button" className={styles.primary} onClick={() => setOpen(true)}>
           <Plus />
           Crear cuenta de soporte
         </button>
@@ -502,7 +502,7 @@ function SupportAgents({
           <div className={styles.modal}>
             <header>
               <h2>Nueva cuenta de soporte</h2>
-              <button onClick={() => setOpen(false)} aria-label="Cerrar">
+              <button type="button" onClick={() => setOpen(false)} aria-label="Cerrar">
                 <X />
               </button>
             </header>
@@ -527,7 +527,7 @@ function SupportAgents({
                 <button type="button" onClick={() => setOpen(false)}>
                   Cancelar
                 </button>
-                <button className={styles.primary} disabled={saving}>
+                <button type="submit" className={styles.primary} disabled={saving}>
                   {saving ? 'Creando…' : 'Crear agente'}
                 </button>
               </footer>
@@ -570,9 +570,11 @@ export function PlatformAdminPage() {
   return (
     <div className={styles.shell}>
       {toast && <FeedbackToast notice={toast} onClose={() => setToast(null)} />}
-      {mobileNav.open && (
-        <div className={styles.navBackdrop} onClick={mobileNav.close} aria-hidden="true" />
-      )}
+      <MobileNavBackdrop
+        open={mobileNav.open}
+        onClose={mobileNav.close}
+        className={styles.navBackdrop}
+      />
       <aside className={styles.sidebar} id="app-sidebar" data-open={mobileNav.open || undefined}>
         <div className={styles.brand}>
           <img src={logoMark} alt="" width={36} height={36} />
@@ -581,6 +583,7 @@ export function PlatformAdminPage() {
         <nav>
           {navigation.map(({ id, label, Icon }) => (
             <button
+              type="button"
               key={id}
               className={active === id ? styles.active : ''}
               onClick={() => navigate(`/admin/${id}`)}
@@ -622,6 +625,7 @@ export function PlatformAdminPage() {
           <div>
             <ThemeToggle />
             <button
+              type="button"
               onClick={() => {
                 authApi.logout();
                 navigate('/');

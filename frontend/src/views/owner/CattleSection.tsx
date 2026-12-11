@@ -86,7 +86,7 @@ function AnimalDetail({
     ['Valor estimado', money(animal.estimatedValue)],
   ];
   return (
-    <div className={styles.modalBackdrop} onMouseDown={onClose}>
+    <div role="presentation" className={styles.modalBackdrop} onMouseDown={onClose}>
       <section
         className={styles.modal}
         role="dialog"
@@ -96,7 +96,7 @@ function AnimalDetail({
       >
         <header>
           <h2 id="animal-detail-title">Animal {text(animal.code)}</h2>
-          <button aria-label="Cerrar" onClick={onClose}>
+          <button type="button" aria-label="Cerrar" onClick={onClose}>
             <X />
           </button>
         </header>
@@ -295,7 +295,7 @@ export function Ganado({
       dateInput?.focus();
       return;
     }
-    create([
+    void create([
       {
         earTag: text(form.get('earTag'), ''),
         sex: text(form.get('sex')) as AnimalInput['sex'],
@@ -350,24 +350,28 @@ export function Ganado({
     <>
       <div className={styles.actions}>
         {canWrite && (
-          <button onClick={downloadTemplate}>
+          <button type="button" onClick={downloadTemplate}>
             <FileDown size={17} />
             Descargar plantilla
           </button>
         )}
         {canWrite && (
-          <button disabled={importing || saving} onClick={() => file.current?.click()}>
+          <button
+            type="button"
+            disabled={importing || saving}
+            onClick={() => file.current?.click()}
+          >
             <FileUp size={17} />
             Importar Excel
           </button>
         )}
         <input ref={file} type="file" accept=".xlsx" hidden onChange={importExcel} />
-        <button onClick={exportExcel}>
+        <button type="button" onClick={exportExcel}>
           <Download size={17} />
           Exportar Excel
         </button>
         {canWrite && (
-          <button className={styles.primary} onClick={() => setOpen(true)}>
+          <button type="button" className={styles.primary} onClick={() => setOpen(true)}>
             <Beef size={17} />
             Registrar animal
           </button>
@@ -625,6 +629,7 @@ export function Ganado({
       {detail && <AnimalDetail data={data} animal={detail} onClose={() => setDetail(null)} />}
       {animalToRemove && (
         <div
+          role="presentation"
           className={styles.modalBackdrop}
           onMouseDown={() => !removing && setAnimalToRemove(null)}
         >
@@ -638,6 +643,7 @@ export function Ganado({
             <header>
               <h2 id="remove-animal-title">Gestionar animal {animalToRemove.code}</h2>
               <button
+                type="button"
                 aria-label="Cerrar"
                 onClick={() => setAnimalToRemove(null)}
                 disabled={removing}
@@ -679,6 +685,7 @@ export function Ganado({
       )}
       {open && (
         <div
+          role="presentation"
           className={styles.modalBackdrop}
           onMouseDown={(e) => {
             if (e.target === e.currentTarget) setOpen(false);
@@ -692,7 +699,7 @@ export function Ganado({
           >
             <header>
               <h2 id="animal-title">Registrar animal</h2>
-              <button aria-label="Cerrar" onClick={() => setOpen(false)}>
+              <button type="button" aria-label="Cerrar" onClick={() => setOpen(false)}>
                 <X />
               </button>
             </header>
@@ -759,7 +766,7 @@ export function Ganado({
                 <button type="button" onClick={() => setOpen(false)}>
                   Cancelar
                 </button>
-                <button className={styles.primary} disabled={saving}>
+                <button type="submit" className={styles.primary} disabled={saving}>
                   {saving ? (
                     <>
                       <LoaderCircle className={styles.spin} />

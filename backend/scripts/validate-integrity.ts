@@ -87,6 +87,7 @@ try {
   );
   assert.equal(released[0]?.owner, null);
   const app = express();
+  app.disable('x-powered-by');
   app.use(express.json());
   app.use((request, _response, next) => {
     request.auth = { sub: '0', email: 'qa@example.invalid', purpose: 'access' };

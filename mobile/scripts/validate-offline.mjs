@@ -4,6 +4,7 @@ import console from 'node:console';
 import { readFile } from 'node:fs/promises';
 import { DatabaseSync } from 'node:sqlite';
 import ts from 'typescript';
+import { compileFunction } from 'node:vm';
 
 const sqlite = new DatabaseSync(':memory:');
 const adapter = {
@@ -21,7 +22,7 @@ async function load(path, imports = {}) {
     compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
   });
   const module = { exports: {} };
-  new Function('require', 'exports', 'module', output.outputText)(
+  compileFunction(output.outputText, ['require', 'exports', 'module'], { filename: path })(
     (name) => {
       if (!(name in imports)) throw new Error(`Unexpected test import: ${name}`);
       return imports[name];
@@ -191,12 +192,18 @@ const client = await load('services/api/client.ts', {
   '../offline/overlay': overlay,
   '../offline/rules': rules,
   '../offline/store': store,
-  '../../../../backend/src/validators/owner-write': await import('../../backend/src/validators/owner-write.ts'),
+  '../../../../backend/src/validators/owner-write':
+    await import('../../backend/src/validators/owner-write.ts'),
 });
 state.mode = 'offline';
-await assert.rejects(client.apiRequest('/owner/weights/5', {
-  method:'PUT', token:'token', body:{...change.body, weight:0.001},
-}), error => error.status === 400);
+await assert.rejects(
+  client.apiRequest('/owner/weights/5', {
+    method: 'PUT',
+    token: 'token',
+    body: { ...change.body, weight: 0.001 },
+  }),
+  (error) => error.status === 400,
+);
 assert.equal((await offlineDb.outbox(7)).length, 0);
 state.mode = 'online';
 const saved = await client.apiRequest('/owner/weights/5', {

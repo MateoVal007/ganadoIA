@@ -4,6 +4,24 @@ import { CalendarDays } from 'lucide-react-native';
 import { useTheme } from '../../theme/ThemeContext';
 import { Alert } from './AppAlert';
 
+/** Quita del texto las aclaraciones de formato, como "(AAAA-MM-DD)" o "(HH:mm)". */
+function removeFormatHints(label: string) {
+  let result = '';
+  let cursor = 0;
+  while (cursor < label.length) {
+    const open = label.indexOf('(', cursor);
+    const close = open === -1 ? -1 : label.indexOf(')', open);
+    if (close === -1) break;
+    const inner = label.slice(open + 1, close);
+    const isHint = inner.includes('AAAA') || inner.includes('HH:mm');
+    const before = label.slice(cursor, open);
+    // Como antes, la aclaración se quita junto con los espacios que la preceden.
+    result += isHint ? before.trimEnd() : before + label.slice(open, close + 1);
+    cursor = close + 1;
+  }
+  return (result + label.slice(cursor)).trim();
+}
+
 export function DateField({
   label,
   value,
@@ -23,7 +41,7 @@ export function DateField({
 }) {
   const theme = useTheme();
   const withTime = /hora|HH:mm/i.test(label);
-  const cleanLabel = label.replace(/\s*\([^)]*(?:AAAA|HH:mm)[^)]*\)/g, '');
+  const cleanLabel = removeFormatHints(label);
   const parsed = new Date(value.replace(' ', 'T') + (value.length === 10 ? 'T12:00:00' : ''));
   const initial = Number.isNaN(parsed.getTime()) ? new Date() : parsed;
   const commit = (date: Date) => {

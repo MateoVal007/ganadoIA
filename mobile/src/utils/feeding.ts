@@ -66,10 +66,18 @@ export const planHeadcount = (plan: Record<string, unknown>) =>
 export const feedingZoneCount = (plan: Record<string, unknown>) =>
   planZones(plan).filter((zone) => zone.headcount > 0).length;
 
+/** Separa los miles con puntos (1234567 -> 1.234.567) sin expresiones regulares costosas. */
+const withThousands = (digits: string) => {
+  const parts: string[] = [];
+  for (let end = digits.length; end > 0; end -= 3)
+    parts.unshift(digits.slice(Math.max(0, end - 3), end));
+  return parts.join('.');
+};
+
 export const quantity = (value: number, unit = '') => {
   const rounded = Math.round(value * 100) / 100;
   const [whole = '0', fraction] = String(Math.abs(rounded)).split('.');
-  const formatted = `${rounded < 0 ? '-' : ''}${whole.replace(/\B(?=(\d{3})+(?!\d))/g, '.')}${
+  const formatted = `${rounded < 0 ? '-' : ''}${withThousands(whole)}${
     fraction ? `,${fraction}` : ''
   }`;
   return `${formatted} ${unit}`.trim();

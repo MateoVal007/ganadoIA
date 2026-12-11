@@ -75,12 +75,12 @@ function BillingPanel() {
       </p>
       <div className={styles.actions}>
         {billing.localStatus === 'TRIAL' && !billing.hasPaymentMethod && (
-          <button className={styles.primary} onClick={() => navigate('/planes')}>
+          <button type="button" className={styles.primary} onClick={() => navigate('/planes')}>
             <CreditCard size={17} /> Pagar mi plan ahora
           </button>
         )}
         {billing.hasCustomer && (
-          <button onClick={openPortal} disabled={opening}>
+          <button type="button" onClick={openPortal} disabled={opening}>
             {opening ? 'Abriendo…' : 'Administrar pagos y facturas'}
           </button>
         )}
@@ -191,7 +191,7 @@ export function Suscripcion({
               priceNote={`USD por mes · ≈ ${money(p.price, text(p.currency))} referencial en ${text(p.country)}`}
               features={describeLimits(p.limits)}
             >
-              <button disabled={isCurrent} onClick={() => choosePlan(p)}>
+              <button type="button" disabled={isCurrent} onClick={() => choosePlan(p)}>
                 {isCurrent ? 'Plan actual' : `Adquirir ${text(p.name)}`}
               </button>
             </PlanCard>

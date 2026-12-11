@@ -33,7 +33,7 @@ function TreatmentDetail({
     ['Observaciones', text(treatment.observations)],
   ];
   return (
-    <div className={styles.modalBackdrop} onMouseDown={onClose}>
+    <div role="presentation" className={styles.modalBackdrop} onMouseDown={onClose}>
       <section
         className={styles.modal}
         role="dialog"
@@ -43,7 +43,7 @@ function TreatmentDetail({
       >
         <header>
           <h2 id="treatment-detail-title">Tratamiento de {text(treatment.code)}</h2>
-          <button aria-label="Cerrar" onClick={onClose}>
+          <button type="button" aria-label="Cerrar" onClick={onClose}>
             <X />
           </button>
         </header>
@@ -107,12 +107,14 @@ export function Veterinaria({ data, canWrite, onChanged, notify }: ModuleActionP
       <div className={styles.moduleToolbar}>
         <div className={styles.segmentedControl} aria-label="Tipo de registro">
           <button
+            type="button"
             className={mode === 'vaccine' ? styles.selectedAction : ''}
             onClick={() => setMode('vaccine')}
           >
             Vacunaciones
           </button>
           <button
+            type="button"
             className={mode === 'treatment' ? styles.selectedAction : ''}
             onClick={() => setMode('treatment')}
           >

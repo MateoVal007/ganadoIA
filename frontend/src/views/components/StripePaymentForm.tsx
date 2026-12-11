@@ -93,6 +93,7 @@ function PaymentFields({
         </div>
       )}
       <button
+        type="submit"
         className={`${styles.button} ${styles.primary}`}
         disabled={!stripe || !ready || loading}
       >

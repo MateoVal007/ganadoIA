@@ -8,7 +8,7 @@ export function Notificaciones({ data, onRead }: { data: OwnerData; onRead: () =
   return (
     <>
       <div className={styles.actions}>
-        <button onClick={onRead}>
+        <button type="button" onClick={onRead}>
           <CheckCircle2 size={17} />
           Marcar todas como leídas
         </button>

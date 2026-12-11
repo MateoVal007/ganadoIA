@@ -51,11 +51,23 @@ const niceCeiling = (value: number) => {
     fraction <= 1 ? 1 : fraction <= 2 ? 2 : fraction <= 2.5 ? 2.5 : fraction <= 5 ? 5 : 10;
   return step * exponent;
 };
+/** Separa los miles con puntos (1234567 -> 1.234.567) sin expresiones regulares costosas. */
+const withThousands = (digits: string) => {
+  const parts: string[] = [];
+  for (let end = digits.length; end > 0; end -= 3)
+    parts.unshift(digits.slice(Math.max(0, end - 3), end));
+  return parts.join('.');
+};
+const withoutTrailingZeros = (digits: string) => {
+  let end = digits.length;
+  while (end > 0 && digits[end - 1] === '0') end -= 1;
+  return digits.slice(0, end);
+};
 const grouped = (value: number, decimals = 0) => {
   const fixed = Math.abs(value).toFixed(decimals);
   const [whole, fraction] = fixed.split('.');
-  const withDots = (whole ?? '0').replace(/\B(?=(\d{3})+(?!\d))/g, '.');
-  const trimmed = fraction?.replace(/0+$/, '');
+  const withDots = withThousands(whole ?? '0');
+  const trimmed = fraction === undefined ? undefined : withoutTrailingZeros(fraction);
   return `${value < 0 ? '-' : ''}${withDots}${trimmed ? `,${trimmed}` : ''}`;
 };
 const compact = (value: number) =>
@@ -83,33 +95,40 @@ export function RanchEvolutionChart({ data, role }: { data: OwnerData; role: str
   const inRange = (value: unknown) => {
     if (!customRange) return true;
     const time = new Date(String(value ?? '')).getTime();
-    return !Number.isNaN(time) && time >= new Date(`${startDate}T00:00:00`).getTime() && time <= new Date(`${endDate}T23:59:59.999`).getTime();
+    return (
+      !Number.isNaN(time) &&
+      time >= new Date(`${startDate}T00:00:00`).getTime() &&
+      time <= new Date(`${endDate}T23:59:59.999`).getTime()
+    );
   };
-  const months = useMemo<Month[]>(
-    () => {
-      const dates = customRange ? (() => {
-        const cursor = new Date(`${startDate}T12:00:00`);
-        const limit = new Date(`${endDate}T12:00:00`);
-        cursor.setDate(1); limit.setDate(1);
-        const result: Date[] = [];
-        while (cursor <= limit && result.length < 36) { result.push(new Date(cursor)); cursor.setMonth(cursor.getMonth() + 1); }
-        return result;
-      })() : Array.from({ length: 6 }, (_, index) => {
-        const month = new Date();
-        month.setDate(1);
-        month.setMonth(month.getMonth() - (5 - index));
-        return month;
-      });
-      return dates.map((month) => {
-        return {
-          key: `${month.getFullYear()}-${String(month.getMonth() + 1).padStart(2, '0')}`,
-          label: SHORT[month.getMonth()] ?? '',
-          long: `${LONG[month.getMonth()] ?? ''} de ${month.getFullYear()}`,
-        };
-      });
-    },
-    [customRange, endDate, startDate],
-  );
+  const months = useMemo<Month[]>(() => {
+    const dates = customRange
+      ? (() => {
+          const cursor = new Date(`${startDate}T12:00:00`);
+          const limit = new Date(`${endDate}T12:00:00`);
+          cursor.setDate(1);
+          limit.setDate(1);
+          const result: Date[] = [];
+          while (cursor <= limit && result.length < 36) {
+            result.push(new Date(cursor));
+            cursor.setMonth(cursor.getMonth() + 1);
+          }
+          return result;
+        })()
+      : Array.from({ length: 6 }, (_, index) => {
+          const month = new Date();
+          month.setDate(1);
+          month.setMonth(month.getMonth() - (5 - index));
+          return month;
+        });
+    return dates.map((month) => {
+      return {
+        key: `${month.getFullYear()}-${String(month.getMonth() + 1).padStart(2, '0')}`,
+        label: SHORT[month.getMonth()] ?? '',
+        long: `${LONG[month.getMonth()] ?? ''} de ${month.getFullYear()}`,
+      };
+    });
+  }, [customRange, endDate, startDate]);
 
   const available = useMemo(() => {
     const sumByMonth = (
@@ -140,7 +159,9 @@ export function RanchEvolutionChart({ data, role }: { data: OwnerData; role: str
           label: 'Gastos',
           color: '#d14343',
           values: sumByMonth(
-            data.finances.filter((item) => item.type === 'EXPENSE' && inRange(item.transactionDate)),
+            data.finances.filter(
+              (item) => item.type === 'EXPENSE' && inRange(item.transactionDate),
+            ),
             'transactionDate',
             'amount',
           ),
@@ -165,13 +186,19 @@ export function RanchEvolutionChart({ data, role }: { data: OwnerData; role: str
           id: 'vaccinations',
           label: 'Vacunaciones',
           color: '#00a7a7',
-          values: sumByMonth(data.vaccinations.filter((row) => inRange(row.applicationDate)), 'applicationDate'),
+          values: sumByMonth(
+            data.vaccinations.filter((row) => inRange(row.applicationDate)),
+            'applicationDate',
+          ),
         },
         {
           id: 'treatments',
           label: 'Tratamientos',
           color: '#8b5fc7',
-          values: sumByMonth(data.treatments.filter((row) => inRange(row.startDate)), 'startDate'),
+          values: sumByMonth(
+            data.treatments.filter((row) => inRange(row.startDate)),
+            'startDate',
+          ),
         },
       );
     if (['RANCH_OWNER', 'CO_OWNER', 'FIELD_COLLABORATOR'].includes(role))
@@ -179,7 +206,10 @@ export function RanchEvolutionChart({ data, role }: { data: OwnerData; role: str
         id: 'feeding',
         label: 'Planes de alimentación',
         color: '#c57a19',
-        values: sumByMonth(data.feedingPlans.filter((row) => inRange(row.startDate)), 'startDate'),
+        values: sumByMonth(
+          data.feedingPlans.filter((row) => inRange(row.startDate)),
+          'startDate',
+        ),
       });
     return list;
   }, [data, role, months]);
@@ -219,7 +249,9 @@ export function RanchEvolutionChart({ data, role }: { data: OwnerData; role: str
     .filter((animal) => data.weights.some((weight) => String(weight.animalId ?? '') === animal.id));
   const normalizedAnimalSearch = animalSearch.trim().toLocaleLowerCase('es');
   const animalMatches = normalizedAnimalSearch
-    ? animalChoices.filter((animal) => animal.label.toLocaleLowerCase('es').includes(normalizedAnimalSearch))
+    ? animalChoices.filter((animal) =>
+        animal.label.toLocaleLowerCase('es').includes(normalizedAnimalSearch),
+      )
     : [];
   const selectedAnimal = animalChoices.find((animal) => animal.id === selectedAnimalId);
   const animalHistory = selectedAnimal
@@ -275,29 +307,41 @@ export function RanchEvolutionChart({ data, role }: { data: OwnerData; role: str
         </View>
       </View>
       <View style={styles.dateFilters}>
-        <TextField label="Desde (AAAA-MM-DD)" value={startDate} onChangeText={setStartDate} placeholder="Sin límite" maxDate={endDate || undefined} />
-        <TextField label="Hasta (AAAA-MM-DD)" value={endDate} onChangeText={setEndDate} placeholder="Sin límite" minDate={startDate || undefined} />
-        {customRange && <Pressable onPress={() => { setStartDate(''); setEndDate(''); }} style={styles.resetButton}><Text style={styles.resetText}>Restablecer periodo</Text></Pressable>}
+        <TextField
+          label="Desde (AAAA-MM-DD)"
+          value={startDate}
+          onChangeText={setStartDate}
+          placeholder="Sin límite"
+          maxDate={endDate || undefined}
+        />
+        <TextField
+          label="Hasta (AAAA-MM-DD)"
+          value={endDate}
+          onChangeText={setEndDate}
+          placeholder="Sin límite"
+          minDate={startDate || undefined}
+        />
+        {customRange && (
+          <Pressable
+            onPress={() => {
+              setStartDate('');
+              setEndDate('');
+            }}
+            style={styles.resetButton}
+          >
+            <Text style={styles.resetText}>Restablecer periodo</Text>
+          </Pressable>
+        )}
       </View>
-     {selectedIds.includes('weights') && (
+      {selectedIds.includes('weights') && (
         <Pressable
           accessibilityRole="checkbox"
           accessibilityState={{ checked: showEveryRecord }}
           onPress={() => setShowEveryRecord((current) => !current)}
-          style={[
-            styles.detailToggle,
-            showEveryRecord && styles.detailToggleActive,
-          ]}
+          style={[styles.detailToggle, showEveryRecord && styles.detailToggleActive]}
         >
-          <View
-            style={[
-              styles.check,
-              showEveryRecord && styles.checkActive,
-            ]}
-          />
-          <Text style={styles.chipText}>
-            Mostrar cada pesaje individual
-          </Text>
+          <View style={[styles.check, showEveryRecord && styles.checkActive]} />
+          <Text style={styles.chipText}>Mostrar cada pesaje individual</Text>
         </Pressable>
       )}
 
@@ -313,18 +357,19 @@ export function RanchEvolutionChart({ data, role }: { data: OwnerData; role: str
           }}
           placeholder="Código o caravana"
         />
-        {!selectedAnimal && animalMatches.slice(0, 6).map((animal) => (
-          <Pressable
-            key={animal.id}
-            onPress={() => {
-              setSelectedAnimalId(animal.id);
-              setAnimalSearch(animal.label);
-            }}
-            style={({ pressed }) => [styles.animalOption, pressed && styles.pressed]}
-          >
-            <Text style={styles.animalOptionText}>{animal.label}</Text>
-          </Pressable>
-        ))}
+        {!selectedAnimal &&
+          animalMatches.slice(0, 6).map((animal) => (
+            <Pressable
+              key={animal.id}
+              onPress={() => {
+                setSelectedAnimalId(animal.id);
+                setAnimalSearch(animal.label);
+              }}
+              style={({ pressed }) => [styles.animalOption, pressed && styles.pressed]}
+            >
+              <Text style={styles.animalOptionText}>{animal.label}</Text>
+            </Pressable>
+          ))}
         {normalizedAnimalSearch && !animalMatches.length && (
           <Text style={styles.muted}>No hay pesajes asociados a ese código o caravana.</Text>
         )}
@@ -387,7 +432,13 @@ export function RanchEvolutionChart({ data, role }: { data: OwnerData; role: str
             key={series.id}
             color={series.color}
             title="Peso por vaca"
-            records={data.weights.filter((row) => inRange(row.weighingDate)).map((row) => ({ value: num(row.weight), label: `${String(row.code ?? '')} · Caravana ${String(row.earTag ?? '')}`, date: row.weighingDate }))}
+            records={data.weights
+              .filter((row) => inRange(row.weighingDate))
+              .map((row) => ({
+                value: num(row.weight),
+                label: `${String(row.code ?? '')} · Caravana ${String(row.earTag ?? '')}`,
+                date: row.weighingDate,
+              }))}
           />
         ) : (
           <LinePanel
@@ -396,7 +447,13 @@ export function RanchEvolutionChart({ data, role }: { data: OwnerData; role: str
             months={months}
             maximum={financeOnly ? maximum : Math.max(1, ...series.values)}
             format={(value) => format(series, value)}
-            yLabel={FINANCE.has(series.id) ? 'Monto (Bs)' : series.id === 'weights' ? 'Peso (kg)' : 'Cantidad'}
+            yLabel={
+              FINANCE.has(series.id)
+                ? 'Monto (Bs)'
+                : series.id === 'weights'
+                  ? 'Peso (kg)'
+                  : 'Cantidad'
+            }
           />
         ),
       )}
@@ -404,26 +461,55 @@ export function RanchEvolutionChart({ data, role }: { data: OwnerData; role: str
   );
 }
 
-function ScatterPanel({ color, records, title }: { color: string; title: string; records: Array<{ value: number; label: string; date: unknown }> }) {
+function ScatterPanel({
+  color,
+  records,
+  title,
+}: {
+  color: string;
+  title: string;
+  records: Array<{ value: number; label: string; date: unknown }>;
+}) {
   const styles = useThemedStyles(makeStyles);
   const { colors } = useTheme();
   const [width, setWidth] = useState(0);
-  const [selectedRecord, setSelectedRecord] = useState<{ value: number; label: string; date: unknown } | null>(null);
+  const [selectedRecord, setSelectedRecord] = useState<{
+    value: number;
+    label: string;
+    date: unknown;
+  } | null>(null);
   const height = 200;
-  const sorted = [...records].sort((left, right) => new Date(String(left.date)).getTime() - new Date(String(right.date)).getTime());
+  const sorted = [...records].sort(
+    (left, right) => new Date(String(left.date)).getTime() - new Date(String(right.date)).getTime(),
+  );
   const maximum = Math.max(1, ...sorted.map((record) => record.value));
   const points = sorted.map((record, index) => ({
-    x: sorted.length === 1 ? width / 2 : 46 + (index / (sorted.length - 1)) * Math.max(1, width - 62),
+    x:
+      sorted.length === 1
+        ? width / 2
+        : 46 + (index / (sorted.length - 1)) * Math.max(1, width - 62),
     y: 178 - (record.value / maximum) * 150,
   }));
   return (
     <View style={styles.panel} onLayout={(event) => setWidth(event.nativeEvent.layout.width)}>
-      <Text style={styles.panelTitle}>{title} · {sorted.length} punto(s)</Text>
+      <Text style={styles.panelTitle}>
+        {title} · {sorted.length} punto(s)
+      </Text>
       {width > 0 && (
-        <Svg width={width} height={height} accessibilityLabel="Cada punto representa el pesaje de una vaca">
+        <Svg
+          width={width}
+          height={height}
+          accessibilityLabel="Cada punto representa el pesaje de una vaca"
+        >
           {[0, 1, 2, 3, 4].map((tick) => (
             <Fragment key={tick}>
-              <Line x1={46} x2={width - 12} y1={18 + tick * 40} y2={18 + tick * 40} stroke={colors.border} />
+              <Line
+                x1={46}
+                x2={width - 12}
+                y1={18 + tick * 40}
+                y2={18 + tick * 40}
+                stroke={colors.border}
+              />
               <SvgText x={40} y={22 + tick * 40} fontSize={8} fill={colors.muted} textAnchor="end">
                 {grouped(maximum * (1 - tick / 4), 0)}
               </SvgText>
@@ -450,12 +536,37 @@ function ScatterPanel({ color, records, title }: { color: string; title: string;
               onPress={() => setSelectedRecord(record)}
             />
           ))}
-          <SvgText x={width / 2} y={198} fontSize={10} fontWeight="600" fill={colors.muted} textAnchor="middle">Vaca / registro</SvgText>
-          <SvgText x={10} y={96} fontSize={10} fontWeight="600" fill={colors.muted} textAnchor="middle" rotation={-90} origin="10, 96">Peso (kg)</SvgText>
+          <SvgText
+            x={width / 2}
+            y={198}
+            fontSize={10}
+            fontWeight="600"
+            fill={colors.muted}
+            textAnchor="middle"
+          >
+            Vaca / registro
+          </SvgText>
+          <SvgText
+            x={10}
+            y={96}
+            fontSize={10}
+            fontWeight="600"
+            fill={colors.muted}
+            textAnchor="middle"
+            rotation={-90}
+            origin="10, 96"
+          >
+            Peso (kg)
+          </SvgText>
         </Svg>
       )}
       <Text style={styles.muted}>Toca un punto para ver el peso y la fecha del registro.</Text>
-      <Modal visible={Boolean(selectedRecord)} transparent animationType="fade" onRequestClose={() => setSelectedRecord(null)}>
+      <Modal
+        visible={Boolean(selectedRecord)}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setSelectedRecord(null)}
+      >
         <Pressable style={styles.pointModalBackdrop} onPress={() => setSelectedRecord(null)}>
           <Pressable style={styles.pointModal} onPress={(event) => event.stopPropagation()}>
             <Text style={styles.pointModalTitle}>Detalle del pesaje</Text>
@@ -602,19 +713,28 @@ function LinePanel({
                 {month.label}
               </SvgText>
             ))}
-            <SvgText x={left + innerWidth / 2} y={height - 1} fontSize={9} fontWeight="600" fill={colors.muted} textAnchor="middle">Fecha</SvgText>
             <SvgText
-                x={12}
-                y={top + innerHeight / 2}
-                fontSize={9}
-                fontWeight="600"
-                fill={colors.muted}
-                textAnchor="middle"
-                rotation={-90}
-                origin={`12, ${top + innerHeight / 2}`}
-              >
-                {yLabel}
-              </SvgText>
+              x={left + innerWidth / 2}
+              y={height - 1}
+              fontSize={9}
+              fontWeight="600"
+              fill={colors.muted}
+              textAnchor="middle"
+            >
+              Fecha
+            </SvgText>
+            <SvgText
+              x={12}
+              y={top + innerHeight / 2}
+              fontSize={9}
+              fontWeight="600"
+              fill={colors.muted}
+              textAnchor="middle"
+              rotation={-90}
+              origin={`12, ${top + innerHeight / 2}`}
+            >
+              {yLabel}
+            </SvgText>
             {points.length > 0 && <Path d={area} fill={`url(#${gradientId})`} />}
             {point && (
               <Line
@@ -626,7 +746,9 @@ function LinePanel({
                 strokeDasharray="4 4"
               />
             )}
-            {points.length > 0 && <Path d={path} fill="none" stroke={series.color} strokeWidth={2.5} />}
+            {points.length > 0 && (
+              <Path d={path} fill="none" stroke={series.color} strokeWidth={2.5} />
+            )}
             {points.map((item, index) => (
               <Circle
                 key={index}
@@ -682,7 +804,13 @@ const makeStyles = ({ colors }: AppTheme) =>
       borderRadius: radius.md,
     },
     detailToggleActive: { borderColor: colors.green600, backgroundColor: colors.surfaceMuted },
-    check: { width: 16, height: 16, borderRadius: 4, borderWidth: 1, borderColor: colors.inputBorder },
+    check: {
+      width: 16,
+      height: 16,
+      borderRadius: 4,
+      borderWidth: 1,
+      borderColor: colors.inputBorder,
+    },
     checkActive: { borderColor: colors.green600, backgroundColor: colors.green600 },
     pressed: { transform: [{ scale: 0.97 }] },
     animalSearch: {
@@ -741,9 +869,19 @@ const makeStyles = ({ colors }: AppTheme) =>
       borderRadius: radius.lg,
       backgroundColor: colors.surface,
     },
-    pointModalTitle: { marginBottom: spacing.s2, color: colors.text, fontSize: 19, fontWeight: '800' },
+    pointModalTitle: {
+      marginBottom: spacing.s2,
+      color: colors.text,
+      fontSize: 19,
+      fontWeight: '800',
+    },
     pointModalLabel: { color: colors.muted, fontSize: 12, fontWeight: '700' },
-    pointModalValue: { marginBottom: spacing.s2, color: colors.text, fontSize: 15, fontWeight: '700' },
+    pointModalValue: {
+      marginBottom: spacing.s2,
+      color: colors.text,
+      fontSize: 15,
+      fontWeight: '700',
+    },
     pointModalButton: {
       minHeight: 44,
       marginTop: spacing.s2,

@@ -154,7 +154,11 @@ function FeedingPlanForm({
     }
   };
   return (
-    <div className={styles.modalBackdrop} onMouseDown={() => !saving && onClose()}>
+    <div
+      role="presentation"
+      className={styles.modalBackdrop}
+      onMouseDown={() => !saving && onClose()}
+    >
       <section
         className={styles.modal}
         role="dialog"
@@ -166,7 +170,7 @@ function FeedingPlanForm({
           <h2 id="feeding-plan-title">
             {plan ? 'Editar plan de alimentación' : 'Registrar plan de alimentación'}
           </h2>
-          <button aria-label="Cerrar" onClick={onClose}>
+          <button type="button" aria-label="Cerrar" onClick={onClose}>
             <X />
           </button>
         </header>
@@ -430,7 +434,7 @@ function FeedingPlanForm({
             <button type="button" onClick={onClose}>
               Cancelar
             </button>
-            <button className={styles.primary} disabled={saving || !foods.length}>
+            <button type="submit" className={styles.primary} disabled={saving || !foods.length}>
               {saving ? <LoaderCircle className={styles.spin} /> : <Save size={17} />}Guardar
             </button>
           </footer>
@@ -458,7 +462,7 @@ export function Alimentacion({ data, canWrite, onChanged, notify }: ModuleAction
     <>
       {canWrite && (
         <div className={styles.actions}>
-          <button className={styles.primary} onClick={() => setEditing('new')}>
+          <button type="button" className={styles.primary} onClick={() => setEditing('new')}>
             <Wheat size={17} />
             Registrar plan de alimentación
           </button>
@@ -518,6 +522,7 @@ export function Alimentacion({ data, canWrite, onChanged, notify }: ModuleAction
               ...(canWrite && num(plan.createdBy) === currentUserId
                 ? [
                     <button
+                      type="button"
                       className={`${styles.primary} ${styles.iconOnly}`}
                       title="Editar plan"
                       aria-label={`Editar plan ${text(plan.name)}`}

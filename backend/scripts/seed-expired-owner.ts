@@ -6,14 +6,15 @@
  *
  * Credenciales de prueba (solo para desarrollo):
  *   Correo:     propietario.vencido@ganadoia.test
- *   Contraseña: Vencido2026!
+ *   Contraseña: la de la variable SEED_OWNER_PASSWORD; si no existe, se genera una y se muestra en consola.
  */
+import crypto from 'node:crypto';
 import bcrypt from 'bcrypt';
 import type { ResultSetHeader, RowDataPacket } from 'mysql2';
 import { databasePool } from '../src/config/database.js';
 
 const EMAIL = 'propietario.vencido@ganadoia.test';
-const PASSWORD = 'Vencido2026!';
+const PASSWORD = process.env.SEED_OWNER_PASSWORD || `Ve${crypto.randomUUID()}`;
 // La prueba de 20 días terminó hace 2 días: quedan 28 días antes de eliminar los datos.
 const TRIAL_DAYS = 20;
 const DAYS_SINCE_EXPIRY = 2;
@@ -35,7 +36,9 @@ if (!user) {
 }
 const userId = Number(user.id);
 
-let organization = await one('SELECT id FROM organizations WHERE owner_user_id=? LIMIT 1', [userId]);
+let organization = await one('SELECT id FROM organizations WHERE owner_user_id=? LIMIT 1', [
+  userId,
+]);
 if (!organization) {
   const result = await run(
     `INSERT INTO organizations (owner_user_id,name,business_name,country,city,status)
@@ -89,5 +92,5 @@ await run('UPDATE organizations SET payment_lapsed_at=DATE_SUB(NOW(),INTERVAL ? 
   organizationId,
 ]);
 
-console.log(`Cuenta vencida lista: ${EMAIL} (organización ${organizationId}).`);
+console.log(`Cuenta vencida lista: ${EMAIL} / ${PASSWORD} (organización ${organizationId}).`);
 await databasePool.end();

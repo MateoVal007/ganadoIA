@@ -230,7 +230,11 @@ export function RegisterPage() {
           </div>
           {errorText('phone')}
         </label>
-        <button className={styles.button} disabled={loading || notice?.kind === 'success'}>
+        <button
+          type="submit"
+          className={styles.button}
+          disabled={loading || notice?.kind === 'success'}
+        >
           {selectedPlan ? 'Continuar' : loading ? 'Creando tu cuenta…' : 'Crear cuenta'}
         </button>
       </form>

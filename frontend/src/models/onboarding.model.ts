@@ -1,3 +1,5 @@
+import { cleanStoredJson, storeSafely } from './registration-flow.model';
+
 export const collaboratorRoles = [
   { value: 'CO_OWNER', label: 'Co-Propietario' },
   { value: 'VETERINARIAN', label: 'Veterinario' },
@@ -247,5 +249,5 @@ export function restoreDraft(country: string): OnboardingDraft {
 }
 
 export const saveDraft = (draft: OnboardingDraft) =>
-  sessionStorage.setItem('onboardingDraft', JSON.stringify(draft));
+  storeSafely('onboardingDraft', JSON.stringify(cleanStoredJson(draft)));
 export const clearDraft = () => sessionStorage.removeItem('onboardingDraft');

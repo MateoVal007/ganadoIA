@@ -55,6 +55,7 @@ export function PaymentPage() {
         </p>
         <form className={styles.form} onSubmit={pay}>
           <button
+            type="submit"
             className={`${styles.button} ${styles.primary}`}
             disabled={loading || Boolean(notice)}
           >

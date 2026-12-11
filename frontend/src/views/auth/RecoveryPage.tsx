@@ -89,7 +89,9 @@ export function RecoveryPage() {
               </label>
             </>
           )}
-          <button className={styles.button}>Continuar</button>
+          <button type="submit" className={styles.button}>
+            Continuar
+          </button>
         </form>
       )}
       <p>

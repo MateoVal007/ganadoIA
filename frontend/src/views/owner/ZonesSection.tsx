@@ -56,7 +56,7 @@ export function Zonas({
   return (
     <>
       <div className={styles.actions}>
-        <button className={styles.primary} onClick={() => setOpen(true)}>
+        <button type="button" className={styles.primary} onClick={() => setOpen(true)}>
           <MapPin size={17} />
           Registrar zona o corral
         </button>
@@ -135,6 +135,7 @@ export function Zonas({
       </Card>
       {open && (
         <div
+          role="presentation"
           className={styles.modalBackdrop}
           onMouseDown={(e) => {
             if (e.target === e.currentTarget) setOpen(false);
@@ -148,7 +149,7 @@ export function Zonas({
           >
             <header>
               <h2 id="zone-title">Registrar zona o corral</h2>
-              <button aria-label="Cerrar" onClick={() => setOpen(false)}>
+              <button type="button" aria-label="Cerrar" onClick={() => setOpen(false)}>
                 <X />
               </button>
             </header>
@@ -192,7 +193,7 @@ export function Zonas({
                 <button type="button" onClick={() => setOpen(false)}>
                   Cancelar
                 </button>
-                <button className={styles.primary} disabled={saving}>
+                <button type="submit" className={styles.primary} disabled={saving}>
                   {saving ? (
                     <>
                       <LoaderCircle className={styles.spin} />

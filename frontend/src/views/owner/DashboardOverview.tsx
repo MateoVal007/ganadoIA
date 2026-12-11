@@ -131,8 +131,12 @@ function LineChartPanel({
         className={styles.chartFrame}
         ref={frame}
         tabIndex={0}
-        role="group"
+        role="slider"
         aria-label={`${series.label}: usa las flechas para recorrer los meses`}
+        aria-valuemin={0}
+        aria-valuemax={last}
+        aria-valuenow={hover?.index ?? last}
+        aria-valuetext={format(points[hover?.index ?? last]?.value ?? 0)}
         onKeyDown={onKeyDown}
         onFocus={() => !hover && setHover(locate(last))}
         onBlur={() => setHover(null)}
@@ -380,7 +384,11 @@ function RecordScatterPanel({
         )}
       </section>
       {selectedRecord && (
-        <div className={styles.modalBackdrop} onMouseDown={() => setSelectedRecord(null)}>
+        <div
+          role="presentation"
+          className={styles.modalBackdrop}
+          onMouseDown={() => setSelectedRecord(null)}
+        >
           <section
             className={`${styles.modal} ${styles.pointDetailModal}`}
             role="dialog"
@@ -858,6 +866,7 @@ export function Dashboard({
           <div className={styles.zoneGrid}>
             {data.ranches.map((ranch) => (
               <button
+                type="button"
                 className={styles.zone}
                 key={text(ranch.ranchId)}
                 onClick={() => onSelect(num(ranch.ranchId))}

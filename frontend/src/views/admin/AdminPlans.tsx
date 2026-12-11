@@ -40,8 +40,9 @@ const codeFromName = (name: string) =>
     .normalize('NFD')
     .replace(/[̀-ͯ]/g, '')
     .toUpperCase()
-    .replace(/[^A-Z0-9]+/g, '_')
-    .replace(/^_+|_+$/g, '')
+    .split(/[^A-Z0-9]+/)
+    .filter(Boolean)
+    .join('_')
     .slice(0, 60);
 
 const blankPlan: PlanInput = {
@@ -145,6 +146,7 @@ export function AdminPlans({
     <>
       <div className={styles.actions}>
         <button
+          type="button"
           className={styles.primary}
           onClick={() => setEditing({ input: blankPlan, autoCode: true })}
         >
@@ -213,7 +215,11 @@ export function AdminPlans({
       </div>
 
       {editing && preview && (
-        <div className={styles.backdrop} onMouseDown={() => !saving && setEditing(null)}>
+        <div
+          role="presentation"
+          className={styles.backdrop}
+          onMouseDown={() => !saving && setEditing(null)}
+        >
           <section
             className={`${styles.modal} ${styles.planModal}`}
             onMouseDown={(event) => event.stopPropagation()}
@@ -327,8 +333,13 @@ export function AdminPlans({
                     value={preview.cardColor}
                     onChange={(cardColor) => update({ cardColor })}
                   />
-                  <label className={styles.styleToggle}>
+                  <label
+                    className={styles.styleToggle}
+                    htmlFor="plan-card-metallic"
+                    aria-label="Tarjeta animada metálica"
+                  >
                     <input
+                      id="plan-card-metallic"
                       type="checkbox"
                       checked={preview.cardMetallic}
                       onChange={(event) => update({ cardMetallic: event.target.checked })}
@@ -385,7 +396,7 @@ export function AdminPlans({
                 <button type="button" onClick={() => setEditing(null)}>
                   Cancelar
                 </button>
-                <button className={styles.primary} disabled={saving}>
+                <button type="submit" className={styles.primary} disabled={saving}>
                   {saving ? <LoaderCircle className={styles.spin} /> : <CheckCircle2 />}
                   {editing.id ? 'Guardar cambios' : 'Crear plan'}
                 </button>
@@ -396,7 +407,11 @@ export function AdminPlans({
       )}
 
       {confirming && (
-        <div className={styles.backdrop} onMouseDown={() => setConfirming(null)}>
+        <div
+          role="presentation"
+          className={styles.backdrop}
+          onMouseDown={() => setConfirming(null)}
+        >
           <section
             className={`${styles.modal} ${styles.confirmModal}`}
             onMouseDown={(event) => event.stopPropagation()}

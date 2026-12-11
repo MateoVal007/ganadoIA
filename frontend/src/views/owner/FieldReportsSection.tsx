@@ -71,7 +71,7 @@ export function Campo({ data, canWrite, onChanged, notify }: ModuleActionProps) 
               />
             </label>
             {imageData && <img className={styles.reportImage} src={imageData} alt="Vista previa" />}
-            <button className={styles.primary} disabled={saving}>
+            <button type="submit" className={styles.primary} disabled={saving}>
               {saving ? <LoaderCircle className={styles.spin} /> : <Send />}Enviar reporte
             </button>
           </form>

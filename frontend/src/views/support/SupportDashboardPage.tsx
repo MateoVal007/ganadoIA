@@ -10,6 +10,7 @@ import { persistentSession } from '../../models/session.model';
 import styles from './SupportDashboardPage.module.css';
 import logoMark from '../../assets/brand/logo-mark.png';
 import { useMobileNav } from '../../hooks/useMobileNav';
+import { MobileNavBackdrop } from '../components/MobileNavBackdrop';
 
 export function SupportDashboardPage() {
   const { section = 'casos' } = useParams(),
@@ -29,9 +30,11 @@ export function SupportDashboardPage() {
   return (
     <div className={styles.shell}>
       {toast && <FeedbackToast notice={toast} onClose={() => setToast(null)} />}
-      {mobileNav.open && (
-        <div className={styles.navBackdrop} onClick={mobileNav.close} aria-hidden="true" />
-      )}
+      <MobileNavBackdrop
+        open={mobileNav.open}
+        onClose={mobileNav.close}
+        className={styles.navBackdrop}
+      />
       <aside id="app-sidebar" data-open={mobileNav.open || undefined}>
         <div className={styles.brand}>
           <img src={logoMark} alt="" width={36} height={36} />
@@ -39,6 +42,7 @@ export function SupportDashboardPage() {
         </div>
         <nav>
           <button
+            type="button"
             className={active === 'casos' ? styles.active : ''}
             onClick={() => navigate('/soporte/casos')}
           >
@@ -46,6 +50,7 @@ export function SupportDashboardPage() {
             Bandeja de casos
           </button>
           <button
+            type="button"
             className={active === 'perfil' ? styles.active : ''}
             onClick={() => navigate('/soporte/perfil')}
           >
@@ -85,6 +90,7 @@ export function SupportDashboardPage() {
           <div>
             <ThemeToggle />
             <button
+              type="button"
               onClick={() => {
                 authApi.logout();
                 navigate('/');
