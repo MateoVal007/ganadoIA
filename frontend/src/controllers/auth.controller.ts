@@ -1,6 +1,11 @@
 import { apiClient } from '../infrastructure/api/client';
 import type { AuthUser, MessageResponse, RegisterUserInput } from '../models/auth.model';
+import { FormValidationError } from '../models/form-validation-error.model';
+import type { OnboardingDraft } from '../models/onboarding.model';
 import { persistentSession } from '../models/session.model';
+
+const PLAN_CODE = /^[A-Z0-9_-]{1,40}$/;
+const SAFE_BODY = /^[^<>]*$/;
 
 export const authApi = {
   async register(input: RegisterUserInput) {
@@ -58,12 +63,23 @@ export const authApi = {
       )
     ).data;
   },
-  async completeOnboarding(input: unknown) {
+  async completeOnboarding(input: OnboardingDraft & { planCode: string }) {
+    // Los datos vienen del borrador guardado en la sesión: se validan antes de enviarlos.
+    const planCode = PLAN_CODE.test(input.planCode) ? input.planCode : 'BASIC';
+    const body = JSON.stringify({ ...input, planCode });
+    if (!SAFE_BODY.test(body)) {
+      throw new FormValidationError([
+        {
+          path: 'onboarding',
+          message: 'Revisa los datos: no pueden incluir los caracteres < o >.',
+        },
+      ]);
+    }
     return (
       await apiClient.post<{ message: string; onboardingCompleted: boolean }>(
         '/auth/onboarding/complete',
-        input,
-        authenticated(),
+        body,
+        { headers: { ...authenticated().headers, 'Content-Type': 'application/json' } },
       )
     ).data;
   },
