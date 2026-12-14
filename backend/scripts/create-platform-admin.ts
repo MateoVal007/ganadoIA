@@ -15,8 +15,8 @@ try {
     `INSERT INTO users (first_name,last_name,email,password_hash,must_change_password,onboarding_completed,email_verified_at,status)
      VALUES (?,?,?,?,0,1,NOW(),'ACTIVE')
      ON DUPLICATE KEY UPDATE first_name=VALUES(first_name),last_name=VALUES(last_name),
-     must_change_password=0,onboarding_completed=1,email_verified_at=COALESCE(email_verified_at,NOW()),status='ACTIVE',deleted_at=NULL`,
-    [firstName, lastName, email.toLowerCase(), passwordHash],
+     must_change_password = ?,onboarding_completed=1,email_verified_at=COALESCE(email_verified_at,NOW()),status='ACTIVE',deleted_at=NULL`,
+    [firstName, lastName, email.toLowerCase(), passwordHash, 0],
   );
   // Si la cuenta ya existía, también se reemplaza su contraseña por la nueva.
   await connection.execute('UPDATE users SET password_hash = ? WHERE email = ?', [
